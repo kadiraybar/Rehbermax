@@ -143,7 +143,7 @@ export function ContactPage() {
                   ))}
                 </div>
                 <div className="ct-proof__count">
-                  <strong>{companies.length}</strong>
+                  <strong>{companies.length}+</strong>
                   <span>kayıtlı firma</span>
                 </div>
               </div>
@@ -155,7 +155,7 @@ export function ContactPage() {
                 <span className="ct-mock__dot" />
                 <span className="ct-mock__dot" />
                 <span className="ct-mock__dot" />
-                <span className="ct-mock__url">rehberix.com/panel</span>
+                <span className="ct-mock__url">rehberix.net/panel</span>
               </div>
 
               <div className="ct-dash__toast">

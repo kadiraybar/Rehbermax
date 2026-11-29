@@ -1,0 +1,510 @@
+/* =========================================================
+   GİRİŞ EKRANI (/giris) — yalnızca bu sayfaya özel
+   Kapsam: .lg-* sınıfları. Site geneli stilleri etkilemez.
+   ========================================================= */
+
+.lg-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.lg-page--center {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.lg-redirect {
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+
+/* ---------- Üst şerit ---------- */
+.lg-top {
+  width: 100%;
+  max-width: 1168px;
+  margin: 0 auto;
+  padding: 22px 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lg-brandmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+}
+
+.lg-brandmark:hover {
+  text-decoration: none;
+}
+
+.lg-brandmark__mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff;
+}
+
+.lg-brandmark__name {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.lg-top__back {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.lg-top__back:hover {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+/* ---------- Yerleşim ---------- */
+.lg-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 28px 24px 36px;
+}
+
+.lg-shell {
+  width: 100%;
+  max-width: 1120px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* ---------- Sol panel: marka anlatısı ---------- */
+.lg-brand {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 52px 44px 44px;
+  min-height: 616px;
+  border-radius: 24px;
+  background: var(--primary-soft);
+}
+
+.lg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--primary-700);
+}
+
+.lg-eyebrow__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.lg-brand__title {
+  margin: 16px 0 12px;
+  font-size: clamp(1.65rem, 2vw, 1.85rem);
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.lg-brand__accent {
+  color: var(--primary);
+}
+
+.lg-brand__lead {
+  max-width: 34ch;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #46566b;
+}
+
+.lg-features {
+  list-style: none;
+  margin: 30px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.lg-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lg-features__icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.lg-features strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.lg-features span span {
+  display: block;
+  font-size: 0.81rem;
+  line-height: 1.5;
+  color: #54657b;
+}
+
+/* ---------- Sağ panel: form ---------- */
+.lg-panel {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 52px 44px;
+  box-shadow: var(--shadow-sm);
+}
+
+.lg-panel__inner {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.lg-title {
+  margin: 14px 0 6px;
+  font-size: clamp(1.35rem, 1.9vw, 1.55rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.lg-sub {
+  margin-bottom: 22px;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+
+.lg-demo {
+  margin-bottom: 18px;
+}
+
+.lg-demo .info-banner {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+/* Form alanları */
+.lg-form {
+  display: grid;
+  gap: 16px;
+}
+
+.lg-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lg-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.lg-input {
+  width: 100%;
+  height: 46px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f7f9fd;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.93rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.lg-input::placeholder {
+  color: #9aa6b6;
+}
+
+.lg-input:hover {
+  border-color: var(--border-strong);
+}
+
+.lg-input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.lg-password {
+  position: relative;
+}
+
+.lg-password .lg-input {
+  padding-right: 48px;
+}
+
+.lg-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lg-eye:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.lg-eye:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.lg-submit {
+  margin-top: 4px;
+  width: 100%;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -12px rgba(37, 99, 235, 0.75);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.lg-submit:hover:not(:disabled) {
+  background: var(--primary-700);
+  box-shadow: 0 12px 26px -12px rgba(29, 78, 216, 0.8);
+}
+
+.lg-submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.lg-submit:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.lg-submit:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* Ayırıcı + ikincil eylem */
+.lg-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 14px;
+  font-size: 0.78rem;
+  color: #7b8794;
+}
+
+.lg-divider::before,
+.lg-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.lg-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.lg-secondary:hover {
+  background: var(--surface-2);
+  border-color: #b9c6da;
+  text-decoration: none;
+}
+
+.lg-secondary:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.lg-hint {
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: #8492a6;
+  text-align: center;
+}
+
+.lg-trust {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+
+.lg-trust svg {
+  color: var(--success);
+  flex-shrink: 0;
+}
+
+.lg-trust span {
+  color: #b3becd;
+}
+
+.lg-legal {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: #8a97a8;
+  text-align: center;
+}
+
+.lg-legal a {
+  color: #64748b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lg-legal a:hover {
+  color: var(--primary);
+}
+
+/* ---------- Alt şerit ---------- */
+.lg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 24px 26px;
+  font-size: 0.76rem;
+  color: #93a0b0;
+}
+
+/* ---------- Duyarlı ---------- */
+@media (max-width: 1020px) {
+  .lg-shell {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+    gap: 16px;
+  }
+
+  .lg-panel {
+    order: 1;
+    padding: 40px 32px;
+  }
+
+  .lg-brand {
+    order: 2;
+    min-height: 0;
+    padding: 34px 32px 30px;
+  }
+
+  .lg-brand__title {
+    font-size: 1.7rem;
+    line-height: 1.2;
+  }
+
+  .lg-brand__lead {
+    max-width: none;
+  }
+
+  .lg-features {
+    margin-top: 22px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .lg-top {
+    padding: 16px 14px 0;
+  }
+
+  .lg-main {
+    padding: 16px 14px 28px;
+  }
+
+  .lg-panel,
+  .lg-brand {
+    border-radius: 18px;
+  }
+
+  .lg-panel {
+    padding: 28px 20px;
+  }
+
+  .lg-brand {
+    padding: 26px 20px 24px;
+  }
+
+  .lg-brand__title {
+    font-size: 1.32rem;
+  }
+
+  .lg-title {
+    font-size: 1.3rem;
+  }
+
+  .lg-footer {
+    padding: 0 16px 20px;
+  }
+}

@@ -283,7 +283,7 @@ export default function AdminDashboard() {
         <div className="dq-head__text">
           <p className="dq-head__eyebrow">Yönetim paneli</p>
           <h1 id="dq-title" className="dq-head__title">
-            İşlem Merkezi
+            Hoşgeldin Patron :)
           </h1>
         </div>
         <div className="dq-head__meta">
@@ -304,6 +304,26 @@ export default function AdminDashboard() {
           {message}
         </div>
       )}
+
+      {/* ============ İŞ ÖZETİ — tek bakışta KPI şeridi ============ */}
+      <section className="dq-kpis" aria-labelledby="dq-kpis-title">
+        <h2 id="dq-kpis-title" className="dq-kpis__title">
+          İş özeti
+        </h2>
+        <div className="dq-kpis__grid">
+          {summary.map(({ label, value, icon: Icon, alert }) => (
+            <article key={label} className={`dq-kpi ${alert ? "dq-kpi--alert" : ""}`}>
+              <div className="dq-kpi__top">
+                <span className="dq-kpi__icon">
+                  <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="dq-kpi__label">{label}</span>
+              </div>
+              <span className="dq-kpi__value">{value}</span>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {/* ============ TEK İŞLEM KUYRUĞU ============ */}
       <section className="dq-panel" aria-label="İşlem kuyruğu">
@@ -586,26 +606,6 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
-      </section>
-
-      {/* ============ İŞ ÖZETİ ============ */}
-      <section className="dq-summary" aria-labelledby="dq-summary-title">
-        <h2 id="dq-summary-title" className="dq-summary__title">
-          İş özeti
-        </h2>
-        <div className="dq-summary__grid">
-          {summary.map(({ label, value, icon: Icon, alert }) => (
-            <div key={label} className={`dq-sum ${alert ? "dq-sum--alert" : ""}`}>
-              <span className="dq-sum__icon">
-                <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-              </span>
-              <span className="dq-sum__body">
-                <span className="dq-sum__value">{value}</span>
-                <span className="dq-sum__label">{label}</span>
-              </span>
-            </div>
-          ))}
-        </div>
       </section>
 
       {!isSupabaseConfigured && (

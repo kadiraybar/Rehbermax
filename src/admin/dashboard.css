@@ -513,87 +513,12 @@
   }
 }
 
-/* Tarih alanının hemen solundaki Bekleyen işlem kutucuğu (aynı .dq-sum tasarımı). */
+/* Tarih alanının hemen solundaki bekleyen işlem kutucuğu. */
 .dq-hero__aside {
   display: flex;
   flex: none;
   align-items: center;
   gap: clamp(14px, 2vw, 24px);
-}
-
-/* =========================================================
-   İŞ ÖZETİ — .dq-summary (küçük, tek satırda okunur kartlar)
-   ========================================================= */
-
-.dq-summary {
-  display: grid;
-  gap: 10px;
-}
-
-.dq-summary__title {
-  margin: 0;
-  color: var(--adm-ink-3);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.dq-summary__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
-  gap: 10px;
-}
-
-.dq-sum {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  min-width: 0;
-  padding: 13px 15px;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-r);
-  background: var(--adm-surface);
-}
-
-.dq-sum__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--adm-surface-sunken);
-  color: var(--adm-ink-2);
-}
-
-.dq-sum--alert .dq-sum__icon {
-  background: #fdf0e3;
-  color: #b45309;
-}
-
-.dq-sum__body {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-}
-
-.dq-sum__value {
-  color: var(--adm-ink);
-  font-family: var(--dq-display);
-  font-size: 1.24rem;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.dq-sum__label {
-  color: var(--adm-ink-2);
-  font-size: 0.74rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
 }
 
 /* =========================================================
@@ -1151,66 +1076,6 @@
 }
 
 /* =========================================================
-   BEKLEYEN İŞLEM SAYACI — yalnız > 0 iken zarif vurgu
-   (İş özeti kutucuğu; hareket reduced-motion'da tamamen kapanır)
-   ========================================================= */
-
-.dq-sum--alert {
-  position: relative;
-  border-color: #ecd6b8;
-  background: linear-gradient(180deg, #fffbf4 0%, var(--adm-surface) 100%);
-  animation: dq-attn-ring 3.6s var(--dq-ease) infinite;
-}
-
-.dq-sum--alert .dq-sum__value {
-  color: #8a5416;
-}
-
-.dq-sum--alert .dq-sum__icon {
-  animation: dq-attn-glyph 3.6s var(--dq-ease) infinite;
-}
-
-/* Halka yumuşakça açılıp söner — kutuyu zıplatmayan tek vurgu. */
-@keyframes dq-attn-ring {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(149, 97, 10, 0);
-  }
-  18% {
-    box-shadow: 0 0 0 4px rgba(149, 97, 10, 0.13);
-  }
-  46% {
-    box-shadow: 0 0 0 0 rgba(149, 97, 10, 0);
-  }
-}
-
-@keyframes dq-attn-glyph {
-  0%,
-  100% {
-    transform: none;
-  }
-  14% {
-    transform: translateY(-1.5px) scale(1.06);
-  }
-  32% {
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dq-sum--alert,
-  .dq-sum--alert .dq-sum__icon {
-    animation: none;
-  }
-
-  /* Hareket yokken de dikkat çeksin: sabit amber çerçeve ve hafif halka. */
-  .dq-sum--alert {
-    border-color: #d9b384;
-    box-shadow: 0 0 0 3px rgba(149, 97, 10, 0.08);
-  }
-}
-
-/* =========================================================
    12) KOMPAKT İŞLEM MERKEZİ — 2026-11-26 UX turu
    Amaç: sayfa kimliği + tarih + bekleyen sayısı tek başlıkta;
    işlem kuyruğu ilk ekranda; iş özeti ve dijital görünürlük
@@ -1296,36 +1161,6 @@
   white-space: nowrap;
 }
 
-/* İş özeti — kuyruğun altında, daha okunur etiketler ve dengeli mobil ızgara */
-.dq-summary {
-  gap: 8px;
-}
-
-.dq-summary__title {
-  color: var(--adm-ink-2);
-  font-size: 0.78rem;
-  letter-spacing: 0.11em;
-}
-
-.dq-summary__grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 8px;
-}
-
-.dq-summary__grid .dq-sum {
-  align-items: center;
-  gap: 9px;
-  padding: 11px 13px;
-}
-
-.dq-summary__grid .dq-sum__value {
-  font-size: 1.35rem;
-}
-
-.dq-summary__grid .dq-sum__label {
-  font-size: 0.77rem;
-}
-
 @media (max-width: 719px) {
   .dq-head {
     align-items: flex-start;
@@ -1341,19 +1176,6 @@
 
   .dq-head__date {
     font-size: 0.73rem;
-  }
-
-  .dq-summary__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Beş KPI'da son kart tek başına yarım satır kalmasın. */
-  .dq-summary__grid > .dq-sum:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
-  .dq-summary__grid .dq-sum {
-    padding: 10px 12px;
   }
 }
 
@@ -1578,4 +1400,830 @@
   .dq-row__actions .btn {
     min-height: 44px;
   }
+}
+
+/* =========================================================
+   v2 — HumDash uyumlu İşlem Merkezi yüzeyi
+   Yalnızca görsel: kuyruk sınıflandırması, eylemler ve veri
+   kaynakları değişmez. Renk yine anlam taşır; krem/amber
+   zeminler nötr beyaza çekilir, amber yalnız vurguda kalır.
+   ========================================================= */
+
+.adm-dash {
+  gap: 20px;
+}
+
+/* ---------- Başlık ---------- */
+
+.dq-head {
+  align-items: center;
+  gap: 20px;
+}
+
+.dq-head__eyebrow {
+  margin-bottom: 6px;
+  color: var(--adm-ink-3);
+  font-size: 0.67rem;
+  letter-spacing: 0.13em;
+}
+
+.dq-head__title {
+  font-size: clamp(1.75rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.dq-head__meta {
+  gap: 16px;
+}
+
+.dq-head__count {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-color: var(--adm-line);
+  border-radius: 999px;
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-xs);
+  font-weight: 600;
+}
+
+.dq-head__count--alert {
+  border-color: #f0dcc2;
+  background: #fffaf4;
+}
+
+.dq-head__date {
+  font-size: 0.79rem;
+}
+
+/* ---------- İş özeti / KPI şeridi ---------- */
+
+.dq-kpis {
+  display: grid;
+  gap: 12px;
+}
+
+.dq-kpis__title {
+  margin: 0;
+  color: var(--adm-ink-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dq-kpis__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 1240px) {
+  .dq-kpis__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.dq-kpi {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--adm-line);
+  border-radius: 16px;
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-xs);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dq-kpi:hover {
+  border-color: var(--adm-line-strong);
+  box-shadow: 0 2px 4px rgba(13, 27, 46, 0.03), 0 18px 36px -30px rgba(13, 27, 46, 0.5);
+}
+
+.dq-kpi__top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.dq-kpi__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dq-kpi__label {
+  min-width: 0;
+  color: var(--adm-ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.dq-kpi__value {
+  color: var(--adm-ink);
+  font-family: var(--dq-display);
+  font-size: clamp(1.4rem, 2vw, 1.72rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Paneller ---------- */
+
+.dq-panel {
+  border-radius: 18px;
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.dq-panel__head {
+  padding: 16px 22px;
+}
+
+.dq-panel__head h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.dq-panel__link {
+  min-height: 40px;
+  color: var(--adm-ink-2);
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+
+.dq-panel__body {
+  padding: 20px 22px;
+}
+
+.dq-queue__grouplabel {
+  padding: 14px 22px 8px;
+  color: var(--adm-ink-3);
+  font-size: 0.67rem;
+  letter-spacing: 0.09em;
+}
+
+.dq-queue__grouplabel em {
+  background: var(--adm-surface-sunken);
+  color: var(--adm-ink-2);
+}
+
+/* Kuyruk satırı — şerit yerine tonlu ikon; hover yüzeyi yumuşak */
+.dq-row {
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 22px 12px 22px;
+}
+
+.dq-row--plain {
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+}
+
+.dq-row::before {
+  display: none;
+}
+
+.dq-row__glyph {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--adm-surface-soft);
+  color: var(--adm-ink-2);
+}
+
+.dq-row--money .dq-row__glyph {
+  background: #fdf2dd;
+  color: #8a5416;
+}
+
+.dq-row--content .dq-row__glyph,
+.dq-row--team .dq-row__glyph {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dq-row:hover {
+  background: #f8fafd;
+}
+
+.dq-row__title {
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+
+.dq-row__text span {
+  font-size: 0.76rem;
+}
+
+.dq-row__amount {
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
+}
+
+.dq-row__age {
+  font-size: 0.73rem;
+}
+
+.dq-row__actions {
+  gap: 8px;
+}
+
+.dq-row__actions .btn {
+  min-height: 32px;
+}
+
+/* ---------- Dijital görünürlük — nötr yüzey, amber yalnız vurgu ---------- */
+
+.dv,
+.dv--compact {
+  border: 1px solid var(--adm-line);
+  border-radius: 18px;
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.dv__head {
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.dv__title {
+  font-size: clamp(1.08rem, 1.6vw, 1.3rem);
+}
+
+.dv__head-actions {
+  gap: 8px;
+}
+
+.dv__refresh {
+  border-radius: 999px;
+  background: var(--adm-surface);
+  border-color: var(--adm-line-strong);
+  font-weight: 600;
+}
+
+.dv__refresh:hover {
+  border-color: var(--adm-ink-3);
+  background: var(--adm-surface-soft);
+}
+
+.dv__all {
+  border-radius: 999px;
+  border-color: var(--adm-blue);
+  background: var(--adm-blue);
+  color: #fff;
+  font-weight: 600;
+}
+
+.dv__all:hover {
+  border-color: var(--adm-blue-strong);
+  background: var(--adm-blue-strong);
+}
+
+.dv__body {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+}
+
+.dv__figures {
+  border-right: 1px solid var(--adm-line);
+  background: var(--adm-surface);
+}
+
+.dv__figure-icon {
+  border-radius: 10px;
+  background: var(--adm-surface-soft);
+  color: #8a5416;
+}
+
+.dv__figure--accent .dv__figure-icon {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dv__figure-sub {
+  color: var(--adm-ink-3);
+}
+
+.dv__contacts {
+  border-top: 1px solid var(--adm-line);
+}
+
+.dv__contact {
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+  background: var(--adm-surface);
+}
+
+.dv__top {
+  background: var(--adm-surface);
+}
+
+.dv__top-title span {
+  color: var(--adm-ink-3);
+}
+
+.dv__row + .dv__row {
+  border-top: 1px solid var(--adm-line);
+}
+
+.dv__track {
+  background: var(--adm-surface-sunken);
+}
+
+.dv__fill,
+.dv__row:first-child .dv__fill {
+  background: linear-gradient(90deg, #b4762f 0%, #d9a45f 100%);
+}
+
+.dv__more {
+  border-top: 1px solid var(--adm-line);
+  background: var(--adm-surface-soft);
+}
+
+.dv__note {
+  border-top: 1px solid var(--adm-line);
+  background: var(--adm-surface-soft);
+  color: var(--adm-ink-3);
+}
+
+/* Dijital görünürlük kompakt şerit */
+.dv--compact {
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.dv--compact .dv__head {
+  border-bottom: 0;
+  padding: 16px 22px;
+}
+
+.dv__strip {
+  border-top: 1px solid var(--adm-line);
+  border-bottom: 1px solid var(--adm-line);
+  background: var(--adm-surface-soft);
+}
+
+.dv__stat {
+  padding: 14px 18px;
+  border-right: 1px solid var(--adm-line);
+}
+
+.dv__stat-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--adm-surface);
+  color: #8a5416;
+}
+
+.dv__stat--accent .dv__stat-icon {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dv__stat-value {
+  font-size: 1.32rem;
+}
+
+.dv__zero {
+  padding: 12px 22px;
+}
+
+.dv--compact .dv__top {
+  padding: 16px 22px;
+}
+
+.dv__more summary {
+  padding: 12px 22px;
+}
+
+.dv__more p {
+  padding: 0 22px 14px;
+}
+
+/* ---------- Mobil ---------- */
+
+@media (max-width: 899px) {
+  .dq-row--act .dq-row__actions .btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 719px) {
+  .dq-head {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .dq-kpis__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .dq-kpis__grid > .dq-kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .dq-kpi {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .dq-kpi__value {
+    font-size: 1.42rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .adm-dash {
+    gap: 16px;
+  }
+
+  .dq-panel__head {
+    padding: 14px 18px;
+  }
+
+  .dq-panel__body {
+    padding: 16px 18px;
+  }
+
+  .dq-queue__grouplabel {
+    padding: 12px 18px 6px;
+  }
+
+  .dq-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 18px;
+  }
+
+  .dq-row--plain {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .dq-row__glyph {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .dv__head {
+    padding: 16px 18px 14px;
+  }
+
+  .dv__figures,
+  .dv__top {
+    padding: 16px 18px;
+  }
+
+  .dv__stat {
+    padding: 12px 14px;
+  }
+
+  .dv__zero,
+  .dv__more summary,
+  .dv__more p {
+    padding-inline: 18px;
+  }
+
+  .dv--compact .dv__head {
+    padding: 14px 18px;
+  }
+
+  .dv--compact .dv__top {
+    padding: 14px 18px;
+  }
+}
+
+/* KPI ızgarası — yetim kart bırakmayan kademeli düzen
+   5 kart: mobil 2 · tablet 3+2 · masaüstü 5 tek satır */
+.dq-kpis__grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) and (max-width: 1099px) {
+  .dq-kpis__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .dq-kpis__grid > .dq-kpi {
+    grid-column: span 2;
+  }
+
+  .dq-kpis__grid > .dq-kpi:nth-child(4),
+  .dq-kpis__grid > .dq-kpi:nth-child(5) {
+    grid-column: span 3;
+  }
+}
+
+@media (min-width: 1100px) {
+  .dq-kpis__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .dq-kpis__grid > .dq-kpi {
+    grid-column: auto;
+  }
+}
+
+/* Kuyruk satır varyantları — eylem sütunu miktar/yaş sütununun
+   üstüne binmesin. Varyant şablonları taban .dq-row kuralından
+   sonra açıkça tanımlanır; dar ekranda eylemler kendi satırına iner. */
+.dq-row--info {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+}
+
+.dq-row--act {
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+}
+
+@media (max-width: 899px) {
+  .dq-row--act {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    row-gap: 10px;
+    padding-block: 12px;
+  }
+
+  .dq-row--act .dq-row__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-left: 50px;
+  }
+
+  /* Eylemler kendi satırında, içerik genişliğinde kalsın;
+     tam genişlik yalnız çok dar ekranda (≤519px) uygulanır. */
+  .dq-row--act .dq-row__actions .btn {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .dq-row--info {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .dq-row--act {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .dq-row--act .dq-row__actions {
+    padding-left: 44px;
+  }
+}
+
+@media (max-width: 519px) {
+  .dq-row--act .dq-row__actions {
+    padding-left: 0;
+  }
+
+  .dq-row--act .dq-row__actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* =========================================================
+   DİJİTAL GÖRÜNÜRLÜK SAYAÇLARI — kutucuk düzeni
+   Dört sayaç tek şerit yerine kendi kutusunda durur; sarımsı
+   (amber) tonlar marka mavisine çekilir. Veri yolu değişmez.
+   ========================================================= */
+
+.dv__eyebrow,
+.dv--compact .dv__eyebrow {
+  color: var(--adm-blue-strong);
+}
+
+.dv__strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 22px 18px;
+  border: 0;
+  background: transparent;
+}
+
+.dv__stat {
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #dbe7fb;
+  border-radius: 12px;
+  background: var(--adm-blue-soft);
+}
+
+.dv__stat:last-child {
+  border-right: 1px solid #dbe7fb;
+}
+
+.dv__stat-icon,
+.dv__stat--accent .dv__stat-icon,
+.dv__stat-icon--phone,
+.dv__stat-icon--whatsapp {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--adm-surface);
+  color: var(--adm-blue-strong);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.dv__stat-label {
+  color: var(--adm-ink-2);
+}
+
+.dv__stat-value {
+  font-size: 1.3rem;
+}
+
+.dv__stat-share {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid #dbe7fb;
+  border-radius: 999px;
+  background: var(--adm-surface);
+  color: var(--adm-blue-strong);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+/* Kartın geri kalanındaki amber vurgular da marka mavisi */
+.dv__figure-icon {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dv__rank {
+  color: var(--adm-ink-3);
+}
+
+.dv__row:first-child .dv__rank {
+  color: var(--adm-blue-strong);
+}
+
+.dv__fill,
+.dv__row:first-child .dv__fill {
+  background: var(--adm-blue);
+}
+
+.dv__empty svg {
+  color: var(--adm-blue);
+}
+
+.dv__more summary::marker {
+  color: var(--adm-blue-strong);
+}
+
+.dv__zero {
+  padding-top: 0;
+}
+
+@media (max-width: 719px) {
+  .dv__strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 10px;
+    padding: 14px 16px 16px;
+  }
+
+  .dv__stat {
+    padding: 10px 12px;
+  }
+
+  /* Izgara çizgileri yerine kutu kenarlıkları geçerli */
+  .dv__stat:nth-child(2) {
+    border-right: 1px solid #dbe7fb;
+  }
+
+  .dv__stat:nth-child(-n + 2) {
+    border-bottom: 1px solid #dbe7fb;
+  }
+
+  .dv__stat-value {
+    font-size: 1.2rem;
+  }
+}
+
+/* Sayaç kutuları: biraz daha nefes, kart hissi */
+.dv__strip {
+  gap: 12px;
+  padding: 18px 22px 20px;
+}
+
+.dv__stat {
+  min-height: 62px;
+  padding: 13px 15px;
+  border-radius: 14px;
+}
+
+.dv__stat-value {
+  font-size: 1.35rem;
+}
+
+@media (max-width: 719px) {
+  .dv__stat {
+    min-height: 58px;
+    padding: 12px 13px;
+  }
+}
+
+/* Dar ekranda sayaç kutusu: ikon ve paylaşım rozeti için yer açılır,
+   etiket kelime ortasından kırılmaz. */
+@media (max-width: 719px) {
+  .dv__stat {
+    gap: 8px;
+    row-gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .dv__stat-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .dv__stat-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dv__stat-label {
+    overflow-wrap: break-word;
+  }
+
+  .dv__stat-share {
+    padding: 1px 7px;
+    font-size: 0.66rem;
+  }
+}
+
+/* Mobil sayaç kutusu: tek satır ızgara — ikon solda, etiket üstte,
+   değer ve paylaşım rozeti altta aynı hizada. */
+@media (max-width: 719px) {
+  .dv__stat {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon label label"
+      "icon value share";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    flex-wrap: nowrap;
+  }
+
+  .dv__stat-icon {
+    grid-area: icon;
+  }
+
+  .dv__stat-body {
+    display: contents;
+  }
+
+  .dv__stat-label {
+    grid-area: label;
+    align-self: end;
+  }
+
+  .dv__stat-value {
+    grid-area: value;
+    align-self: start;
+  }
+
+  .dv__stat-share {
+    grid-area: share;
+    align-self: start;
+    margin-left: 0;
+  }
+}
+
+/* =========================================================
+   KUYRUK BAŞLIĞI VE SATIR İKONU — amber yerine marka mavisi
+   "Bekleyen işlem" sayacı ve para kuyruğu ikonu artık sarımsı
+   değil; vurgu gücü mavi ailesiyle korunur.
+   ========================================================= */
+
+.dq-head__count--alert {
+  border-color: #cfe0fd;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+}
+
+.dq-head__count--alert .dq-head__count-value {
+  color: var(--adm-blue-strong);
+}
+
+.dq-row--money .dq-row__glyph {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
 }

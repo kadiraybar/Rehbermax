@@ -12,6 +12,7 @@ import { slugify } from "../lib/slug";
 import { buildListBreadcrumbJsonLd } from "../lib/seo";
 import type { ListBreadcrumbPage } from "../lib/seo";
 import { categoryHasPublishedFirms, listSeoText } from "../lib/seoBuild";
+import { TR_ILLER } from "../data/trCities";
 import type { Category } from "../lib/types";
 
 /**
@@ -35,6 +36,19 @@ export default function FirmsPage() {
   // Şehir / ilçe çözümü — yol parametresi yoksa tüm şehirler gösterilir
   const cityParam = params.citySlug ?? searchParams.get("sehir") ?? undefined;
   const city = cityParam ? getCityBySlug(cityParam) : undefined;
+  // Firma kaydı olmayan ama geçerli bir il seçildiğinde (ör. Ankara) 404 yerine
+  // boş sonuç gösterilir; ad TR_ILLER'den çözülür. Yol tabanlı /sehir/:slug
+  // adresleri bu kapsam dışıdır (SEO rotaları yalnız kayıtlı iller için).
+  const provinceName =
+    !city && cityParam && !params.citySlug
+      ? TR_ILLER.find((name) => slugify(name) === cityParam)
+      : undefined;
+
+  // Şehir filtresi: tüm iller listelenir (kayıtlı ilin kendi slug'ı korunur).
+  const cityOptions = useMemo(() => {
+    const slugByName = new Map(listCities().map((c) => [c.name, c.slug]));
+    return TR_ILLER.map((name) => ({ name, slug: slugByName.get(name) ?? slugify(name) }));
+  }, []);
   // URL'deki küçük harfli ilçe adını kanonik forma çevir (başlıkta doğru görünsün).
   // NOT: URLSearchParams.get zaten decode'lu değer döndürür; ek decodeURIComponent
   // yapılmaz — bare '%' içeren değerler (örn. ?ilce=100%) URIError'unu düşürürdü.
@@ -50,13 +64,15 @@ export default function FirmsPage() {
   const queryText = searchParams.get("q") ?? "";
 
   const results = useMemo(() => {
+    // Kayıtlı olmayan ilde firma yoktur: filtresiz tüm firmalar gösterilmez.
+    if (cityParam && !city) return [];
     return listCompanies({
       q: queryText || undefined,
       categoryId: selectedCategory?.id,
       citySlug: city?.slug,
       district: canonicalDistrict ?? districtParam,
     });
-  }, [queryText, selectedCategory, city, canonicalDistrict, districtParam]);
+  }, [queryText, selectedCategory, city, cityParam, canonicalDistrict, districtParam]);
 
   /*
    * İlçe sayıları tek O(n) geçişte çıkar ve memo'lanır — code-reviewer bulgusu:
@@ -73,7 +89,7 @@ export default function FirmsPage() {
    */
   const problem = slugProblem({
     catSlug: params.catSlug ?? searchParams.get("kategori") ?? undefined,
-    citySlug: cityParam,
+    citySlug: provinceName ? undefined : cityParam,
     district: districtParam,
     hasCategory: !!selectedCategory,
     hasCity: !!city,
@@ -136,7 +152,9 @@ export default function FirmsPage() {
       ? `${city?.name ?? ""} / ${canonicalDistrict} Firmaları`
       : city
         ? `${city.name} Firmaları`
-        : "Tüm Firmalar";
+        : provinceName
+          ? `${provinceName} Firmaları`
+          : "Tüm Firmalar";
 
   /*
    * Faz 2B: SEO title/description — buildListPageSeo ile AYNI üreticiden
@@ -151,12 +169,19 @@ export default function FirmsPage() {
       : city
         ? { kind: "sehir", name: city.name, slug: city.slug }
         : { kind: "firmalar" };
-  const firmCount = listCompanies({
-    categoryId: selectedCategory?.id,
-    citySlug: city?.slug,
-    district: listPage.kind === "ilce" ? listPage.districtName : undefined,
-  }).length;
-  const seoText = listSeoText(listPage, firmCount);
+  const firmCount = provinceName
+    ? 0
+    : listCompanies({
+        categoryId: selectedCategory?.id,
+        citySlug: city?.slug,
+        district: listPage.kind === "ilce" ? listPage.districtName : undefined,
+      }).length;
+  const seoText = provinceName
+    ? {
+        title: `${provinceName} Firmaları | RehberiX`,
+        description: `${provinceName} için henüz kayıtlı firma bulunmuyor. Afyonkarahisar ve ilçelerindeki firmaları kategori ve ilçe filtreleriyle keşfedin.`,
+      }
+    : listSeoText(listPage, firmCount);
 
   /*
    * Faz 1: yalnız YOL parametresiyle açılan kategori sayfası
@@ -238,7 +263,7 @@ export default function FirmsPage() {
             <select
               className="input"
               aria-label="Şehir"
-              value={city?.slug ?? ""}
+              value={city?.slug ?? (provinceName ? cityParam ?? "" : "")}
               onChange={(e) => {
                 updateParam("sehir", e.target.value);
                 const nextCity = listCities().find((c) => c.slug === e.target.value);
@@ -250,8 +275,8 @@ export default function FirmsPage() {
               }}
             >
               <option value="">Tüm şehirler</option>
-              {listCities().map((c) => (
-                <option key={c.id} value={c.slug}>
+              {cityOptions.map((c) => (
+                <option key={c.slug} value={c.slug}>
                   {c.name}
                 </option>
               ))}
@@ -265,7 +290,9 @@ export default function FirmsPage() {
               onChange={(e) => updateParam("ilce", e.target.value)}
               disabled={!city}
             >
-              <option value="">{city ? "Tüm ilçeler" : "Önce şehir seçin"}</option>
+              <option value="">
+                {city ? "Tüm ilçeler" : provinceName ? `${provinceName} için ilçe kaydı yok` : "Önce şehir seçin"}
+              </option>
               {city?.districts.map((d) => (
                 <option key={d} value={slugify(d)}>
                   {d} ({districtCounts.get(d) ?? 0})

@@ -2111,3 +2111,536 @@
     height: 44px;
   }
 }
+
+/* =========================================================
+   YÖNETİM PANELİ v2 — HumDash referanslı yüzey katmanı
+   Kapsam: yalnızca .adm-shell. Görsel katman; hiçbir iş kuralı,
+   rota veya bileşen davranışı değişmez. Renkler marka paletinden:
+   tek vurgu mavisi + anlam taşıyan amber/yeşil/kırmızı.
+   İlkeler: ferah boşluk, yumuşak yüzey, hairline kenar,
+   ölçülü gölge, net tipografi hiyerarşisi.
+   ========================================================= */
+
+.adm-shell {
+  --adm-bg: #f4f6fb;
+  --adm-surface-soft: #f7f9fd;
+  --adm-surface-sunken: #eef2f9;
+  --adm-ink-2: #4c5a70;
+  --adm-ink-3: #6d7889;
+  --adm-line: #e8edf5;
+  --adm-line-strong: #d8e0ec;
+  --adm-blue: #2563eb;
+  --adm-blue-strong: #1d4ed8;
+  --adm-blue-soft: #eef4ff;
+
+  --adm-r-sm: 10px;
+  --adm-shadow-xs: 0 1px 2px rgba(13, 27, 46, 0.04);
+  --adm-shadow-sm: 0 2px 4px rgba(13, 27, 46, 0.03), 0 16px 32px -28px rgba(13, 27, 46, 0.45);
+
+  --adm-sidebar-w: 264px;
+  --adm-topbar-h: 68px;
+
+  background: var(--adm-bg);
+}
+
+/* ---------- Kenar çubuğu ---------- */
+
+.adm-sidebar {
+  background: var(--adm-surface);
+  border-right: 1px solid var(--adm-line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.adm-brandrow {
+  padding: 20px 16px 16px;
+}
+
+.adm-brand {
+  gap: 11px;
+  padding: 4px 6px;
+  border-radius: 12px;
+}
+
+.adm-brand__mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--adm-blue);
+  box-shadow: none;
+}
+
+.adm-brand__title {
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.adm-brand__sub {
+  font-size: 0.72rem;
+}
+
+.adm-sidebar__scroll {
+  padding: 2px 12px 16px;
+}
+
+.adm-navlabel {
+  padding: 18px 12px 8px;
+  color: var(--adm-ink-3);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.adm-nav {
+  gap: 2px;
+}
+
+.adm-nav__divider {
+  margin: 14px 12px 2px;
+  background: var(--adm-line);
+}
+
+.adm-navlink {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #3f4a5e;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.adm-navlink svg {
+  color: #8b95a6;
+}
+
+.adm-navlink:hover {
+  background: var(--adm-surface-soft);
+  color: var(--adm-ink);
+}
+
+/* Aktif bölüm: dolu yumuşak mavi kapsül — sol şerit yerine yüzey */
+.adm-navgroup.is-active > .adm-navgroup__row > .adm-navlink {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+  font-weight: 650;
+}
+
+.adm-navgroup.is-active > .adm-navgroup__row > .adm-navlink svg {
+  color: var(--adm-blue-strong);
+}
+
+.adm-navgroup.is-active > .adm-navgroup__row::before {
+  display: none;
+}
+
+.adm-navgroup__toggle {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.adm-navgroup__children {
+  padding-left: 10px;
+}
+
+.adm-navgroup__children::before {
+  display: none;
+}
+
+.adm-navlink--sub {
+  min-height: 36px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 9px;
+  font-size: 0.825rem;
+  font-weight: 550;
+}
+
+.adm-navlink--sub.is-active {
+  background: var(--adm-surface-soft);
+  color: var(--adm-blue-strong);
+  font-weight: 650;
+}
+
+.adm-sidebar__foot {
+  padding: 12px;
+  border-top: 1px solid var(--adm-line);
+}
+
+.adm-user {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--adm-surface-soft);
+}
+
+.adm-user__avatar {
+  background: var(--adm-blue);
+  font-weight: 700;
+}
+
+/* ---------- Üst çubuk ---------- */
+
+.adm-topbar {
+  height: var(--adm-topbar-h);
+  padding: 0 26px;
+  border-bottom: 1px solid var(--adm-line);
+  background: var(--adm-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.adm-crumbs {
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--adm-ink-3);
+}
+
+.adm-crumbs__page {
+  color: var(--adm-ink);
+  font-weight: 650;
+}
+
+.adm-iconbtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--adm-surface-soft);
+  border-color: transparent;
+}
+
+.adm-iconbtn:hover {
+  background: var(--adm-surface-sunken);
+  border-color: transparent;
+}
+
+.adm-topbar__site {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  box-shadow: var(--adm-shadow-xs);
+}
+
+/* ---------- İçerik ---------- */
+
+.adm-content {
+  max-width: 1400px;
+  padding: 26px 26px 80px;
+}
+
+.adm-shell .panel-pagehead {
+  margin-bottom: 22px;
+  gap: 16px;
+}
+
+.adm-shell .panel-pagehead h1 {
+  font-size: clamp(1.35rem, 2vw, 1.6rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.adm-shell .panel-pagehead p {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--adm-ink-2);
+}
+
+/* ---------- Butonlar ---------- */
+
+.adm-shell .btn {
+  min-height: 38px;
+  padding: 9px 15px;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.adm-shell .btn--primary {
+  box-shadow: none;
+}
+
+.adm-shell .btn--sm {
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+}
+
+/* ---------- Alanlar ---------- */
+
+.adm-shell .field__label {
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.adm-shell .field input,
+.adm-shell .field select,
+.adm-shell .input {
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+
+.adm-shell .field textarea {
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.adm-shell .field input:focus,
+.adm-shell .field select:focus,
+.adm-shell .field textarea:focus,
+.adm-shell .input:focus {
+  border-color: var(--adm-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+/* ---------- Kartlar, istatistikler ---------- */
+
+.adm-shell .card {
+  border-radius: 16px;
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.adm-shell .stats-grid {
+  gap: 16px;
+}
+
+.adm-shell .stat-card {
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.adm-shell .stat-card__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue);
+}
+
+.adm-shell .stat-card__value {
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.adm-shell .stat-card__label {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* ---------- Paneller ---------- */
+
+.adm-shell .adm-panel {
+  border-radius: 16px;
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.adm-shell .adm-panel__head {
+  padding: 16px 22px;
+}
+
+.adm-shell .adm-panel__head h2,
+.adm-shell .adm-panel__head h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.adm-shell .adm-panel__body {
+  padding: 20px 22px;
+}
+
+.adm-shell .adm-panel__body--flush {
+  padding: 0;
+}
+
+.adm-shell .adm-panel__body--flush .table th:first-child,
+.adm-shell .adm-panel__body--flush .table td:first-child {
+  padding-left: 22px;
+}
+
+.adm-shell .adm-panel__body--flush .table th:last-child,
+.adm-shell .adm-panel__body--flush .table td:last-child {
+  padding-right: 22px;
+}
+
+/* ---------- Tablolar ---------- */
+
+.adm-shell .table-wrap {
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.adm-shell .table th {
+  padding: 12px 16px;
+  background: #f8fafd;
+  color: var(--adm-ink-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.adm-shell .table td {
+  padding: 13px 16px;
+  font-size: 0.875rem;
+}
+
+.adm-shell .table tbody tr:hover {
+  background: #f8fafd;
+}
+
+/* ---------- Filtre çubuğu ---------- */
+
+.adm-shell .adm-filterbar {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.adm-shell .adm-filtergrid {
+  gap: 12px;
+}
+
+.adm-shell .adm-filter > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--adm-ink-2);
+}
+
+.adm-shell .adm-filter input,
+.adm-shell .adm-filter select {
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.adm-shell .adm-filter input:focus,
+.adm-shell .adm-filter select:focus {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.adm-shell .adm-filterbar__foot {
+  margin-top: 12px;
+  font-size: 0.77rem;
+}
+
+/* ---------- Segment, rozet, kırıntı ---------- */
+
+.adm-shell .adm-seg {
+  border-radius: 10px;
+  background: var(--adm-surface-soft);
+}
+
+.adm-shell .adm-seg button {
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+.adm-shell .badge {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+/* ---------- Boş durum / bildirim ---------- */
+
+.adm-shell .empty-state {
+  padding: 40px 22px;
+  border-radius: 16px;
+  background: var(--adm-surface);
+}
+
+.adm-shell .info-banner,
+.adm-shell .error-banner {
+  border-radius: 12px;
+}
+
+/* ---------- Mobil / tablet ---------- */
+
+@media (max-width: 1100px) {
+  .adm-content {
+    padding: 22px 20px 68px;
+  }
+}
+
+@media (max-width: 960px) {
+  .adm-topbar {
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .adm-content {
+    padding: 18px 16px 56px;
+  }
+
+  .adm-shell .panel-pagehead {
+    margin-bottom: 18px;
+  }
+}
+
+/* ---------- İnce ayar: alt menü aktifliği ve gömülü boş durum ---------- */
+
+.adm-navlink--sub.is-active {
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue-strong);
+  font-weight: 650;
+}
+
+.adm-shell .adm-panel__body > .empty-state {
+  border-color: transparent;
+  background: var(--adm-surface-soft);
+}
+
+@media (max-width: 960px) {
+  .adm-navlink {
+    min-height: 44px;
+  }
+
+  .adm-navlink--sub {
+    min-height: 40px;
+  }
+}
+
+/* Segment denetimi (ör. rapor dönemi): dar ekranda kendi satırına geçsin,
+   komşu filtre alanının üstüne binmesin. */
+.adm-shell .adm-seg {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.adm-shell .adm-seg button {
+  min-width: 0;
+}
+
+@media (max-width: 719px) {
+  .adm-shell .adm-filtergrid > .adm-filter:has(.adm-seg) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Form satırları: dar ekranda alanlar eşit genişlikte alt alta,
+   eylem butonu sıkışmadan kendi satırında. */
+@media (max-width: 639px) {
+  .adm-shell .form-row {
+    gap: 0 12px;
+  }
+
+  .adm-shell .form-row > .field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .adm-shell .form-row > .btn {
+    flex: 1 1 100%;
+    align-self: stretch;
+    margin-bottom: 14px;
+  }
+}

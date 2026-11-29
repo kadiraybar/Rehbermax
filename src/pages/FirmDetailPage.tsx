@@ -5,10 +5,12 @@ import {
   CalendarClock,
   Camera,
   Check,
+  ChevronRight,
   Clock,
   Copy,
   Globe,
   Mail,
+  Map as MapIcon,
   MapPin,
   MessageCircle,
   Navigation,
@@ -166,7 +168,7 @@ export default function FirmDetailPage() {
     .slice(0, 3);
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-  const hasSocials = Boolean(waHref || instagramHref || facebookHref || siteHref);
+  const hasSocials = Boolean(waHref || instagramHref || facebookHref);
 
   async function copyLink() {
     try {
@@ -277,18 +279,106 @@ export default function FirmDetailPage() {
           )}
         </header>
 
+        {/* MOBİL — 2×3 iletişim ızgarası; masaüstünde gizli, veri yoksa düğme yok */}
+        {(telHref || mapsHref || waHref || instagramHref || facebookHref || siteHref) && (
+          <div className="firm-mact" role="group" aria-label="Firma iletişim">
+            {telHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--tel"
+                href={telHref}
+                onClick={() => trackClick("telefon")}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <Phone size={19} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">Telefon</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+            {mapsHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--route"
+                href={mapsHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackClick("yol")}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <Navigation size={18} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">Yol Tarifi</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+            {waHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--wa"
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`WhatsApp ile iletişim kur: ${company.name}`}
+                onClick={() => trackClick("whatsapp")}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <MessageCircle size={19} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">WhatsApp</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+            {instagramHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--ig"
+                href={instagramHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Instagram profili: ${company.name}`}
+                onClick={() => trackClick("instagram")}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <Camera size={19} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">Instagram</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+            {facebookHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--fb"
+                href={facebookHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Facebook profili: ${company.name}`}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <ThumbsUp size={19} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">Facebook</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+            {siteHref && (
+              <a
+                className="firm-mact__btn firm-mact__btn--web"
+                href={siteHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Web sitesi: ${company.name}`}
+                onClick={() => trackClick("web")}
+              >
+                <span className="firm-mact__icon" aria-hidden="true">
+                  <Globe size={19} strokeWidth={2.1} />
+                </span>
+                <span className="firm-mact__label">Web Sitesi</span>
+                <ChevronRight className="firm-mact__chev" size={17} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
+
         <div className="firm-layout">
           {/* ANA İÇERİK — açıklama, galeri, çalışma saatleri */}
           <div className="firm-main">
-            {company.description && (
-              <section className="firm-card" aria-labelledby="firm-about">
-                <h2 className="firm-card__title" id="firm-about">
-                  Hakkında
-                </h2>
-                <p className="firm-about">{company.description}</p>
-              </section>
-            )}
-
             {photos.length > 0 && (
               <section className="firm-card" aria-labelledby="firm-photos">
                 <h2 className="firm-card__title" id="firm-photos">
@@ -354,6 +444,7 @@ export default function FirmDetailPage() {
                       rel="noopener noreferrer"
                       onClick={() => trackClick("yol")}
                     >
+                      <MapIcon size={15} strokeWidth={2} aria-hidden="true" />
                       Haritada Görüntüle
                     </a>
                   )}
@@ -385,7 +476,10 @@ export default function FirmDetailPage() {
           {/* YAN ALAN — iletişim ve paylaşım */}
           <aside className="firm-aside" aria-label="İletişim bilgileri">
             <section className="firm-card firm-contact">
-              <h2 className="firm-card__title">İletişim</h2>
+              <h2 className="firm-card__title">
+                <span className="firm-contact__title-desk">İletişim</span>
+                <span className="firm-contact__title-mob">Firma bilgileri</span>
+              </h2>
 
               {company.phone && (
                 <div className="firm-contact__phone">
@@ -414,17 +508,6 @@ export default function FirmDetailPage() {
                       <span className="firm-contact__value">
                         {company.address || "Haritada kayıtlı konum"}
                       </span>
-                      {mapsHref && (
-                        <a
-                          className="firm-contact__link"
-                          href={mapsHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => trackClick("yol")}
-                        >
-                          Yol Tarifi
-                        </a>
-                      )}
                     </div>
                   </div>
                 )}
@@ -468,7 +551,7 @@ export default function FirmDetailPage() {
                 <div className="firm-socials">
                   {waHref && (
                     <a
-                      className="firm-social"
+                      className="firm-social firm-social--wa"
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -481,7 +564,7 @@ export default function FirmDetailPage() {
                   )}
                   {instagramHref && (
                     <a
-                      className="firm-social"
+                      className="firm-social firm-social--ig"
                       href={instagramHref}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -495,7 +578,7 @@ export default function FirmDetailPage() {
                   )}
                   {facebookHref && (
                     <a
-                      className="firm-social"
+                      className="firm-social firm-social--fb"
                       href={facebookHref}
                       target="_blank"
                       rel="noopener noreferrer"

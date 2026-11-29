@@ -31,7 +31,7 @@ const TermsPage = lazy(() =>
   import("./pages/StaticPages").then((m) => ({ default: m.TermsPage })),
 );
 const LoginPage = lazy(() =>
-  import("./pages/StaticPages").then((m) => ({ default: m.LoginPage })),
+  import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })),
 );
 const NotFoundPage = lazy(() =>
   import("./pages/StaticPages").then((m) => ({ default: m.NotFoundPage })),

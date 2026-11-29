@@ -461,7 +461,7 @@ export default function AdminCompanies() {
                         <Badge tone={co.published ? "green" : "gray"}>
                           {co.published ? "Yayında" : "Yayın dışı"}
                         </Badge>
-                        {co.featured && <Badge tone="orange">Öne çıkan</Badge>}
+                        {co.featured && <Badge tone="blue">Öne çıkan</Badge>}
                       </div>
                     </td>
                     <td data-label="Kayıt tarihi" className="small text-muted nowrap">

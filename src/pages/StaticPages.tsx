@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Compass, MapPin } from "lucide-react";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { CheckCircle2, Compass } from "lucide-react";
 import { SEO } from "../components/SEO";
 import { ErrorBanner, Field, InfoBanner } from "../components/ui";
-import { useAuth } from "../lib/auth";
 import { createPublicApplication } from "../lib/repo";
 import { isSupabaseConfigured } from "../lib/supabase";
-import { isPaymentProviderConfigured } from "../lib/payments";
 import { submitRepApplication } from "../lib/dataSource";
 
 /* ============ PERSONEL BAŞVURUSU (referans bağlantısı) ============ */
@@ -261,113 +259,5 @@ export function NotFoundPage() {
         </div>
       </div>
     </SEO>
-  );
-}
-
-/* ============ GİRİŞ SAYFASI ============ */
-
-export function LoginPage() {
-  const { user, login } = useAuth();
-  const navigate = useNavigate();
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  if (user) {
-    // Zaten giriş yapılmışsa rol sayfasına yönlendir
-    return <RoleRedirect role={user.role} />;
-  }
-
-  return (
-    <SEO title="Giriş | RehberiX Paneller" noindex>
-      <div className="auth-wrap">
-        <div className="auth-brand">
-          <span className="auth-brand__mark" aria-hidden="true">
-            <MapPin size={18} strokeWidth={2.1} />
-          </span>
-          <span className="auth-brand__text">
-            <strong>RehberiX</strong>
-            <span className="text-muted small">Afyonkarahisar işletme rehberi</span>
-          </span>
-        </div>
-        <div className="auth-card">
-          <h1>Panellere giriş</h1>
-          <p>Yönetim ve satış temsilcisi girişi buradan yapılır.</p>
-
-          {!isSupabaseConfigured && (
-            <InfoBanner>
-              <strong>Demo mod:</strong> Supabase kimlik doğrulaması henüz yapılandırılmadı.
-              Örnek hesaplar: <code>admin@demo.com</code> (yönetici), <code>ayse@demo.com</code>,{" "}
-              <code>mehmet@demo.com</code> — şifre: <code>demo</code>.
-            </InfoBanner>
-          )}
-          {!isPaymentProviderConfigured && (
-            <InfoBanner>
-              Ödeme sağlayıcısı entegrasyonu yapılandırılmadı; bu sürümde gerçek kart ödemesi devre
-              dışıdır.
-            </InfoBanner>
-          )}
-
-          {error && <ErrorBanner message={error} />}
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setPending(true);
-              setError(null);
-              const res = await login(identifier, password);
-              setPending(false);
-              if (res.ok) {
-                navigate(res.role === "admin" ? "/yonetim" : "/temsilci", { replace: true });
-              } else {
-                setError(res.error ?? "Giriş başarısız.");
-              }
-            }}
-          >
-            <label className="field">
-              <span className="field__label">E-posta veya telefon</span>
-              <input
-                type="text"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                autoComplete="username"
-                required
-                placeholder="ornek@demo.com veya 0555 000 00 00"
-              />
-            </label>
-            <label className="field">
-              <span className="field__label">Şifre</span>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                placeholder="demo"
-              />
-            </label>
-            <button className="btn btn--primary btn--block" type="submit" disabled={pending}>
-              {pending ? "Giriş yapılıyor…" : "Giriş yap"}
-            </button>
-          </form>
-          <p className="text-muted small mt-14">
-            <Link to="/">← Siteye dön</Link>
-          </p>
-        </div>
-      </div>
-    </SEO>
-  );
-}
-
-function RoleRedirect({ role }: { role: string }) {
-  const navigate = useNavigate();
-  useEffect(() => {
-    navigate(role === "admin" ? "/yonetim" : "/temsilci", { replace: true });
-  }, [navigate, role]);
-  return (
-    <div className="auth-wrap">
-      <div className="auth-card">Giriş yapılmış, yönlendiriliyorsunuz…</div>
-    </div>
   );
 }

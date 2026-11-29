@@ -387,64 +387,6 @@
   transform: translateY(0) scale(0.98);
 }
 
-/* ---- Künye: gerçek sayılar + ikincil işletme bağlantısı ---- */
-.hm-hero__meta {
-  margin-top: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-}
-
-.hm-hero__stats {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.83rem;
-  color: var(--text-2);
-}
-
-.hm-hero__stats strong {
-  color: var(--text);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.hm-hero__dot {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--border-strong);
-  display: inline-block;
-}
-
-.hm-hero__add {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  color: var(--text-2);
-  font-size: 0.83rem;
-  font-weight: 650;
-}
-
-.hm-hero__add svg {
-  color: var(--primary);
-  transition: transform 0.25s var(--hm-ease);
-}
-
-.hm-hero__add:hover {
-  color: var(--primary-700);
-  text-decoration: none;
-}
-
-.hm-hero__add:hover svg {
-  transform: translateX(3px);
-}
-
 /* =========================================================
    1b) HERO VİTRİNİ — dekoratif harita deseni + firmalar
    ========================================================= */
@@ -614,8 +556,7 @@
     grid-template-areas:
       "title showcase"
       "pick showcase"
-      "search showcase"
-      "meta showcase";
+      "search showcase";
     column-gap: 48px;
     align-content: start;
   }
@@ -628,9 +569,6 @@
   }
   .hm-hero__inner > .hm-search {
     grid-area: search;
-  }
-  .hm-hero__inner > .hm-hero__meta {
-    grid-area: meta;
   }
 
   /* Ayrı panel yok: vitrin, hero'nun kendi harita zemininin üzerinde durur.
@@ -1320,8 +1258,7 @@
 }
 
 .hm-hero__title,
-.hm-search,
-.hm-hero__meta {
+.hm-search {
   animation: hm-rise 0.6s var(--hm-ease) both;
 }
 
@@ -1330,9 +1267,6 @@
 }
 .hm-search {
   animation-delay: 0.2s;
-}
-.hm-hero__meta {
-  animation-delay: 0.28s;
 }
 
 /* =========================================================
@@ -1427,22 +1361,11 @@
     margin-top: 2px;
   }
 
-  .hm-hero__meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    margin-top: 16px;
-  }
-
   /* Mobilde desen yatay maskesiz, daha da soluk: metinler önde kalır. */
   .hm-map {
     color: rgba(37, 99, 235, 0.13);
     -webkit-mask-image: none;
     mask-image: none;
-  }
-
-  .hm-hero__add {
-    min-height: 40px;
   }
 
   .page-home .section {
@@ -1521,8 +1444,7 @@
   .page-home [data-reveal].is-in,
   .hm-hero__title,
   .hm-hero__word,
-  .hm-search,
-  .hm-hero__meta {
+  .hm-search {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;

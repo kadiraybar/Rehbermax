@@ -8,6 +8,7 @@ import CategorySelect from "../components/CategorySelect";
 import { districtCountsByCity, listCategories, listCities, listCompanies } from "../lib/repo";
 import { firmInitials, firmPhoto } from "../lib/format";
 import { slugify } from "../lib/slug";
+import { TR_ILLER } from "../data/trCities";
 import "./home.css";
 
 // Sitede gerçek arama hedefi (/firmalar?q=) olduğu için SearchAction güvenli.
@@ -312,6 +313,13 @@ export default function HomePage() {
 
   const { categories, companies, featured, cities, city, categoryCounts } = data;
 
+  // Şehir seçimi: veritabanındaki kayıtlar + henüz firması olmayan iller.
+  // Tüm Türkiye illeri listelenir; kayıtlı ilin kendi slug'ı kullanılır.
+  const cityOptions = useMemo(() => {
+    const slugByName = new Map(cities.map((c) => [c.name, c.slug]));
+    return TR_ILLER.map((name) => ({ name, slug: slugByName.get(name) ?? slugify(name) }));
+  }, [cities]);
+
   /*
    * Kategori karoları: gerçek firma sayısına göre sıralanır (eşitlikte ada göre).
    * 100+ kategoriyi ana sayfaya dökmek yerine en dolu 8 tanesi gösterilir;
@@ -490,44 +498,25 @@ export default function HomePage() {
                   ariaLabel="Kategori seç"
                 />
               </div>
-              {cities.length > 0 && (
-                <label className="hm-search__field hm-search__field--city">
-                  <select
-                    aria-label="İl seç"
-                    value={heroCity}
-                    onChange={(e) => setHeroCity(e.target.value)}
-                  >
-                    <option value="">Tüm iller</option>
-                    {cities.map((c) => (
-                      <option key={c.id} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              <label className="hm-search__field hm-search__field--city">
+                <select
+                  aria-label="İl seç"
+                  value={heroCity}
+                  onChange={(e) => setHeroCity(e.target.value)}
+                >
+                  <option value="">Tüm iller</option>
+                  {cityOptions.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button className="hm-search__btn" type="submit">
                 <span>Ara</span>
                 <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </form>
-
-            <div className="hm-hero__meta">
-              {/* Gerçek sayaçlar — dekoratif istatistik kutusu değil, tek satır künye. */}
-              <p className="hm-hero__stats">
-                <span>
-                  <strong>{companies.length}</strong> firma
-                </span>
-                <span className="hm-hero__dot" aria-hidden="true" />
-                <span>
-                  <strong>{categories.length}</strong> kategori
-                </span>
-              </p>
-              <Link className="hm-hero__add" to="/iletisim">
-                İşletmenizi rehbere ekleyin
-                <ArrowRight size={14} strokeWidth={2.2} aria-hidden="true" />
-              </Link>
-            </div>
 
             {showcase.length > 0 && <HeroShowcase items={showcase} />}
           </div>

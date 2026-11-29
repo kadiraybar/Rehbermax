@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link } from "react-router-dom";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { MapPin, Search } from "lucide-react";
 import { useAuth } from "../lib/auth";
 
@@ -28,9 +28,12 @@ function BrandMark() {
 
 function SiteHeader() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  // Firma detayında mobil başlık sadeleşir: yalnız logo kalır.
+  const isFirmPage = pathname.startsWith("/firma/");
 
   return (
-    <header className="site-header">
+    <header className={isFirmPage ? "site-header site-header--firm" : "site-header"}>
       <div className="container site-header__inner">
         <Link className="brand" to="/" aria-label="RehberiX ana sayfa">
           <BrandMark />
@@ -54,6 +57,9 @@ function SiteHeader() {
           <Link className="btn btn--secondary btn--sm site-header__auth" to="/giris">
             {user ? "Paneller" : "Giriş"}
           </Link>
+          <Link className="btn btn--primary btn--sm site-header__cta" to="/iletisim">
+            Hemen Başla!
+          </Link>
         </div>
       </div>
     </header>
@@ -70,8 +76,7 @@ function SiteFooter() {
             <span className="brand__name">RehberiX</span>
           </div>
           <p className="site-footer__about">
-            Yerel işletmelerin internette bulunabilirliğini artıran firma rehberi. Afyonkarahisar'da
-            başladık; şehir şehir büyüyoruz.
+            Yerel işletmelerin internette bulunabilirliğini artıran firma rehberi.
           </p>
         </div>
         <nav className="site-footer__col" aria-label="Keşfet">
@@ -94,7 +99,6 @@ function SiteFooter() {
       </div>
       <div className="container site-footer__note">
         <span>© {new Date().getFullYear()} RehberiX</span>
-        <span>Afyonkarahisar firma rehberi</span>
       </div>
     </footer>
   );
