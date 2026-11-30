@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { BadgeCheck, Banknote, Building2, Receipt, Wallet } from "lucide-react";
 import { useActor } from "../lib/auth";
+import { useBrand } from "../brand/useBrand";
 import { FirmIdentity } from "../components/FirmList";
 import { formatDateTime, formatTRY } from "../lib/format";
 import {
@@ -37,6 +38,7 @@ const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: string }> = {
  * satış/ödeme/komisyon satırı bu ekrana hiç gelmez.
  */
 export default function RepMySales() {
+  const brand = useBrand();
   const actor = useActor();
   const sales = listSales(actor);
   const payments = listPayments(actor);
@@ -132,7 +134,7 @@ export default function RepMySales() {
             <h2>Ekip Liderliği Komisyonu</h2>
           </div>
           <p className="text-muted small">
-            Ekibinizdeki personelin her yeni satışında, satış sonrası RehberiX&apos;e kalan
+            Ekibinizdeki personelin her yeni satışında, satış sonrası {brand.name} tarafında kalan
             tutarın %20&apos;si hakedişinize yazılır. Temsilci komisyonlarınızdan ayrıdır.
           </p>
 

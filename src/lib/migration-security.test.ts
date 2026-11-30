@@ -8,6 +8,8 @@ import confirmSaleSql from "../../supabase/migrations/0010_confirm_sale_rep_comm
 import teamComSql from "../../supabase/migrations/0014_team_commissions.sql?raw";
 import joinSql from "../../supabase/migrations/0015_team_join_applications.sql?raw";
 import teamsScopeSql from "../../supabase/migrations/0017_teams_read_scope.sql?raw";
+import archiveSql from "../../supabase/migrations/0020_company_archive_delete.sql?raw";
+import deletePolicySql from "../../supabase/migrations/0021_company_delete_engagement_policy.sql?raw";
 
 /**
  * Migration güvenlik regresyon testleri (statik).
@@ -471,5 +473,82 @@ describe("0015 ekip katılım başvurusu güvenlik invariantları", () => {
     expect(code).toMatch(/(^|\n)begin;\s*\n/);
     expect(code).toMatch(/(^|\n)commit;\s*\n/);
     expect(code).not.toMatch(/delete from|truncate/i);
+  });
+
+  it("0020: kalıcı silme yalnız admin; finansal/etkileşim kaydı varsa DB'de engelli", () => {
+    // Yorumları at — guard'ların gerçekten yürütülen SQL'de olduğunu doğrula.
+    const exec = archiveSql.replace(/--.*/g, "");
+
+    // RPC yüzeyi: anon/public/service_role kapalı, authenticated açık (rol içeride).
+    expect(exec).toMatch(
+      /revoke execute on function public\.delete_company_permanently\(uuid\)\s+from public, anon, service_role;/,
+    );
+    expect(exec).toMatch(
+      /grant execute on function public\.delete_company_permanently\(uuid\)\s+to authenticated;/,
+    );
+
+    // RPC ve DELETE trigger'ı admin dışını sunucuda reddeder.
+    expect(exec).toMatch(
+      /create or replace function public\.delete_company_permanently[\s\S]*?current_app_role\(\) is distinct from 'admin'::app_role[\s\S]*?delete from public\.companies/,
+    );
+    expect(exec).toMatch(
+      /create or replace function public\.guard_company_delete[\s\S]*?current_app_role\(\) is distinct from 'admin'::app_role/,
+    );
+    expect(exec).toMatch(
+      /create trigger companies_guard_delete\s+before delete on public\.companies/,
+    );
+
+    // İlişkili kayıtlar silmeyi engeller (finansal geçmiş korunur).
+    expect(exec).toMatch(/from public\.sales where company_id = old\.id/);
+    expect(exec).toMatch(/from public\.memberships where company_id = old\.id/);
+    expect(exec).toMatch(/from public\.payments p join public\.sales/);
+    expect(exec).toMatch(/from public\.commissions c join public\.sales/);
+    expect(exec).toMatch(/from public\.team_commissions tc join public\.sales/);
+    expect(exec).toMatch(/using errcode = '23503'/);
+
+    // Arşiv ayrı ve geri alınabilir bir işlem olarak kalır; ikisi de audit'li.
+    expect(exec).toMatch(/create or replace function public\.set_company_archived/);
+    expect(exec).toMatch(/'firma_arsivlendi'/);
+    expect(exec).toMatch(/'firma_arsivden_cikarildi'/);
+    expect(exec).toMatch(/'firma_silindi'/);
+    // Silme audit'i firma kimliği/adı ve silen aktörü (log_audit → auth.uid) taşır.
+    expect(exec).toMatch(/'company_name', c\.name/);
+    expect(initSql).toMatch(
+      /insert into audit_log \(actor_id, actor_role, action, summary, detail\)[\s\S]*?auth\.uid\(\)/,
+    );
+
+    // Mevcut kolon/RPC'ler düşürülmez.
+    expect(exec).not.toMatch(/drop column/i);
+    expect(exec).not.toMatch(/drop function if exists public\.(confirm_sale|set_company_published)/);
+    expect(exec).toMatch(/(^|\n)begin;\s*\n/);
+    expect(exec).toMatch(/(^|\n)commit;\s*\n/);
+  });
+
+  it("0021: silme guard'ı etkileşim verisini engel saymaz, finansal geçmişi korur", () => {
+    const exec = deletePolicySql.replace(/--.*/g, "");
+
+    // Guard yeniden tanımlanır; trigger aynı fonksiyonu çağırmaya devam eder.
+    expect(exec).toMatch(/create or replace function public\.guard_company_delete/);
+    expect(exec).toMatch(/create trigger|companies_guard_delete/);
+
+    // Admin kapısı ve finansal engeller korunur.
+    expect(exec).toMatch(/current_app_role\(\) is distinct from 'admin'::app_role/);
+    expect(exec).toMatch(/from public\.sales where company_id = old\.id/);
+    expect(exec).toMatch(/from public\.memberships where company_id = old\.id/);
+    expect(exec).toMatch(/from public\.payments p join public\.sales/);
+    expect(exec).toMatch(/from public\.commissions c join public\.sales/);
+    expect(exec).toMatch(/from public\.team_commissions tc join public\.sales/);
+    expect(exec).toMatch(/using errcode = '23503'/);
+
+    // Etkileşim sayaç/bildirimi engel değildir (0018 cascade firma ile siler).
+    expect(exec).not.toMatch(/from public\.company_engagement_counters/);
+    expect(exec).not.toMatch(/from public\.company_engagement_notifications/);
+
+    // Mevcut işler bozulmaz: arşiv RPC'sine ve silme RPC'sine dokunulmaz.
+    expect(exec).not.toMatch(/set_company_archived/);
+    expect(exec).not.toMatch(/delete_company_permanently\(/);
+    expect(exec).not.toMatch(/drop column|alter table/i);
+    expect(exec).toMatch(/(^|\n)begin;\s*\n/);
+    expect(exec).toMatch(/(^|\n)commit;\s*\n/);
   });
 });

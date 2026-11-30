@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FilterX, MoreHorizontal } from "lucide-react";
 import { firmInitials, firmPhoto, telHref } from "../lib/format";
@@ -69,13 +69,20 @@ export function FirmIdentity({
   );
 }
 
-/** Satır işlem menülerini dışarı tıklama ve Esc ile kapatan tek dinleyici. */
+/** Satır işlem menülerini dışarı tıklama, kaydırma ve Esc ile kapatan tek dinleyici. */
 export function useFirmRowMenus(): void {
   useEffect(() => {
     function closeMenus(event: Event) {
       const target = event.target as Node | null;
       document.querySelectorAll<HTMLDetailsElement>("details.fl-menu[open]").forEach((el) => {
-        if (event.type === "keydown" || !target || !el.contains(target)) el.open = false;
+        // Sabit konumlu panel kaydırmada yerinde kalmaz: kaydırma/resize'da kapat.
+        if (
+          event.type !== "click" ||
+          !target ||
+          !el.contains(target)
+        ) {
+          el.open = false;
+        }
       });
     }
     function onKeydown(event: KeyboardEvent) {
@@ -83,9 +90,13 @@ export function useFirmRowMenus(): void {
     }
     document.addEventListener("click", closeMenus);
     document.addEventListener("keydown", onKeydown);
+    document.addEventListener("scroll", closeMenus, true);
+    window.addEventListener("resize", closeMenus);
     return () => {
       document.removeEventListener("click", closeMenus);
       document.removeEventListener("keydown", onKeydown);
+      document.removeEventListener("scroll", closeMenus, true);
+      window.removeEventListener("resize", closeMenus);
     };
   }, []);
 }
@@ -99,15 +110,57 @@ export type FirmMenuItem = {
   disabled?: boolean;
 };
 
-/** Satırın ikincil işlemleri: tek taşma menüsü (klavye uyumlu details/summary). */
+/**
+ * Satırın ikincil işlemleri: tek taşma menüsü (klavye uyumlu details/summary).
+ *
+ * Panel açılırken `position: fixed` ile görünüm alanına sabitlenir. Tablo
+ * `.table-wrap` içinde `overflow-x: auto` olduğundan absolute panel kırpılıyor
+ * ve son satırlarda alttaki işlemler (ör. "Kalıcı sil") görünmüyordu.
+ * Alta sığmayan menü yukarı açılır; kaydırma/resize'da menü kapanır.
+ */
 export function FirmMenu({ label, items }: { label: string; items: FirmMenuItem[] }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  function place() {
+    const details = detailsRef.current;
+    const panel = panelRef.current;
+    if (!details || !panel) return;
+    const rect = details.getBoundingClientRect();
+    const height = panel.offsetHeight;
+    const width = panel.offsetWidth;
+    const top =
+      rect.bottom + 4 + height > window.innerHeight - 8
+        ? Math.max(8, rect.top - 4 - height)
+        : rect.bottom + 4;
+    const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+    panel.style.position = "fixed";
+    panel.style.top = `${top}px`;
+    panel.style.left = `${left}px`;
+    panel.style.right = "auto";
+  }
+
+  /** Kapalıyken CSS (absolute) konumuna dön. */
+  function reset() {
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.style.position = "";
+    panel.style.top = "";
+    panel.style.left = "";
+    panel.style.right = "";
+  }
+
   if (!items.length) return null;
   return (
-    <details className="rowmenu fl-menu">
+    <details
+      ref={detailsRef}
+      className="rowmenu fl-menu"
+      onToggle={(event) => (event.currentTarget.open ? place() : reset())}
+    >
       <summary aria-label={label}>
         <MoreHorizontal size={16} strokeWidth={2} aria-hidden="true" />
       </summary>
-      <div className="rowmenu__panel">
+      <div ref={panelRef} className="rowmenu__panel">
         {items.map((item) =>
           item.to ? (
             <Link key={item.label} to={item.to}>

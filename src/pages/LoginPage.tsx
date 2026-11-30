@@ -14,6 +14,7 @@ import { SEO } from "../components/SEO";
 import { ErrorBanner, InfoBanner } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { useBrand } from "../brand/useBrand";
 import "./login.css";
 
 /**
@@ -22,6 +23,7 @@ import "./login.css";
  * signInWithPassword + profiles rolü. Bu sayfa yalnızca arayüzü yeniler.
  */
 export function LoginPage() {
+  const brand = useBrand();
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState("");
@@ -36,14 +38,29 @@ export function LoginPage() {
   }
 
   return (
-    <SEO title="Giriş | RehberiX Paneller" noindex>
+    <SEO title={`Giriş | ${brand.name} Paneller`} noindex>
       <div className="lg-page">
         <header className="lg-top">
-          <Link className="lg-brandmark" to="/" aria-label="RehberiX ana sayfa">
-            <span className="lg-brandmark__mark" aria-hidden="true">
-              <MapPin size={17} strokeWidth={2} />
-            </span>
-            <span className="lg-brandmark__name">RehberiX</span>
+          <Link className="lg-brandmark" to="/" aria-label={`${brand.name} ana sayfa`}>
+            {brand.theme.logo ? (
+              <img
+                className="lg-brandmark__logo"
+                src={brand.theme.logo.mark}
+                alt=""
+                width={33}
+                height={30}
+              />
+            ) : (
+              <span className="lg-brandmark__mark" aria-hidden="true">
+                {brand.theme.glyph === "compass" ? (
+                  <Compass size={17} strokeWidth={2} />
+                ) : (
+                  <MapPin size={17} strokeWidth={2} />
+                )}
+              </span>
+            )}
+            {/* Logo küçük harfli; başlık da markanın kendi yazımıyla görünür. */}
+            <span className="lg-brandmark__name">{brand.name.toLowerCase()}</span>
           </Link>
           <Link className="lg-top__back" to="/">
             Siteye dön
@@ -53,10 +70,10 @@ export function LoginPage() {
         <main className="lg-main">
           <div className="lg-shell">
             {/* ——— Sol: marka anlatısı ——— */}
-            <aside className="lg-brand" aria-label="RehberiX temsilci portalı">
+            <aside className="lg-brand" aria-label={`${brand.name} temsilci portalı`}>
               <span className="lg-eyebrow">
                 <span className="lg-eyebrow__dot" aria-hidden="true" />
-                REHBERİX TEMSİLCİ PORTALI
+                {brand.name.toLocaleUpperCase("tr-TR")} TEMSİLCİ PORTALI
               </span>
               <h2 className="lg-brand__title">
                 Her bağlantı yeni bir fırsat.
@@ -64,7 +81,7 @@ export function LoginPage() {
                 <span className="lg-brand__accent">Her işletme yeni bir başarı.</span>
               </h2>
               <p className="lg-brand__lead">
-                İşletmeleri Rehberix ile buluşturun, yeni müşteriler kazandırın ve emeğinizin
+                İşletmeleri {brand.name} ile buluşturun, yeni müşteriler kazandırın ve emeğinizin
                 karşılığını büyütün. Tüm temsilcilik süreciniz tek noktada.
               </p>
 
@@ -150,7 +167,7 @@ export function LoginPage() {
                       onChange={(e) => setIdentifier(e.target.value)}
                       autoComplete="username"
                       required
-                      placeholder="rehberix@rehberix.net"
+                      placeholder={`info@${brand.domain}`}
                     />
                   </div>
 
@@ -216,7 +233,7 @@ export function LoginPage() {
         </main>
 
         <footer className="lg-footer">
-          <span>© 2026 RehberiX</span>
+          <span>© {new Date().getFullYear()} {brand.name}</span>
         </footer>
       </div>
     </SEO>

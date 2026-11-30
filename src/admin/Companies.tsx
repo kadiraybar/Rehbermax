@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
   ArrowDownCircle,
   ArrowUpCircle,
+  EyeOff,
   Pencil,
   Plus,
   Star,
@@ -25,6 +29,7 @@ import { formatDateTime } from "../lib/format";
 import { findCityByName } from "../lib/location";
 import {
   addDistrict,
+  companyDeletionImpact,
   createCity,
   createCompany,
   deleteCompany,
@@ -33,14 +38,34 @@ import {
   listCompanies,
   listReps,
   refreshPublishSnapshot,
+  setCompanyArchived,
   setCompanyPublished,
   updateCompany,
 } from "../lib/repo";
-import type { CompanyDraft } from "../lib/repo";
+import type { CompanyDeletionImpact, CompanyDraft } from "../lib/repo";
+import type { Company } from "../lib/types";
 import { normalizeSearch } from "../lib/slug";
 import { AddressFields } from "./AddressFields";
 import CategorySelect from "../components/CategorySelect";
 import CompanyLocationMap, { type LocationPinSource } from "../components/CompanyLocationMap";
+
+/**
+ * Kalıcı silme onayındaki ilişki dökümü. Her satır tür + sayı + akıbet:
+ * engel (silinmez), silinir (firma ile cascade) veya korunur (bağ kopar).
+ */
+function deletionRows(impact: CompanyDeletionImpact) {
+  return [
+    { label: "Satış", count: impact.sales, effect: "engel" },
+    { label: "Ödeme / tahsilat", count: impact.payments, effect: "engel" },
+    { label: "Üyelik", count: impact.memberships, effect: "engel" },
+    { label: "Temsilci komisyonu", count: impact.commissions, effect: "engel" },
+    { label: "Ekip lideri hakedişi", count: impact.teamCommissions, effect: "engel" },
+    { label: "Etkileşim sayacı", count: impact.engagementCounters, effect: "silinir" },
+    { label: "Etkileşim bildirimi", count: impact.engagementNotifications, effect: "silinir" },
+    { label: "Dönüştürülmüş aday", count: impact.convertedLeads, effect: "korunur" },
+    { label: "Denetim kaydı", count: impact.auditEntries, effect: "korunur" },
+  ] as const;
+}
 
 export default function AdminCompanies() {
   useLiveDataRevision();
@@ -49,12 +74,19 @@ export default function AdminCompanies() {
   const [catFilter, setCatFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [districtFilter, setDistrictFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "unpublished">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "published" | "unpublished" | "archived"
+  >("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Company | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [archiveTarget, setArchiveTarget] = useState<{
+    company: Company;
+    archived: boolean;
+  } | null>(null);
   /** Toplu işlem seçimi — yalnız GÖRÜNEN (filtrelenmiş) satırlar işaretlenebilir. */
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
@@ -75,6 +107,17 @@ export default function AdminCompanies() {
   const selectedCity = findCityByName(cities, provinceFilter);
   const cityFilter = selectedCity?.id ?? "";
 
+  // Silme kapısı: finansal/etkileşim ilişkisi varsa canDelete=false.
+  const deleteImpact = useMemo(() => {
+    if (!deleteTarget) return null;
+    try {
+      return companyDeletionImpact(deleteTarget.id);
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleteTarget, tick]);
+
   const companies = useMemo(
     () =>
       allCompanies.filter((c) => {
@@ -84,8 +127,15 @@ export default function AdminCompanies() {
           if (!cityFilter || c.cityId !== cityFilter) return false;
         }
         if (districtFilter && c.district !== districtFilter) return false;
-        if (statusFilter === "published" && !c.published) return false;
-        if (statusFilter === "unpublished" && c.published) return false;
+        // Arşiv ayrı bir durumdur: varsayılan listede görünmez, yalnız
+        // "Arşiv" filtresinde listelenir.
+        if (statusFilter === "archived") {
+          if (!c.archivedAt) return false;
+        } else {
+          if (c.archivedAt) return false;
+          if (statusFilter === "published" && !c.published) return false;
+          if (statusFilter === "unpublished" && c.published) return false;
+        }
         if (!q.trim()) return true;
         const cityName = cities.find((city) => city.id === c.cityId)?.name ?? "";
         return `${c.name} ${c.district} ${cityName} ${c.address} ${c.phone} ${c.email ?? ""}`
@@ -148,7 +198,9 @@ export default function AdminCompanies() {
   /* ------- Toplu işlemler (O-8 sonrası canlığrafik tur) ------- */
 
   const selectedRows = companies.filter((c) => selected.has(c.id));
-  const unpublishedRows = companies.filter((c) => !c.published);
+  const unpublishedRows = companies.filter((c) => !c.published && !c.archivedAt);
+  const archivedCount = allCompanies.filter((c) => c.archivedAt).length;
+  const activeCount = allCompanies.length - archivedCount;
   const allSelected = companies.length > 0 && selectedRows.length === companies.length;
   /** Tek şehirli kurulumda konum sütununda yalnız ilçe gösterilir. */
   const singleCity = new Set(companies.map((c) => c.cityId)).size === 1;
@@ -213,9 +265,16 @@ export default function AdminCompanies() {
 
   /** Toplu değişiklik — yalnız durumun gerçekten değiştiği satırlara dokunulur. */
   async function bulkSetPublished(published: boolean) {
-    const targets = selectedRows.filter((c) => c.published !== published);
+    const targets = selectedRows.filter((c) => !c.archivedAt && c.published !== published);
     if (!targets.length) {
-      setNotice(published ? `Seçili ${selectedRows.length} firma zaten yayında.` : `Seçili ${selectedRows.length} firma zaten yayın dışında.`);
+      const archivedSelected = selectedRows.filter((c) => c.archivedAt).length;
+      setNotice(
+        archivedSelected
+          ? "Arşivdeki firmalar toplu yayın işlemine alınmaz; önce arşivden çıkarın."
+          : published
+            ? `Seçili ${selectedRows.length} firma zaten yayında.`
+            : `Seçili ${selectedRows.length} firma zaten yayın dışında.`,
+      );
       return;
     }
     await applyPublished(
@@ -236,44 +295,36 @@ export default function AdminCompanies() {
     await applyPublished(unpublishedRows, true, { done: "yayına alındı", failed: "yayına alınamadı" });
   }
 
-  function bulkDelete() {
-    if (!selectedRows.length) return;
-    setDeleteTarget({
-      ids: selectedRows.map((c) => c.id),
-      label: `${selectedRows.length} firma`,
+  /** Kalıcı silme: modal + yazılı firma adı onayı + ilişki guard'ı. */
+  async function performDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    await handleAction(async () => {
+      await deleteCompany(target.id, actor);
+      setDeleteTarget(null);
+      setDeleteConfirm("");
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+      setNotice(`${target.name} kalıcı olarak silindi.`);
     });
   }
 
-  /** Modal onayı sonrası tek veya toplu silme — her satır ayrı denenir, sonuç raporlanır. */
-  function performDelete(target: { ids: string[]; label: string }) {
-    const failed: Array<{ name: string; reason: string }> = [];
-    let ok = 0;
-    for (const id of target.ids) {
-      const row = companies.find((c) => c.id === id);
-      try {
-        deleteCompany(id, actor);
-        ok += 1;
-      } catch (err) {
-        failed.push({
-          name: row?.name ?? id,
-          reason: err instanceof Error ? err.message : "bilinmeyen hata",
-        });
-      }
-    }
-    setSelected(new Set());
-    setDeleteTarget(null);
-    setError(null);
-    if (failed.length) {
-      setNotice(ok ? `${ok} firma silindi.` : null);
-      setError(
-        `${ok ? `${ok} firma silindi; ` : ""}${failed.length} firma silinemedi → ${failed
-          .map((f) => `${f.name} (${f.reason})`)
-          .join("; ")}`,
+  /** Arşivle / arşivden çıkar: ilişkili kayıtlara dokunulmaz. */
+  async function performArchive() {
+    if (!archiveTarget) return;
+    const target = archiveTarget;
+    await handleAction(async () => {
+      await setCompanyArchived(target.company.id, target.archived, actor);
+      setArchiveTarget(null);
+      setNotice(
+        target.archived
+          ? `${target.company.name} arşivlendi. Satış, üyelik, komisyon ve etkileşim kayıtları korundu.`
+          : `${target.company.name} arşivden çıkarıldı. Yayına almak için “Yayına al” işlemini kullanın.`,
       );
-    } else {
-      setNotice(`${ok} firma silindi.`);
-    }
-    refresh();
+    });
   }
 
   return (
@@ -319,15 +370,19 @@ export default function AdminCompanies() {
       ) : (
         <>
           <FirmFilters
-            total={allCompanies.length}
+            total={statusFilter === "archived" ? archivedCount : activeCount}
             shown={companies.length}
             unit="firma"
             hasFilters={hasFilters}
             onClear={clearFilters}
             label="Firma listesi filtreleri"
             extra={
-              unpublishedRows.length ? (
-                <span className="text-muted small">{unpublishedRows.length} yayın dışı</span>
+              unpublishedRows.length || archivedCount ? (
+                <span className="text-muted small">
+                  {unpublishedRows.length ? `${unpublishedRows.length} yayın dışı` : ""}
+                  {unpublishedRows.length && archivedCount ? " · " : ""}
+                  {archivedCount ? `${archivedCount} arşivde` : ""}
+                </span>
               ) : undefined
             }
           >
@@ -357,12 +412,15 @@ export default function AdminCompanies() {
                 aria-label="Yayın durumu"
                 value={statusFilter}
                 onChange={(e) =>
-                  setStatusFilter(e.target.value as "all" | "published" | "unpublished")
+                  setStatusFilter(
+                    e.target.value as "all" | "published" | "unpublished" | "archived",
+                  )
                 }
               >
-                <option value="all">Tüm durumlar</option>
+                <option value="all">Aktif kayıtlar</option>
                 <option value="published">Yayında</option>
                 <option value="unpublished">Yayın dışı / onay bekleyen</option>
+                <option value="archived">Arşiv ({archivedCount})</option>
               </select>
             </FirmFilterField>
             <FirmFilterField label="Konum" full plain>
@@ -394,21 +452,20 @@ export default function AdminCompanies() {
         />
       ) : null}
 
-      {!creating && selectedRows.length > 0 && (
+      {!creating && statusFilter !== "archived" && selectedRows.length > 0 && (
         <div className="card card__pad mb-14" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <strong>{selectedRows.length} firma seçili</strong>
           <button className="btn btn--sm" onClick={() => void bulkSetPublished(true)}>
             <ArrowUpCircle size={15} strokeWidth={1.9} aria-hidden="true" />
-            Yayına al ({selectedRows.filter((c) => !c.published).length})
+            Yayına al ({selectedRows.filter((c) => !c.published && !c.archivedAt).length})
           </button>
           <button className="btn btn--sm" onClick={() => void bulkSetPublished(false)}>
             <ArrowDownCircle size={15} strokeWidth={1.9} aria-hidden="true" />
-            Yayından al ({selectedRows.filter((c) => c.published).length})
+            Yayından al ({selectedRows.filter((c) => c.published && !c.archivedAt).length})
           </button>
-          <button className="btn btn--sm btn--danger" onClick={bulkDelete}>
-            <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
-            Sil ({selectedRows.length})
-          </button>
+          <span className="text-muted small">
+            Kalıcı silme yalnız satır menüsünden, firma adı onayıyla yapılır.
+          </span>
           <button className="btn btn--sm btn--ghost" onClick={() => setSelected(new Set())}>
             Seçimi bırak
           </button>
@@ -458,9 +515,13 @@ export default function AdminCompanies() {
                     </td>
                     <td data-label="Durum">
                       <div className="badge-stack">
-                        <Badge tone={co.published ? "green" : "gray"}>
-                          {co.published ? "Yayında" : "Yayın dışı"}
-                        </Badge>
+                        {co.archivedAt ? (
+                          <Badge tone="orange">Arşivde</Badge>
+                        ) : (
+                          <Badge tone={co.published ? "green" : "gray"}>
+                            {co.published ? "Yayında" : "Yayın dışı"}
+                          </Badge>
+                        )}
                         {co.featured && <Badge tone="blue">Öne çıkan</Badge>}
                       </div>
                     </td>
@@ -488,12 +549,69 @@ export default function AdminCompanies() {
                             icon: <Pencil size={15} strokeWidth={1.9} aria-hidden="true" />,
                             onSelect: () => setEditingId(editingId === co.id ? null : co.id),
                           },
+                          // Arşivli firma için yayın aksiyonu gösterilmez; önce arşivden çıkar.
+                          ...(co.archivedAt
+                            ? []
+                            : [
+                                co.published
+                                  ? {
+                                      label: "Yayından kaldır",
+                                      icon: (
+                                        <EyeOff
+                                          size={15}
+                                          strokeWidth={1.9}
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onSelect: () =>
+                                        void handleAction(async () => {
+                                          await setCompanyPublished(co.id, false, actor);
+                                          setNotice(`${co.name} yayından kaldırıldı.`);
+                                        }),
+                                    }
+                                  : {
+                                      label: "Yayına al",
+                                      icon: (
+                                        <ArrowUpCircle
+                                          size={15}
+                                          strokeWidth={1.9}
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onSelect: () =>
+                                        void handleAction(async () => {
+                                          await setCompanyPublished(co.id, true, actor);
+                                          setNotice(`${co.name} yayına alındı.`);
+                                        }),
+                                    },
+                              ]),
                           {
-                            label: "Firmayı sil",
-                            icon: <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />,
-                            tone: "danger" as const,
-                            onSelect: () => setDeleteTarget({ ids: [co.id], label: co.name }),
+                            label: co.archivedAt ? "Arşivden çıkar" : "Arşivle",
+                            icon: co.archivedAt ? (
+                              <ArchiveRestore size={15} strokeWidth={1.9} aria-hidden="true" />
+                            ) : (
+                              <Archive size={15} strokeWidth={1.9} aria-hidden="true" />
+                            ),
+                            onSelect: () =>
+                              setArchiveTarget({ company: co, archived: !co.archivedAt }),
                           },
+                          // Yıkıcı işlem yalnız admin hesabında görünür; asıl kapı
+                          // repo.requireAdmin + 0020/0021 RPC ve trigger'dadır.
+                          ...(actor.role === "admin"
+                            ? [
+                                {
+                                  label: "Kalıcı sil",
+                                  icon: (
+                                    <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
+                                  ),
+                                  tone: "danger" as const,
+                                  onSelect: () => {
+                                    setDeleteConfirm("");
+                                    setDeleteTarget(co);
+                                  },
+                                },
+                              ]
+                            : []),
                         ]}
                       />
                     </td>
@@ -515,6 +633,57 @@ export default function AdminCompanies() {
           onCancel={() => setEditingId(null)}
         />
       )}
+      {archiveTarget && (
+        <div
+          role="presentation"
+          onClick={() => setArchiveTarget(null)}
+          className="modal-backdrop"
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="archive-company-title"
+            className="card card__pad"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "min(100%,500px)" }}
+          >
+            <h3 id="archive-company-title">
+              {archiveTarget.archived ? "Firma arşivlensin mi?" : "Firma arşivden çıkarılsın mı?"}
+            </h3>
+            <p>
+              <strong>{archiveTarget.company.name}</strong>
+              {archiveTarget.archived ? " arşivlenecek." : " arşivden çıkarılacak."}
+            </p>
+            {archiveTarget.archived ? (
+              <>
+                <p className="text-muted">
+                  Firma sitede görünmez olur ve yayından kaldırılır. Satış, ödeme, üyelik,
+                  temsilci komisyonu, ekip hakedişi, etkileşim ve denetim kayıtları silinmez.
+                </p>
+                <p className="text-muted">
+                  Bu işlem geri alınabilir: “Arşivden çıkar” ile kaydı geri getirebilirsiniz.
+                  Arşivden çıkarmak firmayı otomatik yayına almaz.
+                </p>
+              </>
+            ) : (
+              <p className="text-muted">
+                Firma varsayılan listeye döner ancak yayın dışı kalır. Yayına almak için ayrıca
+                “Yayına al” işlemini kullanın.
+              </p>
+            )}
+            {error && <ErrorBanner message={error} />}
+            <div className="form-row mt-14">
+              <button className="btn btn--primary" onClick={() => void performArchive()}>
+                {archiveTarget.archived ? "Arşivle" : "Arşivden çıkar"}
+              </button>
+              <button className="btn" onClick={() => setArchiveTarget(null)}>
+                Vazgeç
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {deleteTarget && (
         <div
           role="presentation"
@@ -527,19 +696,96 @@ export default function AdminCompanies() {
             aria-labelledby="delete-company-title"
             className="card card__pad"
             onClick={(e) => e.stopPropagation()}
-            style={{ width: "min(100%,460px)" }}
+            style={{ width: "min(100%,520px)" }}
           >
-            <h3 id="delete-company-title">
-              {deleteTarget.ids.length > 1 ? "Firmalar silinsin mi?" : "Firma silinsin mi?"}
-            </h3>
-            <p className="text-muted">
-              <strong>{deleteTarget.label}</strong> kalıcı olarak silinecek. Bu işlem geri alınamaz.
+            <h3 id="delete-company-title">Firma kalıcı olarak silinsin mi?</h3>
+            <p>
+              <strong>{deleteTarget.name}</strong>{" "}
+              {deleteImpact?.canDelete ? (
+                <>
+                  kalıcı olarak silinecek. <strong>Bu işlem geri alınamaz.</strong>
+                </>
+              ) : (
+                "firması için kalıcı silme değerlendirmesi:"
+              )}
             </p>
+
+            {!deleteImpact ? (
+              <ErrorBanner message="Firmanın ilişkili kayıtları kontrol edilemedi; silme yapılmadı." />
+            ) : (
+              <>
+                <div
+                  className="card card__pad mt-14"
+                  style={{
+                    borderColor: deleteImpact.canDelete
+                      ? "var(--success, #1a7f37)"
+                      : "var(--danger, #b42318)",
+                  }}
+                >
+                  <p style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}>
+                    {!deleteImpact.canDelete && (
+                      <AlertTriangle size={18} strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <strong>
+                      {deleteImpact.canDelete
+                        ? "Silinebilir"
+                        : deleteImpact.financial
+                          ? "Finansal geçmiş korunarak silme için özel işlem gerekiyor"
+                          : "İlişkili kayıtlar nedeniyle silinemez"}
+                    </strong>
+                  </p>
+                  <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                    {deletionRows(deleteImpact).map((row) => (
+                      <li key={row.label}>
+                        <strong>{row.label}:</strong> {row.count} kayıt
+                        {row.count > 0
+                          ? row.effect === "engel"
+                            ? " — silmeyi engelliyor"
+                            : row.effect === "silinir"
+                              ? " — firma ile birlikte silinecek"
+                              : " — korunacak"
+                          : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {deleteImpact.canDelete ? (
+                  <label className="field mt-14">
+                    <span>
+                      Onay için firma adını yazın: <strong>{deleteTarget.name}</strong>
+                    </span>
+                    <input
+                      className="input"
+                      value={deleteConfirm}
+                      autoFocus
+                      autoComplete="off"
+                      placeholder={deleteTarget.name}
+                      onChange={(e) => setDeleteConfirm(e.target.value)}
+                      aria-label="Firma adı onayı"
+                    />
+                  </label>
+                ) : (
+                  <p className="text-muted mt-14">
+                    {deleteImpact.financial
+                      ? "Satış, tahsilat, komisyon ve hakediş kayıtları silinmez veya değiştirilmez. Bu firma bu ekrandan kalıcı silinemez."
+                      : "Üyelik geçmişi olan firma bu ekrandan kalıcı silinemez; üyelik kayıtları korunur."}
+                  </p>
+                )}
+              </>
+            )}
+
             {error && <ErrorBanner message={error} />}
             <div className="form-row mt-14">
-              <button className="btn btn--danger" onClick={() => performDelete(deleteTarget)}>
-                {deleteTarget.ids.length > 1 ? `${deleteTarget.ids.length} firmayı sil` : "Kalıcı sil"}
-              </button>
+              {deleteImpact?.canDelete ? (
+                <button
+                  className="btn btn--danger"
+                  disabled={deleteConfirm.trim() !== deleteTarget.name}
+                  onClick={() => void performDelete()}
+                >
+                  <Trash2 size={15} strokeWidth={1.9} aria-hidden="true" />
+                  Firmayı kalıcı sil
+                </button>
+              ) : null}
               <button className="btn" onClick={() => setDeleteTarget(null)}>
                 Vazgeç
               </button>

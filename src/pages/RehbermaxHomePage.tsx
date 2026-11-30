@@ -15,6 +15,7 @@ import {
 import { SEO } from "../components/SEO";
 import { CategoryGlyph } from "../components/CategoryGlyph";
 import { useBrand } from "../brand/useBrand";
+import { buildWebsiteJsonLd } from "../lib/seo";
 import { formatPhone } from "../lib/format";
 import { listCategories, listCities, listCompanies } from "../lib/repo";
 import { slugify } from "../lib/slug";
@@ -108,6 +109,11 @@ const STEPS = [
 export default function RehbermaxHomePage() {
   const brand = useBrand();
   const navigate = useNavigate();
+  // WebSite JSON-LD de markaya bağlı: ad ve site kökü aynı kaynaktan.
+  const jsonLd = useMemo(
+    () => [buildWebsiteJsonLd(brand.name, typeof location !== "undefined" ? location.origin : "")],
+    [brand.name],
+  );
   const [term, setTerm] = useState("");
   const [city, setCity] = useState("");
 
@@ -233,6 +239,7 @@ export default function RehbermaxHomePage() {
       title={`${brand.name} — Yakınındaki firmayı tek dokunuşta bul`}
       description={`${brand.name} ile şehrinizdeki yerel firmaları kategori ve ilçeye göre bulun; telefon, adres ve çalışma saatlerine tek dokunuşta ulaşın.`}
       canonicalPath={brand.homePath}
+      jsonLd={jsonLd}
     >
       <div className="page-max">
         {/* ================= HERO ================= */}

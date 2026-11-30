@@ -59,7 +59,8 @@ export default function CompanyWorkflow() {
   const publishReady = sales
     .filter((sale) => sale.status === "odendi")
     .map((sale) => ({ sale, company: getCompanyById(sale.companyId) }))
-    .filter((row) => row.company && !row.company.published);
+    // Arşivli firma yayın kuyruğuna girmez; önce arşivden çıkarılmalı.
+    .filter((row) => row.company && !row.company.published && !row.company.archivedAt);
 
   async function run(key: string, fn: () => Promise<void>) {
     if (busy) return;

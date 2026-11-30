@@ -4,6 +4,7 @@ import { CheckCircle2, Compass } from "lucide-react";
 import { SEO } from "../components/SEO";
 import { ErrorBanner, Field, InfoBanner } from "../components/ui";
 import { createPublicApplication } from "../lib/repo";
+import { useBrand } from "../brand/useBrand";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { submitRepApplication } from "../lib/dataSource";
 
@@ -16,6 +17,7 @@ import { submitRepApplication } from "../lib/dataSource";
  * kaydedilir — onay ve hesap oluşturma yalnız yöneticidedir (sonraki aşama).
  */
 export function BasvuruPage() {
+  const brand = useBrand();
   const [searchParams] = useSearchParams();
   const refCode = (searchParams.get("ref") ?? "").trim().toUpperCase();
   const [sent, setSent] = useState(false);
@@ -29,7 +31,7 @@ export function BasvuruPage() {
   const [honeypot, setHoneypot] = useState("");
 
   return (
-    <SEO title="Personel Başvurusu | RehberiX" noindex>
+    <SEO title={`Personel Başvurusu | ${brand.name}`} noindex>
       <div className="section container" style={{ maxWidth: 720 }}>
         <div className="page-head">
           <h2>Personel Başvurusu</h2>
@@ -161,15 +163,16 @@ export function BasvuruPage() {
 /* ============ HAKKIMIZDA ============ */
 
 export function HakkindaPage() {
+  const brand = useBrand();
   return (
-    <SEO title="Hakkımızda | RehberiX">
+    <SEO title={`Hakkımızda | ${brand.name}`}>
       <div className="section container" style={{ maxWidth: 760 }}>
         <div className="page-head">
           <h2>Hakkımızda</h2>
         </div>
         <div className="card card__pad">
           <p style={{ lineHeight: 1.7 }}>
-            <strong>RehberiX</strong>; küçük ve orta ölçekli işletmelerin internette
+            <strong>{brand.name}</strong>; küçük ve orta ölçekli işletmelerin internette
             bulunabilirliğini artırmak amacıyla tasarlanmış bir yerel firma rehberi platformudur.
             İlk olarak Afyonkarahisar'da faaliyete geçmiştir; kısa sürede Türkiye genelinde il, ilçe
             ve kategori bazında yaygınlaşma hedefindedir.
@@ -188,8 +191,9 @@ export function HakkindaPage() {
 /* ============ KVKK ============ */
 
 export function KvkkPage() {
+  const brand = useBrand();
   return (
-    <SEO title="KVKK Aydınlatma Metni | RehberiX">
+    <SEO title={`KVKK Aydınlatma Metni | ${brand.name}`}>
       <div className="section container" style={{ maxWidth: 760 }}>
         <div className="page-head">
           <h2>KVKK Aydınlatma Metni</h2>
@@ -222,8 +226,9 @@ export function KvkkPage() {
 /* ============ KULLANIM KOŞULLARI ============ */
 
 export function TermsPage() {
+  const brand = useBrand();
   return (
-    <SEO title="Kullanım Koşulları | RehberiX">
+    <SEO title={`Kullanım Koşulları | ${brand.name}`}>
       <div className="section container" style={{ maxWidth: 760 }}>
         <div className="page-head">
           <h2>Kullanım Koşulları</h2>
@@ -244,8 +249,9 @@ export function TermsPage() {
 /* ============ 404 ============ */
 
 export function NotFoundPage() {
+  const brand = useBrand();
   return (
-    <SEO title="Sayfa bulunamadı | RehberiX" noindex>
+    <SEO title={`Sayfa bulunamadı | ${brand.name}`} noindex>
       <div className="section container" style={{ padding: "48px 16px" }}>
         <div className="empty-state">
           <span className="empty-state__icon" aria-hidden="true">

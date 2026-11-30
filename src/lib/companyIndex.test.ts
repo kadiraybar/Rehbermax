@@ -42,7 +42,7 @@ describe("companyIndex", () => {
     expect(companyIndex().get(company.id)).toBe(getCompanyById(company.id));
   });
 
-  it("deleteCompany sonrası indeks eski firmayı döndürmez", () => {
+  it("deleteCompany sonrası indeks eski firmayı döndürmez", async () => {
     resetDB();
     const company = createCompany(
       {
@@ -57,7 +57,7 @@ describe("companyIndex", () => {
       admin,
     );
     expect(companyIndex().has(company.id)).toBe(true);
-    deleteCompany(company.id, admin);
+    await deleteCompany(company.id, admin);
     expect(companyIndex().has(company.id)).toBe(false);
     expect(getCompanyById(company.id)).toBeUndefined();
   });

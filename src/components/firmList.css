@@ -153,6 +153,38 @@
   text-decoration: underline;
 }
 
+/* Konuma göre sıralama: kullanıcı tıklamadan konum istenmez. */
+.fl-filters__geo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.fl-filters__geo:hover,
+.fl-filters__geo.is-active {
+  color: var(--primary);
+}
+
+.fl-filters__geo:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+@media (max-width: 640px) {
+  .fl-filters__geo {
+    min-height: 44px;
+    padding: 2px 2px;
+  }
+}
+
 /* ---------- Liste ---------- */
 .fl-listmeta {
   display: flex;

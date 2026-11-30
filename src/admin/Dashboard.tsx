@@ -240,6 +240,7 @@ export default function AdminDashboard() {
   const readyCompanies = companies.filter(
     (company) =>
       !company.published &&
+      !company.archivedAt &&
       confirmedCompanyIds.has(company.id) &&
       companyHasConfirmedPayment(company.id),
   );

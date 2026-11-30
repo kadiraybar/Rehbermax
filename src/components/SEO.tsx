@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { serializeJsonLd } from "../lib/seo";
+import { getActiveBrand } from "../brand/useBrand";
 
 /*
  * SEO bileşeni: başlık, açıklama, canonical, OpenGraph, Twitter Card ve
@@ -47,8 +48,13 @@ function absoluteUrl(path?: string): string | null {
 
 export function useSEO(options: SeoOptions): void {
   const { title, description, canonicalPath, ogImage, ogType = "website", jsonLd, noindex } = options;
+  // Marka host'tan bir kez çözülür; tüm meta etiketleri tek kaynaktan beslenir.
+  const brand = getActiveBrand();
 
-  useEffect(() => {
+  // useLayoutEffect: sekme başlığı/meta ilk boyamadan ÖNCE düzeltilir. Pre-render
+  // edilmiş HTML tek bir marka (RehberiX) ile üretildiği için, diğer alan adında
+  // yanlış marka bir kare bile görünmez.
+  useLayoutEffect(() => {
     // 1) Önceki yönetilen düğümleri kaldır (idempotent upsert)
     document.head.querySelectorAll("[data-seo]").forEach((n) => n.remove());
 
@@ -79,7 +85,7 @@ export function useSEO(options: SeoOptions): void {
       ["og:title", title],
       ["og:description", description ?? fallbackDescription],
       ["og:type", ogType],
-      ["og:site_name", "RehberiX"],
+      ["og:site_name", brand.name],
       ["og:locale", "tr_TR"],
     ];
     if (ogImage) ogEntries.push(["og:image", ogImage]);
@@ -130,7 +136,7 @@ export function useSEO(options: SeoOptions): void {
         .querySelector<HTMLMetaElement>('meta[name="description"]')
         ?.setAttribute("content", fallbackDescription);
     };
-  }, [title, description, canonicalPath, ogImage, ogType, noindex, jsonLd]);
+  }, [title, description, canonicalPath, ogImage, ogType, noindex, jsonLd, brand.name]);
 }
 
 export function SEO(props: SeoOptions & { children?: ReactNode }) {

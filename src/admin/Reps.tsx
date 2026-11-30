@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Eye, PenLine, Ticket } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
-import { Badge, ErrorBanner, Field, StatCard } from "../components/ui";
+import { StaffTabs } from "./StaffTabs";
+import { Badge, EmptyState, ErrorBanner, Field, StatCard } from "../components/ui";
 import { FirmIdentity } from "../components/FirmList";
 import { useActor } from "../lib/auth";
+import { useLiveDataRevision } from "../lib/liveData";
 import { formatDate } from "../lib/format";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { loadSnapshot } from "../lib/dataSource";
@@ -18,6 +20,7 @@ import {
   listSales,
   updateRep,
 } from "../lib/repo";
+import { summarizeSales } from "../lib/teamSales";
 import type { Company, Sale } from "../lib/types";
 
 export default function AdminRepsPage() {
@@ -27,6 +30,7 @@ export default function AdminRepsPage() {
 type EditForm = { name: string; phone: string; status: "aktif" | "pasif" };
 
 function AdminReps() {
+  useLiveDataRevision();
   const actor = useActor();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -127,11 +131,12 @@ function AdminReps() {
   }
 
   return (
-    <div className="panel-content reps-page">
+    <div className="panel-content staff-page">
       <PanelHead
         title="Personel"
-        desc="Ekip listesi: personel bilgileri, durumu ve komisyon oranı."
+        desc="Temsilci kadrosu, durumları ve satış performansı."
       />
+      <StaffTabs />
       {error && <ErrorBanner message={error} />}
 
       <section className="card card__pad mb-14 reps-create">
@@ -196,17 +201,52 @@ function AdminReps() {
         </form>
       </section>
 
-      {reps.map((rep) => (
-        <article className="card card__pad mb-14 reps-card" key={rep.id}>
-          <div className="reps-card__head">
-            <h3 className="reps-card__title">
-              <span className="reps-card__name">{rep.name}</span>
-              <Badge tone="blue">{rep.code}</Badge>
-              <Badge tone={rep.status === "aktif" ? "green" : "gray"}>
-                {rep.status === "aktif" ? "Aktif" : "Pasif"}
-              </Badge>
-            </h3>
-            <span className="text-muted small">{rep.phone || "Telefon yok"}</span>
+      {reps.length === 0 ? (
+        <EmptyState
+          title="Personel yok"
+          description="Yukarıdaki formdan ilk personeli ekleyin."
+        />
+      ) : (
+        <div className="staff-grid">
+          {reps.map((rep) => {
+            const monthSales = summarizeSales(sales, [rep.id], "month");
+            const totalSales = summarizeSales(sales, [rep.id], "all");
+            const wide = editingId === rep.id || detailId === rep.id;
+            const initials = rep.name
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0]?.toLocaleUpperCase("tr"))
+              .join("");
+            return (
+        <article
+          className={`card card__pad reps-card staff-card${wide ? " staff-card--wide" : ""}`}
+          key={rep.id}
+        >
+          <div className="staff-card__head">
+            <span className="staff-avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <div className="staff-card__id">
+              <h3 className="reps-card__title">
+                <span className="reps-card__name">{rep.name}</span>
+                <Badge tone="blue">{rep.code}</Badge>
+                <Badge tone={rep.status === "aktif" ? "green" : "gray"}>
+                  {rep.status === "aktif" ? "Aktif" : "Pasif"}
+                </Badge>
+              </h3>
+              <span className="text-muted small">{rep.phone || "Telefon yok"}</span>
+            </div>
+          </div>
+
+          <div className="staff-card__stats">
+            <div>
+              <span>Bu ay</span>
+              <strong>{monthSales.count} satış</strong>
+            </div>
+            <div>
+              <span>Toplam</span>
+              <strong>{totalSales.count} satış</strong>
+            </div>
           </div>
 
           {editingId === rep.id && form ? (
@@ -307,7 +347,10 @@ function AdminReps() {
             />
           )}
         </article>
-      ))}
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

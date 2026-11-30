@@ -1,19 +1,24 @@
-import { useMemo } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { SearchX } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { LocateFixed, SearchX } from "lucide-react";
 import { SEO } from "../components/SEO";
 import CategorySelect from "../components/CategorySelect";
 import { FirmGrid } from "../components/FirmCard";
-import { EmptyState } from "../components/ui";
+import { CityLeadForm } from "../components/CityLeadForm";
+import { EmptyState, InfoBanner } from "../components/ui";
 import { FirmFilterField, FirmFilters } from "../components/FirmList";
 import { districtCountsByCity, getCityBySlug, listCategories, listCities, listCompanies } from "../lib/repo";
 import { slugProblem, slugProblemMessage } from "../lib/slugProblem";
 import { slugify } from "../lib/slug";
 import { buildListBreadcrumbJsonLd } from "../lib/seo";
+import { useBrand } from "../brand/useBrand";
 import type { ListBreadcrumbPage } from "../lib/seo";
 import { categoryHasPublishedFirms, listSeoText } from "../lib/seoBuild";
+import { distanceKm } from "../lib/coordinates";
 import { TR_ILLER } from "../data/trCities";
+import { TR_ILCELERI } from "../data/trDistricts";
 import type { Category } from "../lib/types";
+import type { Coordinates } from "../lib/coordinates";
 
 /**
  * Firma arama/listeleme sayfası. Aynı bileşen;
@@ -24,8 +29,13 @@ import type { Category } from "../lib/types";
  * yollarını karşılar (SEO dostu URL mimarisi).
  */
 export default function FirmsPage() {
+  const brand = useBrand();
   const params = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [coords, setCoords] = useState<Coordinates | null>(null);
+  const [geoBusy, setGeoBusy] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
 
   // Kategori çözümü
   let selectedCategory: Category | undefined;
@@ -36,13 +46,13 @@ export default function FirmsPage() {
   // Şehir / ilçe çözümü — yol parametresi yoksa tüm şehirler gösterilir
   const cityParam = params.citySlug ?? searchParams.get("sehir") ?? undefined;
   const city = cityParam ? getCityBySlug(cityParam) : undefined;
-  // Firma kaydı olmayan ama geçerli bir il seçildiğinde (ör. Ankara) 404 yerine
-  // boş sonuç gösterilir; ad TR_ILLER'den çözülür. Yol tabanlı /sehir/:slug
-  // adresleri bu kapsam dışıdır (SEO rotaları yalnız kayıtlı iller için).
+  // Kayıtlı şehir yoksa geçerli il adı TR_ILLER'den çözülür — hem ?sehir= hem
+  // /sehir/:slug yolu için. Böylece 81 il için SEO sayfası ve boş sonuç
+  // ekranı çalışır; yalnız gerçekten geçersiz slug 404'e düşer.
   const provinceName =
-    !city && cityParam && !params.citySlug
-      ? TR_ILLER.find((name) => slugify(name) === cityParam)
-      : undefined;
+    !city && cityParam ? TR_ILLER.find((name) => slugify(name) === cityParam) : undefined;
+  const placeName = city?.name ?? provinceName;
+  const placeSlug = city?.slug ?? (provinceName ? cityParam : undefined);
 
   // Şehir filtresi: tüm iller listelenir (kayıtlı ilin kendi slug'ı korunur).
   const cityOptions = useMemo(() => {
@@ -57,7 +67,10 @@ export default function FirmsPage() {
   // İhsaniye/İscehisar gibi İ harfli ilçeler eşleşmiyordu.
   const districtParam =
     params.district ?? searchParams.get("ilce") ?? undefined;
-  const canonicalDistrict = city?.districts.find(
+  // Kayıtlı şehirde DB ilçeleri, kayıtsız ilde 81 ilin statik ilçe listesi.
+  const districtOptions =
+    city?.districts ?? (provinceName ? TR_ILCELERI[provinceName] ?? [] : []);
+  const canonicalDistrict = districtOptions.find(
     (d) => slugify(d) === districtParam,
   );
 
@@ -101,6 +114,35 @@ export default function FirmsPage() {
     [city],
   );
 
+  /*
+   * Konum sıralaması: ziyaretçi "Yakınımdakiler"i seçtiğinde yalnız koordinatı
+   * olan firmalar mesafeye göre öne alınır; koordinatsızlar alaka sırasını
+   * koruyarak sona eklenir.
+   */
+  const located = useMemo(() => {
+    if (!coords) return { ids: results.map((c) => c.id), distances: undefined };
+    const rows = results.map((company) => {
+      const has = company.latitude !== undefined && company.longitude !== undefined;
+      const distance = has
+        ? distanceKm(coords, {
+            latitude: company.latitude as number,
+            longitude: company.longitude as number,
+          })
+        : null;
+      return { company, distance };
+    });
+    rows.sort((a, b) => {
+      if (a.distance === null) return b.distance === null ? 0 : 1;
+      if (b.distance === null) return -1;
+      return a.distance - b.distance;
+    });
+    const distances: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.distance !== null) distances[row.company.id] = row.distance;
+    }
+    return { ids: rows.map((row) => row.company.id), distances };
+  }, [results, coords]);
+
   // Breadcrumb JSON-LD — yalnızca yol parametrelerine göre (sorgulu
   // /firmalar?kategori=… sürümleri canonical olarak /firmalar'a bağlanır).
   // Early return'den ÖNCE: hooks koşulsuz çağrılmalı.
@@ -108,21 +150,21 @@ export default function FirmsPage() {
     if (params.catSlug && selectedCategory) {
       return [buildListBreadcrumbJsonLd({ kind: "kategori", name: selectedCategory.name, slug: selectedCategory.slug })];
     }
-    if (params.citySlug && params.district && canonicalDistrict && city) {
+    if (params.citySlug && params.district && canonicalDistrict && placeName && placeSlug) {
       return [
         buildListBreadcrumbJsonLd({
           kind: "ilce",
-          cityName: city.name,
-          citySlug: city.slug,
+          cityName: placeName,
+          citySlug: placeSlug,
           districtName: canonicalDistrict,
         }),
       ];
     }
-    if (params.citySlug && city) {
-      return [buildListBreadcrumbJsonLd({ kind: "sehir", name: city.name, slug: city.slug })];
+    if (params.citySlug && placeName && placeSlug) {
+      return [buildListBreadcrumbJsonLd({ kind: "sehir", name: placeName, slug: placeSlug })];
     }
     return [buildListBreadcrumbJsonLd({ kind: "firmalar" })];
-  }, [params.catSlug, params.citySlug, params.district, selectedCategory, canonicalDistrict, city]);
+  }, [params.catSlug, params.citySlug, params.district, selectedCategory, canonicalDistrict, placeName, placeSlug]);
 
   /* Tur 4: geçersiz slug → noindex "bulunamadı" (soft-404 engeli). */
   if (problem) {
@@ -148,13 +190,11 @@ export default function FirmsPage() {
 
   const title = selectedCategory
     ? `${selectedCategory.name} — Firmalar`
-    : canonicalDistrict
-      ? `${city?.name ?? ""} / ${canonicalDistrict} Firmaları`
-      : city
-        ? `${city.name} Firmaları`
-        : provinceName
-          ? `${provinceName} Firmaları`
-          : "Tüm Firmalar";
+    : canonicalDistrict && placeName
+      ? `${placeName} / ${canonicalDistrict} Firmaları`
+      : placeName
+        ? `${placeName} Firmaları`
+        : "Tüm Firmalar";
 
   /*
    * Faz 2B: SEO title/description — buildListPageSeo ile AYNI üreticiden
@@ -164,10 +204,10 @@ export default function FirmsPage() {
    */
   const listPage: ListBreadcrumbPage = selectedCategory
     ? { kind: "kategori", name: selectedCategory.name, slug: selectedCategory.slug }
-    : canonicalDistrict && city
-      ? { kind: "ilce", cityName: city.name, citySlug: city.slug, districtName: canonicalDistrict }
-      : city
-        ? { kind: "sehir", name: city.name, slug: city.slug }
+    : canonicalDistrict && placeName && placeSlug
+      ? { kind: "ilce", cityName: placeName, citySlug: placeSlug, districtName: canonicalDistrict }
+      : placeName && placeSlug
+        ? { kind: "sehir", name: placeName, slug: placeSlug }
         : { kind: "firmalar" };
   const firmCount = provinceName
     ? 0
@@ -176,12 +216,15 @@ export default function FirmsPage() {
         citySlug: city?.slug,
         district: listPage.kind === "ilce" ? listPage.districtName : undefined,
       }).length;
-  const seoText = provinceName
+  // Kayıtsız ilde "0 firma" metni yerine talep odaklı, dürüst bir açıklama.
+  const emptyPlace = !!placeName && firmCount === 0 && !selectedCategory;
+  const emptyWhere = canonicalDistrict ? `${placeName} ${canonicalDistrict}` : placeName;
+  const seoText = emptyPlace
     ? {
-        title: `${provinceName} Firmaları | RehberiX`,
-        description: `${provinceName} için henüz kayıtlı firma bulunmuyor. Afyonkarahisar ve ilçelerindeki firmaları kategori ve ilçe filtreleriyle keşfedin.`,
+        title: `${emptyWhere} Firmaları | ${brand.name}`,
+        description: `${emptyWhere} için henüz kayıtlı firma bulunmuyor. İlk firma başvurusunu bu sayfadan yapın; ekibimiz kaydı tamamlasın.`,
       }
-    : listSeoText(listPage, firmCount);
+    : listSeoText(listPage, firmCount, brand.name);
 
   /*
    * Faz 1: yalnız YOL parametresiyle açılan kategori sayfası
@@ -193,6 +236,36 @@ export default function FirmsPage() {
     !!params.catSlug &&
     !!selectedCategory &&
     !categoryHasPublishedFirms(listCompanies(), selectedCategory.id);
+  // Kayıtsız il sayfası ince/boş içerik: firma eklenene kadar indekslenmez.
+  const placeNoindex = !city && !!provinceName;
+
+  function locate() {
+    if (coords) {
+      setCoords(null);
+      setGeoError(null);
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGeoError("Tarayıcınız konum bilgisini paylaşmayı desteklemiyor.");
+      return;
+    }
+    setGeoBusy(true);
+    setGeoError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setGeoBusy(false);
+      },
+      () => {
+        setGeoError("Konum alınamadı. Tarayıcı izinlerini kontrol edip tekrar deneyin.");
+        setGeoBusy(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  }
 
   function updateParam(kind: "kategori" | "sehir" | "ilce", value: string) {
     const next = new URLSearchParams(searchParams);
@@ -206,7 +279,7 @@ export default function FirmsPage() {
     <SEO
       title={seoText.title}
       description={seoText.description}
-      noindex={categoryNoindex}
+      noindex={categoryNoindex || placeNoindex}
       jsonLd={breadcrumbJsonLd}
     >
       {/* Yol kırıntısı */}
@@ -239,6 +312,27 @@ export default function FirmsPage() {
           onClear={() => setSearchParams({}, { replace: true })}
           label="Firma arama filtreleri"
           twoUp
+          extra={
+            <button
+              type="button"
+              className={`fl-filters__geo${coords ? " is-active" : ""}`}
+              onClick={locate}
+              disabled={geoBusy}
+              aria-pressed={!!coords}
+              title={
+                coords
+                  ? "Mesafe sıralamasını kapat"
+                  : "Tarayıcı konumunuza en yakın firmaları önceleyin"
+              }
+            >
+              <LocateFixed size={14} strokeWidth={1.9} aria-hidden="true" />
+              {geoBusy
+                ? "Konum alınıyor…"
+                : coords
+                  ? "Konuma göre sıralı"
+                  : "Yakınımdakiler"}
+            </button>
+          }
         >
           <FirmFilterField label="Firma adı veya hizmet" wide>
             <input
@@ -265,11 +359,16 @@ export default function FirmsPage() {
               aria-label="Şehir"
               value={city?.slug ?? (provinceName ? cityParam ?? "" : "")}
               onChange={(e) => {
-                updateParam("sehir", e.target.value);
-                const nextCity = listCities().find((c) => c.slug === e.target.value);
-                if (nextCity) {
-                  const next = new URLSearchParams(searchParams);
-                  next.delete("ilce");
+                const value = e.target.value;
+                const next = new URLSearchParams(searchParams);
+                if (value) next.set("sehir", value);
+                else next.delete("sehir");
+                next.delete("ilce");
+                // /sehir/:slug yolundan seçim yapılırsa query tabanlı listeye dön.
+                if (params.citySlug) {
+                  const qs = next.toString();
+                  navigate(qs ? `/firmalar?${qs}` : "/firmalar", { replace: true });
+                } else {
                   setSearchParams(next, { replace: true });
                 }
               }}
@@ -288,23 +387,36 @@ export default function FirmsPage() {
               aria-label="İlçe"
               value={districtParam ?? ""}
               onChange={(e) => updateParam("ilce", e.target.value)}
-              disabled={!city}
+              disabled={!placeName}
             >
               <option value="">
-                {city ? "Tüm ilçeler" : provinceName ? `${provinceName} için ilçe kaydı yok` : "Önce şehir seçin"}
+                {placeName ? "Tüm ilçeler" : "Önce şehir seçin"}
               </option>
-              {city?.districts.map((d) => (
+              {districtOptions.map((d) => (
                 <option key={d} value={slugify(d)}>
-                  {d} ({districtCounts.get(d) ?? 0})
+                  {d}
+                  {city ? ` (${districtCounts.get(d) ?? 0})` : ""}
                 </option>
               ))}
             </select>
           </FirmFilterField>
         </FirmFilters>
 
+        {geoError && (
+          <div className="mt-14">
+            <InfoBanner>{geoError}</InfoBanner>
+          </div>
+        )}
+
         {/* Sonuçlar */}
         {results.length > 0 ? (
-          <FirmGrid ids={results.map((c) => c.id)} />
+          <FirmGrid ids={located.ids} distances={located.distances} />
+        ) : emptyPlace ? (
+          <CityLeadForm
+            placeName={placeName ?? ""}
+            district={canonicalDistrict}
+            cityId={city?.id}
+          />
         ) : (
           <EmptyState
             title="Sonuç bulunamadı"

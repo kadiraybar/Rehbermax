@@ -36,9 +36,9 @@ describe("buildListPageSeo", () => {
 
   it("/firmalar: lokasyonlu başlık + Ana Sayfa → Firmalar (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "firmalar" }, 84);
-    expect(seo.title).toBe("Afyonkarahisar'daki Tüm Firmalar | RehberiX");
+    expect(seo.title).toBe("Türkiye'deki Tüm Firmalar | Rehberix");
     expect(seo.description).toBe(
-      "Afyonkarahisar ve ilçelerindeki 84 firmayı kategori ve ilçe filtreleriyle arayın; telefon, çalışma saatleri ve yol tarifi bilgilerine ulaşın.",
+      "Türkiye genelinde 84 firmayı kategori, şehir ve ilçe filtreleriyle arayın; telefon, çalışma saatleri ve yol tarifi bilgilerine ulaşın.",
     );
     expect(seo.canonicalPath).toBe("/firmalar/");
     expect(seo.noindex).toBeUndefined();
@@ -50,11 +50,13 @@ describe("buildListPageSeo", () => {
 
   it("/kategori/:catSlug: kategori adı + lokasyon + Kategoriler ara öğesi URL'siz (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "kategori", name: "Kuyumculuk", slug: "kuyumculuk" }, 5);
-    expect(seo.title).toBe("Kuyumculuk — Afyonkarahisar | RehberiX");
+    expect(seo.title).toBe("Kuyumculuk Firmaları | Rehberix");
     // Kuyumculuk harita dışı → düşen açıklama: sayı parametre olarak görünür
     expect(seo.description).toBe(
-      "Kuyumculuk — Afyonkarahisar'da 5 firma: telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle.",
+      "Kuyumculuk kategorisinde 5 firma: telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle.",
     );
+    // Şehir genişlemesi: kategori metni tek bir ile sabitlenmez.
+    expect(JSON.stringify(seo)).not.toContain("Afyonkarahisar");
     expect(seo.canonicalPath).toBe("/kategori/kuyumculuk/");
     const c = crumbs(seo);
     expect(c.map((x) => x.name)).toEqual(["Ana Sayfa", "Kategoriler", "Kuyumculuk"]);
@@ -64,9 +66,9 @@ describe("buildListPageSeo", () => {
 
   it("/sehir/:citySlug: şehir adı (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "sehir", name: "Afyonkarahisar", slug: "afyonkarahisar" }, 84);
-    expect(seo.title).toBe("Afyonkarahisar Firmaları | RehberiX");
+    expect(seo.title).toBe("Afyonkarahisar Firmaları | Rehberix");
     expect(seo.description).toBe(
-      "Afyonkarahisar'da 84 firma: kategori ve ilçelere göre filtreleyin; telefon ve yol tarifi bilgilerine kolayca ulaşın.",
+      "Afyonkarahisar genelinde 84 firma: kategori ve ilçelere göre filtreleyin; telefon ve yol tarifi bilgilerine kolayca ulaşın.",
     );
     expect(seo.canonicalPath).toBe("/sehir/afyonkarahisar/");
     const c = crumbs(seo);
@@ -85,9 +87,9 @@ describe("buildListPageSeo", () => {
       },
       7,
     );
-    expect(seo.title).toBe("Afyonkarahisar İhsaniye Firmaları | RehberiX");
+    expect(seo.title).toBe("Afyonkarahisar İhsaniye Firmaları | Rehberix");
     expect(seo.description).toBe(
-      "Afyonkarahisar İhsaniye ilçesinde 7 firma: telefon, adres ve çalışma saatleri bilgileriyle firmalara ulaşın.",
+      "Afyonkarahisar İhsaniye bölgesinde 7 firma: telefon, adres ve çalışma saatleri bilgileriyle firmalara ulaşın.",
     );
     expect(seo.canonicalPath).toBe("/sehir/afyonkarahisar/ihsaniye/");
     const c = crumbs(seo);
@@ -129,7 +131,7 @@ describe("buildFirmDetailSeo", () => {
 
   it("başlık/açıklama/canonical FirmDetailPage kalıbıyla aynı", () => {
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
-    expect(seo.title).toBe("Örnek Firma | RehberiX");
+    expect(seo.title).toBe("Örnek Firma | Rehberix");
     expect(seo.description).toBe("Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00");
     expect(seo.canonicalPath).toBe("/firma/ornek-firma/");
     expect(seo.noindex).toBeUndefined();
@@ -179,7 +181,7 @@ describe("buildFirmDetailSeo", () => {
   it("yayımlanmamış firma → noindex, canonical ve JSON-LD yok", () => {
     const seo = buildFirmDetailSeo(SITE, { company: { ...base, published: false }, category, city });
     expect(seo.noindex).toBe(true);
-    expect(seo.title).toBe("Firma bulunamadı | RehberiX");
+    expect(seo.title).toBe("Firma bulunamadı | Rehberix");
     expect(seo.canonicalPath).toBeUndefined();
     expect(seo.jsonLd).toEqual([]);
   });
@@ -188,23 +190,23 @@ describe("buildFirmDetailSeo", () => {
 describe("buildStaticPageSeo", () => {
   it("statik sayfa metinleri StaticPages ile birebir aynı", () => {
     expect(buildStaticPageSeo("/iletisim")).toEqual({
-      title: "İletişim | RehberiX",
+      title: "İletişim | Rehberix",
       description: "Firmanızı rehbere ekletmek veya destek için bize ulaşın.",
       canonicalPath: "/iletisim/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/hakkimizda")).toEqual({
-      title: "Hakkımızda | RehberiX",
+      title: "Hakkımızda | Rehberix",
       canonicalPath: "/hakkimizda/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/kvkk")).toEqual({
-      title: "KVKK Aydınlatma Metni | RehberiX",
+      title: "KVKK Aydınlatma Metni | Rehberix",
       canonicalPath: "/kvkk/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/kullanim-kosullari")).toEqual({
-      title: "Kullanım Koşulları | RehberiX",
+      title: "Kullanım Koşulları | Rehberix",
       canonicalPath: "/kullanim-kosullari/",
       jsonLd: [],
     });
@@ -220,9 +222,9 @@ describe("buildStaticPageSeo", () => {
 describe("buildHomeSeo", () => {
   it("ana sayfa başlığı/açıklaması HomePage ile aynı; canonical /", () => {
     const seo = buildHomeSeo(SITE);
-    expect(seo.title).toBe("RehberiX — Afyonkarahisar'daki Firmaları Kolayca Bulun");
+    expect(seo.title).toBe("Rehberix — Türkiye'nin Yerel Firma Rehberi");
     expect(seo.description).toBe(
-      "Afyonkarahisar ve ilçelerindeki güvenilir firmaları kategori, ilçe ve arama ile keşfedin.",
+      "Türkiye genelindeki yerel firmaları kategori, şehir ve ilçe filtreleriyle keşfedin; telefon, adres ve çalışma saatlerine ulaşın.",
     );
     expect(seo.canonicalPath).toBe("/");
     expect(seo.noindex).toBeUndefined();
@@ -236,6 +238,20 @@ describe("buildHomeSeo", () => {
     };
     expect(web.url).toBe(SITE);
     expect(web.potentialAction.target.urlTemplate).toBe(`${SITE}/firmalar?q={search_term_string}`);
+  });
+});
+
+describe("marka kaynağı (site adresinin host'u)", () => {
+  const MAX = "https://rehbermax.net";
+
+  it("Rehbermax adresinde başlık ve JSON-LD adı Rehbermax olur", () => {
+    expect(buildListPageSeo(MAX, { kind: "firmalar" }, 10).title).toBe(
+      "Türkiye'deki Tüm Firmalar | Rehbermax",
+    );
+    expect(buildStaticPageSeo("/hakkimizda", MAX)?.title).toBe("Hakkımızda | Rehbermax");
+    const home = buildHomeSeo(MAX);
+    expect(home.title).toBe("Rehbermax — Yakınındaki firmayı tek dokunuşta bul");
+    expect((home.jsonLd[0] as { name: string }).name).toBe("Rehbermax");
   });
 });
 
@@ -302,13 +318,12 @@ describe("Faz 2B: 15 indekslenebilir liste sayfası metinleri", () => {
       const { title } = listSeoText(page, count);
       expect(title.length, `${title} (${title.length})`).toBeLessThanOrEqual(60);
     }
-    // Marka kısaldığı için bu kategori 60 sınırının altında kalır (konum başa alınmaz).
+    // Kategori başlığı şehirden bağımsızdır (şehir genişlemesi).
     expect(listSeoText({ kind: "kategori", name: "Tur ve Gezi Organizasyonları", slug: "tur-ve-gezi-organizasyonlari" }, 1).title).toBe(
-      "Tur ve Gezi Organizasyonları — Afyonkarahisar | RehberiX",
+      "Tur ve Gezi Organizasyonları Firmaları | Rehberix",
     );
-    // 60 karakteri aşan uzun adda konum başa alınır (dal korunuyor).
     expect(listSeoText({ kind: "kategori", name: "Spor ve Fitness Merkezleri ve Kursları", slug: "spor-ve-fitness" }, 1).title).toBe(
-      "Afyonkarahisar Spor ve Fitness Merkezleri ve Kursları | RehberiX",
+      "Spor ve Fitness Merkezleri ve Kursları Firmaları | Rehberix",
     );
   });
 

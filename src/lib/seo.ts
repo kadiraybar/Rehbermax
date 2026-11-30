@@ -108,6 +108,29 @@ export function buildLocalBusinessJsonLd(opts: {
   return node;
 }
 
+/**
+ * Ana sayfa WebSite JSON-LD'si — marka adı ve site kökü parametredir.
+ * Hem React sayfaları hem build-time prerender aynı üreticiyi kullanır.
+ */
+export function buildWebsiteJsonLd(brandName: string, siteUrl: string): Record<string, unknown> {
+  const root = siteUrl.replace(/\/+$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: brandName,
+    url: root,
+    inLanguage: "tr",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${root}/firmalar?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
 /** HTML-duyarlı karakterleri kaçırarak güvenli JSON-LD metni üretir. */
 export function serializeJsonLd(value: unknown): string {
   return JSON.stringify(value)

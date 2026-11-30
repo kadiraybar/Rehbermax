@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { useBrand } from "../brand/useBrand";
 import { SyncBanner } from "../components/SyncBanner";
 import "./rep.css";
 
@@ -44,6 +45,7 @@ const NAV: Array<{ to: string; icon: LucideIcon; label: string; match: (path: st
 ];
 
 export function RepLayout() {
+  const brand = useBrand();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -95,7 +97,7 @@ export function RepLayout() {
             <MapPin size={18} strokeWidth={2.2} />
           </span>
           <span className="rep-brand__text">
-            <strong>RehberiX</strong>
+            <strong>{brand.name}</strong>
             <span>Temsilci paneli</span>
           </span>
         </Link>
@@ -104,7 +106,7 @@ export function RepLayout() {
         <Link
           className="rep-btn rep-btn--ghost rep-btn--sm rep-btn--block rep-side__home"
           to="/"
-          title="RehberiX ana sayfası"
+          title={`${brand.name} ana sayfası`}
         >
           <Home size={16} strokeWidth={1.9} aria-hidden="true" />
           Siteyi Gör
@@ -155,15 +157,15 @@ export function RepLayout() {
             </span>
             <span className="rep-topbar__title">
               <strong>{active?.label ?? "Panel"}</strong>
-              <span>RehberiX · Temsilci</span>
+              <span>{brand.name} · Temsilci</span>
             </span>
           </Link>
           <div className="rep-topbar__actions">
             <Link
               className="rep-btn rep-btn--ghost rep-btn--sm rep-topbar__home"
               to="/"
-              aria-label="RehberiX ana sayfası"
-              title="RehberiX ana sayfası"
+              aria-label={`${brand.name} ana sayfası`}
+              title={`${brand.name} ana sayfası`}
             >
               <Home size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>Siteyi Gör</span>

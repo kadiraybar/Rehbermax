@@ -15,14 +15,129 @@ export type Brand = {
   name: string;
   /** Markanın kendi ana sayfa yolu (şimdilik her ikisi de kök). */
   homePath: string;
+  /** Markanın yayın alan adı — kullanıcıya gösterilen örnek adreslerde. */
+  domain: string;
+  /** Ana sayfa sekme/OG başlığı ve açıklaması (prerender dahil tek kaynak). */
+  homeTitle: string;
+  homeDescription: string;
+  /**
+   * Ortak navigasyonun markaya özel yüzü. Yapı ve yerleşim iki markada aynı
+   * kalır; yalnızca renkler ve logo işareti buradan değişir.
+   */
+  theme: {
+    /** Aktif menü noktası ve odak halkası. */
+    accent: string;
+    /** Kapsülün buzlu cam zemini ve ince kenarlığı. */
+    surface: string;
+    border: string;
+    /** Camın üst ışık çizgisi (aydınlık ve koyu temada farklı). */
+    gloss: string;
+    /** Kapsül içi metin tonları. */
+    ink: string;
+    inkSoft: string;
+    /** Menü hover ve aktif zeminleri. */
+    hoverBg: string;
+    activeBg: string;
+    /** Mobil açılır panel. */
+    sheet: string;
+    sheetBorder: string;
+    /** Firma Ekle aksiyonu. */
+    ctaBg: string;
+    ctaHoverBg: string;
+    ctaInk: string;
+    /** Logo işaretinin gradyanı. */
+    markFrom: string;
+    markTo: string;
+    /** Logo işareti: iki marka aynı harf yerine kendi simgesini taşır. */
+    glyph: "pin" | "compass";
+    /**
+     * Hazır logo dosyaları (public/). Tanımlıysa ortak bileşenler simge +
+     * metin yerine görseli çizer; tanımsızsa marka adı ve glyph kullanılır.
+     * `lockup` header ve alt bilgi, `mark` giriş ekranı ve küçük alanlar
+     * içindir. `aspect`, kilidin genişlik/yükseklik oranıdır: görsel
+     * yüklenmeden önce yer ayırmak için kullanılır.
+     */
+    logo?: {
+      lockup: string;
+      mark: string;
+      favicon?: string;
+      aspect: number;
+    };
+  };
 };
 
 /** Bilinmeyen host'ların düştüğü marka — mevcut canlı site. */
 export const DEFAULT_BRAND_ID: BrandId = "rehberix";
 
 const BRANDS: Record<BrandId, Brand> = {
-  rehberix: { id: "rehberix", name: "RehberiX", homePath: "/" },
-  rehbermax: { id: "rehbermax", name: "Rehbermax", homePath: "/" },
+  rehberix: {
+    id: "rehberix",
+    name: "Rehberix",
+    homePath: "/",
+    domain: "rehberix.net",
+    homeTitle: "Rehberix — Türkiye'nin Yerel Firma Rehberi",
+    homeDescription:
+      "Türkiye genelindeki yerel firmaları kategori, şehir ve ilçe filtreleriyle keşfedin; telefon, adres ve çalışma saatlerine ulaşın.",
+    theme: {
+      accent: "#2563eb",
+      surface: "rgba(255, 255, 255, 0.74)",
+      border: "rgba(13, 27, 46, 0.07)",
+      gloss: "rgba(255, 255, 255, 0.55)",
+      ink: "#0d1b2e",
+      inkSoft: "#5a6678",
+      hoverBg: "rgba(13, 27, 46, 0.05)",
+      activeBg: "#eaf1fe",
+      sheet: "rgba(255, 255, 255, 0.94)",
+      sheetBorder: "rgba(13, 27, 46, 0.07)",
+      ctaBg: "#0d1b2e",
+      ctaHoverBg: "#14283f",
+      ctaInk: "#ffffff",
+      markFrom: "#3b82f6",
+      markTo: "#1d4ed8",
+      glyph: "pin",
+      logo: {
+        lockup: "/brand/rehberix-logo.webp",
+        mark: "/brand/rehberix-mark.png",
+        favicon: "/favicon-rehberix.png",
+        aspect: 4.902,
+      },
+    },
+  },
+  rehbermax: {
+    id: "rehbermax",
+    name: "Rehbermax",
+    homePath: "/",
+    domain: "rehbermax.net",
+    homeTitle: "Rehbermax — Yakınındaki firmayı tek dokunuşta bul",
+    homeDescription:
+      "Rehbermax ile şehrinizdeki yerel firmaları kategori ve ilçeye göre bulun; telefon, adres ve çalışma saatlerine tek dokunuşta ulaşın.",
+    theme: {
+      // Koyu cam kapsül: siyah tuvalin üstünde kesintisiz durur, aksan mavi kalır.
+      accent: "#60a5fa",
+      surface: "rgba(12, 12, 18, 0.72)",
+      border: "rgba(255, 255, 255, 0.14)",
+      gloss: "rgba(255, 255, 255, 0.1)",
+      ink: "#ffffff",
+      inkSoft: "rgba(255, 255, 255, 0.68)",
+      hoverBg: "rgba(255, 255, 255, 0.08)",
+      activeBg: "rgba(59, 130, 246, 0.22)",
+      sheet: "rgba(12, 12, 18, 0.95)",
+      sheetBorder: "rgba(255, 255, 255, 0.14)",
+      ctaBg: "#2563eb",
+      ctaHoverBg: "#3b82f6",
+      ctaInk: "#ffffff",
+      markFrom: "#60a5fa",
+      markTo: "#1d4ed8",
+      glyph: "compass",
+      // Şeffaf zeminli dosyalar: koyu yüzeyde tam kilit, açık yüzeyde işaret.
+      logo: {
+        lockup: "/brand/rehbermax-logo-v2.webp",
+        mark: "/brand/rehbermax-mark-light.png",
+        favicon: "/favicon-rehbermax-v2.png",
+        aspect: 5.837,
+      },
+    },
+  },
 };
 
 /*
@@ -64,4 +179,17 @@ export function resolveBrandId(
 
 export function getBrand(id: BrandId): Brand {
   return BRANDS[id];
+}
+
+/**
+ * Build tarafı (sitemap/prerender) için marka: site adresinin host'u belirler.
+ * URL yoksa/geçersizse varsayılan marka döner — böylece mevcut RehberiX
+ * çıktısı birebir korunur.
+ */
+export function brandFromSiteUrl(siteUrl: string): Brand {
+  try {
+    return getBrand(brandIdFromHost(new URL(siteUrl).hostname));
+  } catch {
+    return getBrand(DEFAULT_BRAND_ID);
+  }
 }

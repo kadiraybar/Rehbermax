@@ -249,11 +249,12 @@
   max-width: 640px;
   padding: 7px;
   border-radius: var(--mx-r-2xl);
-  background: #fff;
-  color: #0a0a10;
+  /* Koyu cam: beyaz arama paneli siyah tuvali deliyordu. */
+  background: linear-gradient(180deg, #17171f 0%, #0e0e15 100%);
+  color: #f4f6fb;
   box-shadow:
-    0 0 0 1.5px rgba(255, 255, 255, 0.08),
-    0 34px 80px -34px rgba(59, 130, 246, 0.66),
+    0 0 0 1.5px rgba(255, 255, 255, 0.1),
+    0 34px 80px -34px rgba(59, 130, 246, 0.5),
     0 24px 50px -30px rgba(0, 0, 0, 0.9);
 }
 
@@ -268,7 +269,7 @@
 
 .page-max .mx-search__field > svg {
   flex: none;
-  color: #7c8798;
+  color: #8f9aad;
 }
 
 .page-max .mx-search__field--q {
@@ -278,7 +279,7 @@
 .page-max .mx-search__field--city {
   position: relative;
   flex: 0 0 176px;
-  border-left: 1px solid #e8ecf4;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .page-max .mx-search__field input,
@@ -291,13 +292,19 @@
   font-family: inherit;
   font-size: 0.92rem;
   font-weight: 500;
-  color: #0a0a10;
+  color: #f4f6fb;
   padding: 12px 0;
 }
 
 .page-max .mx-search__field input::placeholder {
-  color: #8a93a3;
+  color: rgba(255, 255, 255, 0.52);
   font-weight: 450;
+}
+
+/* Yerel açılır liste beyaz kalır: koyu zeminde seçenekler okunur olsun. */
+.page-max .mx-search__field select option {
+  color: #0a0a10;
+  background: #fff;
 }
 
 .page-max .mx-search__field select {
@@ -310,7 +317,7 @@
 .page-max .mx-search__chev {
   position: absolute;
   right: 10px;
-  color: #7c8798;
+  color: #8f9aad;
   pointer-events: none;
 }
 
@@ -760,7 +767,7 @@
   transform: translate(2px, -2px);
 }
 
-/* ---------- Firmalar (siyah zemin üzerinde beyaz kartlar) ---------- */
+/* ---------- Firmalar (siyah zemin üzerinde koyu kartlar) ---------- */
 
 .page-max .mx-firms {
   list-style: none;
@@ -795,23 +802,25 @@
   width: 100%;
   padding: 22px;
   border-radius: var(--mx-r-xl);
-  border: 1px solid #fff;
-  background: #fff;
-  color: #0b0b10;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  /* Koyu bantla aynı ailede koyu kart: beyaz blok etkisi kalkar. */
+  background: linear-gradient(180deg, #16161f 0%, #0e0e15 100%);
+  color: #f4f6fb;
   box-shadow: 0 30px 70px -60px rgba(0, 0, 0, 0.9);
-  transition: transform var(--t-base), box-shadow var(--t-base);
+  transition: transform var(--t-base), box-shadow var(--t-base), border-color var(--t-base);
 }
 
 .page-max .mx-firm:hover {
   transform: translateY(-4px);
+  border-color: rgba(96, 165, 250, 0.45);
   box-shadow:
-    0 0 0 1.5px rgba(29, 78, 216, 0.32),
+    0 0 0 1.5px rgba(96, 165, 250, 0.28),
     0 46px 80px -46px rgba(29, 78, 216, 0.8);
   text-decoration: none;
 }
 
 .page-max .mx-firm:focus-visible {
-  outline-color: var(--mx-blue);
+  outline-color: var(--mx-blue-3);
 }
 
 .page-max .mx-firm__top {
@@ -847,7 +856,7 @@
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--mx-blue);
+  color: var(--mx-blue-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -869,14 +878,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #5b6472;
+  color: #9aa4b6;
   font-size: 0.82rem;
   min-width: 0;
 }
 
 .page-max .mx-firm__place svg {
   flex: none;
-  color: #8b95a5;
+  color: #7c8798;
 }
 
 .page-max .mx-firm__foot {
@@ -886,7 +895,7 @@
   gap: 10px;
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid #eef1f6;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .page-max .mx-firm__phone {
@@ -895,7 +904,7 @@
   gap: 6px;
   font-size: 0.845rem;
   font-weight: 650;
-  color: #0b0b10;
+  color: #f4f6fb;
   font-variant-numeric: tabular-nums;
   min-width: 0;
   overflow: hidden;
@@ -905,11 +914,11 @@
 
 .page-max .mx-firm__phone svg {
   flex: none;
-  color: #8b95a5;
+  color: #7c8798;
 }
 
 .page-max .mx-firm__phone.is-empty {
-  color: #8b93a1;
+  color: rgba(255, 255, 255, 0.55);
   font-weight: 500;
   font-size: 0.79rem;
 }
@@ -921,8 +930,8 @@
   width: 32px;
   height: 32px;
   border-radius: var(--mx-r-sm);
-  background: #f2f6ff;
-  color: var(--mx-blue);
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
   transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
 }
 

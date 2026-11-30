@@ -54,6 +54,12 @@
   color: #fff;
 }
 
+.lg-brandmark__logo {
+  display: block;
+  height: 30px;
+  width: auto;
+}
+
 .lg-brandmark__name {
   font-size: 1rem;
   font-weight: 800;

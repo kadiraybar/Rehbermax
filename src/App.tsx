@@ -50,6 +50,7 @@ const AdminCategories = lazy(() => import("./admin/Categories"));
 const AdminCities = lazy(() => import("./admin/Cities"));
 const AdminReps = lazy(() => import("./admin/Reps"));
 const AdminTeams = lazy(() => import("./admin/Teams"));
+const AdminTeamDetail = lazy(() => import("./admin/TeamDetail"));
 const AdminApplications = lazy(() => import("./admin/Applications"));
 const AdminLeads = lazy(() => import("./admin/Leads"));
 const AdminSales = lazy(() => import("./admin/Sales"));
@@ -190,6 +191,7 @@ export default function App() {
                 <Route path="ice-aktar" element={<AdminImport />} />
                 <Route path="temsilciler" element={<AdminReps />} />
                 <Route path="ekipler" element={<AdminTeams />} />
+                <Route path="ekipler/:teamId" element={<AdminTeamDetail />} />
                 <Route path="basvurular" element={<AdminApplications />} />
                 <Route path="adaylar" element={<AdminLeads />} />
                 <Route path="satislar" element={<AdminSales />} />

@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { seoPath, serializeJsonLd } from "./src/lib/seo";
+import { brandFromSiteUrl } from "./src/brand/brand";
 import { fetchSeoData, buildSitemapPages, renderSitemapXml, indexablePages } from "./src/lib/seoFetch";
 import type { PageSeo } from "./src/lib/seoBuild";
 
@@ -31,6 +32,9 @@ function escapeHtml(value: string): string {
  */
 function injectSeoHead(template: string, seo: PageSeo, siteUrl: string): string {
   let html = template;
+  // Marka adı da SEO verisiyle aynı kaynaktan: host'u Rehbermax olan bir
+  // build'de og:site_name de Rehbermax yazılır.
+  const brand = brandFromSiteUrl(siteUrl);
 
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(seo.title)}</title>`);
 
@@ -58,7 +62,7 @@ function injectSeoHead(template: string, seo: PageSeo, siteUrl: string): string 
   if (canonical) {
     tags.push(`<meta property="og:url" content="${escapeHtml(canonical)}" data-seo="1" />`);
   }
-  tags.push(`<meta property="og:site_name" content="RehberiX" data-seo="1" />`);
+  tags.push(`<meta property="og:site_name" content="${escapeHtml(brand.name)}" data-seo="1" />`);
   tags.push(`<meta property="og:locale" content="tr_TR" data-seo="1" />`);
   tags.push(`<meta name="twitter:card" content="summary" data-seo="1" />`);
   tags.push(`<meta name="twitter:title" content="${escapeHtml(seo.title)}" data-seo="1" />`);

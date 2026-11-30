@@ -9,14 +9,12 @@ import {
   ExternalLink,
   FolderTree,
   LayoutDashboard,
-  LayoutGrid,
   type LucideIcon,
   LogOut,
   MapPin,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Receipt,
   Settings2,
   Users,
   Wallet,
@@ -27,6 +25,7 @@ import { useAuth } from "../lib/auth";
 import { RoleError } from "../App";
 import { SyncBanner } from "../components/SyncBanner";
 import { useAdminLiveUpdates } from "./useAdminLiveUpdates";
+import { useBrand } from "../brand/useBrand";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import "./admin.css";
 
@@ -47,7 +46,7 @@ interface NavSection {
 }
 
 /**
- * Yönetim bilgi mimarisi — sekiz ana bölüm.
+ * Yönetim bilgi mimarisi — istenen hiyerarşi.
  * Alt sayfalar yeni rota uydurmadan, mevcut rotalar korunarak bağlanır.
  */
 const MAIN_SECTIONS: NavSection[] = [
@@ -60,49 +59,40 @@ const MAIN_SECTIONS: NavSection[] = [
     children: [],
   },
   {
-    id: "company-line",
-    label: "Firma Detayları",
+    id: "company",
+    label: "Firma Yönetimi",
     to: "/yonetim/adaylar",
     icon: Workflow,
-    paths: ["/yonetim/adaylar", "/yonetim/firmalar"],
+    paths: [
+      "/yonetim/adaylar",
+      "/yonetim/firmalar",
+      "/yonetim/firma-akisi",
+      "/yonetim/ice-aktar",
+    ],
     children: [
       { to: "/yonetim/adaylar", label: "Adaylar" },
       { to: "/yonetim/firmalar", label: "Firmalar" },
+      { to: "/yonetim/firma-akisi", label: "Firma Akışı" },
+      { to: "/yonetim/ice-aktar", label: "İçe Aktarma" },
     ],
   },
   {
-    id: "sales",
-    label: "Satış ve Tahsilat",
+    id: "finance",
+    label: "Finans Yönetimi",
     to: "/yonetim/satislar",
     icon: Wallet,
-    paths: ["/yonetim/satislar"],
-    children: [],
-  },
-  {
-    id: "misc",
-    label: "Çeşitli",
-    to: "/yonetim/firma-akisi",
-    icon: LayoutGrid,
     paths: [
-      "/yonetim/firma-akisi",
-      "/yonetim/ice-aktar",
+      "/yonetim/satislar",
       "/yonetim/odemeler",
       "/yonetim/uyelikler",
+      "/yonetim/komisyonlar",
     ],
     children: [
-      { to: "/yonetim/firma-akisi", label: "Firma Hattı" },
-      { to: "/yonetim/ice-aktar", label: "İçe Aktarma" },
+      { to: "/yonetim/satislar", label: "Satışlar" },
       { to: "/yonetim/odemeler", label: "Ödeme Kayıtları" },
       { to: "/yonetim/uyelikler", label: "Üyelik Yenileme" },
+      { to: "/yonetim/komisyonlar", label: "Hakediş" },
     ],
-  },
-  {
-    id: "commissions",
-    label: "Hakediş",
-    to: "/yonetim/komisyonlar",
-    icon: Receipt,
-    paths: ["/yonetim/komisyonlar"],
-    children: [],
   },
   {
     id: "staff",
@@ -116,29 +106,32 @@ const MAIN_SECTIONS: NavSection[] = [
       "/yonetim/referanslar",
     ],
     children: [
+      { to: "/yonetim/temsilciler", label: "Temsilciler" },
       { to: "/yonetim/ekipler", label: "Ekipler" },
       { to: "/yonetim/basvurular", label: "Başvurular" },
       { to: "/yonetim/referanslar", label: "Referanslar" },
     ],
   },
   {
-    id: "showcase",
+    id: "analysis",
+    label: "Analiz ve Raporlar",
+    to: "/yonetim/raporlar",
+    icon: ChartLine,
+    paths: ["/yonetim/raporlar", "/yonetim/etkilesimler"],
+    children: [
+      { to: "/yonetim/raporlar", label: "Raporlar" },
+      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler" },
+    ],
+  },
+  {
+    id: "categories",
     label: "Kategoriler",
     to: "/yonetim/kategoriler",
     icon: FolderTree,
     paths: ["/yonetim/kategoriler", "/yonetim/sehirler"],
     children: [
+      { to: "/yonetim/kategoriler", label: "Kategoriler" },
       { to: "/yonetim/sehirler", label: "Şehir ve İlçeler" },
-    ],
-  },
-  {
-    id: "analysis",
-    label: "Analiz",
-    to: "/yonetim/raporlar",
-    icon: ChartLine,
-    paths: ["/yonetim/raporlar", "/yonetim/etkilesimler"],
-    children: [
-      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler" },
     ],
   },
 ];
@@ -199,6 +192,7 @@ function activeTab(
 }
 
 export function AdminLayout() {
+  const brand = useBrand();
   const { user, logout } = useAuth();
   const live = useAdminLiveUpdates();
   const navigate = useNavigate();
@@ -418,7 +412,7 @@ export function AdminLayout() {
               <MapPin size={17} strokeWidth={2.1} />
             </span>
             <span className="adm-brand__text">
-              <span className="adm-brand__title">RehberiX</span>
+              <span className="adm-brand__title">{brand.name}</span>
               <span className="adm-brand__sub">Yönetim paneli</span>
             </span>
           </Link>

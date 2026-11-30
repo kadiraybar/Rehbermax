@@ -160,6 +160,9 @@ export function companyToRow(c: Company): Record<string, unknown> {
     hours: c.hours ?? {},
     featured: Boolean(c.featured),
     published: Boolean(c.published),
+    // 0020 öncesi şemada kolon yok: yalnız arşivliyken gönderilir, böylece
+    // migration uygulanmadan önce normal firma yazımları bozulmaz.
+    ...(c.archivedAt ? { archived_at: c.archivedAt } : {}),
     sales_rep_id: c.repId ?? null,
     ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
     created_at: c.createdAt ?? nowISO(),
@@ -190,6 +193,7 @@ export function companyFromRow(row: Record<string, unknown>): Company {
     hours: (row["hours"] as Company["hours"]) ?? { weekday: "", saturday: "", sunday: "" },
     featured: Boolean(row["featured"]),
     published: Boolean(row["published"]),
+    archivedAt: sopt(row, "archived_at"),
     repId: sopt(row, "sales_rep_id"),
     ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
     createdAt: sv(row, "created_at"),

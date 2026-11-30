@@ -1,35 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FocusEventHandler } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Phone, Search } from "lucide-react";
 import { SEO } from "../components/SEO";
 import { FirmGrid } from "../components/FirmCard";
 import { CategoryGlyph } from "../components/CategoryGlyph";
 import CategorySelect from "../components/CategorySelect";
 import { districtCountsByCity, listCategories, listCities, listCompanies } from "../lib/repo";
-import { firmInitials, firmPhoto } from "../lib/format";
+import { formatPhone } from "../lib/format";
 import { slugify } from "../lib/slug";
+import { useBrand } from "../brand/useBrand";
+import { buildWebsiteJsonLd } from "../lib/seo";
 import { TR_ILLER } from "../data/trCities";
 import "./home.css";
-
-// Sitede gerçek arama hedefi (/firmalar?q=) olduğu için SearchAction güvenli.
-// Modül ömrü boyunca sabit — her render'da yeniden üretilmez (gereksiz head yazımı olmasın).
-const HOMEPAGE_JSON_LD: Array<Record<string, unknown>> = [
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "RehberiX",
-    url: typeof location !== "undefined" ? location.origin : "",
-    inLanguage: "tr",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${typeof location !== "undefined" ? location.origin : ""}/firmalar?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
-  },
-];
 
 const CATEGORY_TILES = 8;
 
@@ -181,39 +163,24 @@ type ShowcaseItem = {
   id: string;
   slug: string;
   name: string;
-  photo: string | null;
-  initials: string;
   categoryName: string;
+  /** İlçe, il — yoksa boş; kart o satırı hiç çizmez. */
+  place: string;
+  /** Okunur biçimde telefon; kayıt yoksa boş. */
+  phone: string;
 };
 
+
 /**
- * Hero'nun tamamını kaplayan dekoratif harita deseni: ince sokak çizgileri
- * ve nokta dokusu. Yalnız çizimdir — harita altyapısı, döşeme veya etkileşim
- * yoktur. Çizgiler non-scaling-stroke ile her genişlikte ince kalır.
+ * Hero zeminindeki şehir haritası görseli (public/map/hero-map.webp).
+ * Hero'yu baştan sona kaplar; etkileşim, döşeme veya harita altyapısı
+ * yoktur — yalnız dekoratif zemin.
  */
 function HeroMap() {
   return (
     <div className="hm-map" aria-hidden="true">
-      <svg
-        className="hm-map__lines"
-        viewBox="0 0 1200 720"
-        preserveAspectRatio="none"
-        focusable="false"
-      >
-        <g fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
-          <path d="M-20 118 L 330 118 L 430 58 L 1240 58" />
-          <path d="M-20 300 L 250 300 L 372 402 L 1240 402" />
-          <path d="M-20 552 L 300 552 L 452 486 L 1240 486" />
-          <path d="M-20 668 L 520 668 L 640 726 L 1240 726" />
-          <path d="M148 -20 L 148 258 L 84 328 L 84 760" />
-          <path d="M690 -20 L 690 190 L 806 316 L 806 760" />
-          <path d="M972 -20 L 972 254 L 1052 338 L 1052 760" />
-          <path d="M330 118 L 330 300" />
-          <path d="M430 58 L 430 118" />
-          <path d="M300 552 L 300 668" />
-          <path d="M1160 58 L 1160 254" strokeDasharray="4 8" />
-        </g>
-      </svg>
+      <img className="hm-map__img" src="/map/hero-map.webp" alt="" decoding="async" />
+      <img className="hm-map__img hm-map__img--blur" src="/map/hero-map.webp" alt="" />
       <span className="hm-map__fade" />
     </div>
   );
@@ -221,7 +188,9 @@ function HeroMap() {
 
 /**
  * Hero'nun sağ vitrini: harita deseni üzerinde gerçek öne çıkan firmalar.
- * Kartlar masaüstünde desenin üzerine serpiştirilir, mobilde kompakt listeye döner.
+ * Kart formu referans alınan harita kartıdır — üstte kategori hapı, altında
+ * ad + ok, konum ve iletişim satırı. Görsel alanı bilinçli olarak yoktur.
+ * Kartlar masaüstünde desenin üzerine serpiştirilir, mobilde ızgaraya döner.
  */
 function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
   return (
@@ -233,13 +202,28 @@ function HeroShowcase({ items }: { items: ShowcaseItem[] }) {
       <div className="hm-showcase__cards">
         {items.map((item, i) => (
           <Link key={item.id} className={`hm-mcard hm-mcard--${i + 1}`} to={`/firma/${item.slug}`}>
-            <span className="hm-mcard__avatar" aria-hidden="true">
-              {item.photo ? <img src={item.photo} alt="" loading="lazy" /> : item.initials}
+            <span className="hm-mcard__tag">
+              <span className="hm-mcard__tag-icon" aria-hidden="true">
+                <CategoryGlyph name={item.categoryName} size={12} />
+              </span>
+              <span className="hm-mcard__tag-text">{item.categoryName}</span>
             </span>
-            <span className="hm-mcard__body">
+            <span className="hm-mcard__head">
               <span className="hm-mcard__name">{item.name}</span>
-              <span className="hm-mcard__cat">{item.categoryName}</span>
+              <ArrowUpRight
+                className="hm-mcard__go"
+                size={18}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
             </span>
+            {item.place && <span className="hm-mcard__place">{item.place}</span>}
+            {item.phone && (
+              <span className="hm-mcard__meta">
+                <Phone size={12} strokeWidth={2.2} aria-hidden="true" />
+                {item.phone}
+              </span>
+            )}
           </Link>
         ))}
       </div>
@@ -277,10 +261,17 @@ function useReveal() {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const brand = useBrand();
   const [term, setTerm] = useState("");
   const [heroCat, setHeroCat] = useState("");
   const [heroCity, setHeroCity] = useState("");
   const revealRef = useReveal();
+  // JSON-LD kimliği marka adına bağlı; sabit referans effect'in her render'da
+  // yeniden yazılmasını önler.
+  const jsonLd = useMemo(
+    () => [buildWebsiteJsonLd(brand.name, typeof location !== "undefined" ? location.origin : "")],
+    [brand.name],
+  );
 
   /*
    * Türetilmiş veriler tek geçişte üretilir ve useMemo ile sabitlenir.
@@ -351,8 +342,9 @@ export default function HomePage() {
     const categoryById = new Map(categories.map((c) => [c.id, c]));
     const seen = new Set<string>();
     const items: ShowcaseItem[] = [];
+    const cityNameById = new Map(cities.map((c) => [c.id, c.name]));
     for (const co of featured) {
-      if (items.length === 5) break;
+      if (items.length === 4) break;
       if (!co.published || !co.featured) continue;
       if (!co.name.trim() || !co.slug || seen.has(co.id)) continue;
       const category = categoryById.get(co.categoryId);
@@ -362,13 +354,13 @@ export default function HomePage() {
         id: co.id,
         slug: co.slug,
         name: co.name,
-        photo: firmPhoto(co.images),
-        initials: firmInitials(co.name),
         categoryName: category.name,
+        place: [co.district?.trim(), cityNameById.get(co.cityId)].filter(Boolean).join(", "),
+        phone: co.phone?.trim() ? formatPhone(co.phone) : "",
       });
     }
     return items;
-  }, [featured, categories]);
+  }, [featured, categories, cities]);
 
   /*
    * Şerit çipleri. Marquee iki kopyayla dikişsiz döner; ikinci kopya
@@ -445,13 +437,13 @@ export default function HomePage() {
 
   return (
     <SEO
-      title="RehberiX — Afyonkarahisar'daki Firmaları Kolayca Bulun"
-      description="Afyonkarahisar ve ilçelerindeki güvenilir firmaları kategori, ilçe ve arama ile keşfedin."
+      title={brand.homeTitle}
+      description={brand.homeDescription}
       canonicalPath="/"
-      jsonLd={HOMEPAGE_JSON_LD}
+      jsonLd={jsonLd}
     >
       <div className="page-home" ref={revealRef}>
-        {/* ============ HERO — arama merkezli, haritasız ============ */}
+        {/* ============ HERO — harita zeminli, arama merkezli ============ */}
         <section className="hm-hero" aria-labelledby="ana-baslik">
           <div className="hm-hero__glow" aria-hidden="true" />
           <HeroMap />
@@ -541,7 +533,7 @@ export default function HomePage() {
 
         <div className="home-body">
           {/* ============ KATEGORİLER ============ */}
-          <section className="section container" aria-labelledby="kategoriler">
+          <section className="section container hm-cats-section" aria-labelledby="kategoriler">
             <div className="section__head" data-reveal>
               <div className="section__intro">
                 <h2 className="section__title" id="kategoriler">

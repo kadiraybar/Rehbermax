@@ -62,6 +62,12 @@ export interface Company {
   /** Halka açık sitede görünürlük */
   published: boolean;
   /**
+   * Arşiv işareti (0020). Doluysa firma yayın dışıdır ve varsayılan
+   * listelerde görünmez; finansal/denetim kayıtları korunur. Boşaltılınca
+   * firma yeniden "yayın dışı" durumuna döner (otomatik yayınlanmaz).
+   */
+  archivedAt?: string;
+  /**
    * Harita konumu (WGS84). Kolonlar 0007 migration'ı ile eklendi; mevcut
    * kayıtlarda NULL olabilir. İki alan birlikte anlamlıdır.
    */

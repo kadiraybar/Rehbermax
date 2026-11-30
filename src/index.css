@@ -71,6 +71,9 @@
   --t-fast: 0.15s ease;
   --t-base: 0.2s ease;
   --header-h: 66px;
+  /* Yüzen navigasyonun sayfada kapladığı toplam yükseklik (üst boşluk +
+     kapsül + alt boşluk). Ana sayfa hero'ları bu kadar yukarı taşar. */
+  --site-header-space: 84px;
 }
 
 *,
@@ -482,6 +485,93 @@ textarea {
   font-size: 0.9rem;
 }
 
+/* ---------- Boş şehir sayfası: talep formu ---------- */
+.city-lead {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.city-lead__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eef3fd;
+  color: var(--primary);
+}
+
+.city-lead__body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 620px;
+}
+
+.city-lead__body h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.city-lead__desc {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.city-lead__form {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.city-lead__fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .city-lead__fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.city-lead__form .btn {
+  justify-self: start;
+}
+
+.city-lead__sent p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.city-lead__note {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .city-lead {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .city-lead__form .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .loading {
   display: flex;
   align-items: center;
@@ -549,23 +639,53 @@ textarea {
    HALKA AÇIK SİTE
    ========================================================= */
 
+/* =========================================================
+   YÜZEN NAVİGASYON — ortak iskelet, markaya özel renk
+
+   Klasik tam genişlik navbar yerine sayfanın üstünde ortalanmış
+   bir kapsül: buzlu cam zemin, geniş yarıçap, ince kenarlık ve
+   çok hafif gölge. Kapsül sticky'dir ama normal akışta yer kaplar;
+   böylece hero ve sayfa içeriğinin üzerine binmez. Renk değişkenleri
+   SiteHeader'da markaya göre yazılır (--hx-*).
+   ========================================================= */
+
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 40;
-  /* 0.94'te kaydırırken altındaki başlık/telefon metni okunacak kadar sızıyordu;
-     blur okunurluğu düşürse de büyük başlıklar geçiyordu → 0.98. */
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
-  border-bottom: 1px solid var(--border);
+  z-index: 60;
+  /* Kapsülün çevresinde nefes alan boşluk. */
+  padding: 12px clamp(12px, 2.6vw, 26px) 6px;
+  /* Saydam alanlar arkadaki içeriğin tıklamasını engellemesin. */
+  pointer-events: none;
 }
 
-.site-header__inner {
-  height: var(--header-h);
+.site-header__shell {
+  pointer-events: auto;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  width: 100%;
+  max-width: 1180px;
+  min-height: 66px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 18px;
+  border-radius: 24px;
+  border: 1px solid var(--hx-border, rgba(13, 27, 46, 0.07));
+  background-color: var(--hx-surface, rgba(255, 255, 255, 0.74));
+  /* Cam üzerinde çok hafif üst ışığı — düz yüzey yerine derinlik. */
+  background-image: linear-gradient(180deg, var(--hx-gloss, rgba(255, 255, 255, 0.55)), transparent);
+  box-shadow:
+    inset 0 1px 0 var(--hx-gloss, rgba(255, 255, 255, 0.9)),
+    0 1px 2px rgba(13, 27, 46, 0.04),
+    0 22px 44px -32px rgba(13, 27, 46, 0.5);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+}
+
+.site-header :focus-visible {
+  outline: 2px solid var(--hx-accent, var(--primary));
+  outline-offset: 2px;
 }
 
 /* Klavye kullanıcısı ilk sekmede görür; görünürlük dışında başlıkta kalır. */
@@ -588,12 +708,12 @@ textarea {
   top: 12px;
 }
 
-/* ---------- Marka ---------- */
+/* ---------- Alt bilgi markası (yalnız footer kullanır) ---------- */
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: var(--text);
+  color: var(--hx-ink, var(--text));
   font-weight: 700;
   font-size: 1rem;
   letter-spacing: -0.02em;
@@ -613,150 +733,361 @@ textarea {
   flex-shrink: 0;
 }
 
+/* Hazır logo dosyası kullanan markalarda footer kilidi */
+.brand__logo {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
+/* ---------- Marka: logo işareti + ad ---------- */
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 0;
+  border-radius: 14px;
+  color: var(--hx-ink, var(--text));
+  min-width: 0;
+}
+
+.site-header__brand:hover { text-decoration: none; }
+
+.site-header__mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(145deg, var(--hx-mark-from, #3b82f6), var(--hx-mark-to, #1d4ed8));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 8px 16px -10px var(--hx-mark-to, #1d4ed8);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.28s ease;
+}
+
+.site-header__brand:hover .site-header__mark {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 12px 20px -10px var(--hx-mark-to, #1d4ed8);
+}
+
+.site-header__wordmark {
+  font-family: "Archivo", var(--font);
+  font-weight: 700;
+  font-size: 1.03rem;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--hx-ink, var(--text));
+  white-space: nowrap;
+}
+
+/* Hazır logo dosyası: simge + yazı yerine tek görsel (şeffaf zemin).
+   Dar ekranda kapsülde yer kalmayınca görsel küçülür, düğmelerin üstüne binmez. */
+.site-header__logo {
+  display: block;
+  height: 32px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+
+/* ---------- Orta bağlantılar: kapsülde tam ortalı ---------- */
 .site-header__nav {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
+  align-items: center;
   gap: 2px;
-  margin: 0 auto;
 }
 
 .site-header__link {
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--text-2);
-  font-weight: 600;
-  font-size: 0.92rem;
-  letter-spacing: -0.01em;
+  position: relative;
+  padding: 9px 14px;
+  border-radius: 999px;
+  color: var(--hx-ink-2, var(--text-2));
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   white-space: nowrap;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 .site-header__link:hover {
-  background: var(--surface-2);
-  color: var(--text);
+  color: var(--hx-ink, var(--text));
+  background: var(--hx-hover, rgba(13, 27, 46, 0.05));
   text-decoration: none;
 }
 
+.site-header__link.active,
 .site-header__link.is-active {
-  color: var(--text);
-  background: transparent;
-  border-radius: 0;
-  box-shadow: inset 0 -2px 0 var(--primary);
+  color: var(--hx-ink, var(--text));
+  font-weight: 600;
+  background: var(--hx-active-bg, var(--primary-soft));
 }
 
-/* Sağ küme: konum · arama · giriş */
-.site-header__side {
+.site-header__link.active::after,
+.site-header__link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--hx-accent, var(--primary));
+  transform: translateX(-50%);
+}
+
+/* ---------- Sağ küme: arama · giriş · firma ekle ---------- */
+.site-header__actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+
+.site-header__icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--hx-ink-2, var(--text-2));
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.site-header__icon:hover {
+  background: var(--hx-hover, rgba(13, 27, 46, 0.06));
+  color: var(--hx-ink, var(--text));
+  text-decoration: none;
+}
+
+.site-header__signin {
+  padding: 9px 14px;
+  border-radius: 999px;
+  color: var(--hx-ink, var(--text));
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.site-header__signin:hover {
+  background: var(--hx-hover, rgba(13, 27, 46, 0.06));
+  text-decoration: none;
+}
+
+/* Koyu, belirgin birincil aksiyon — iki markada da aynı ağırlıkta. */
+.site-header__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px 10px 18px;
+  border-radius: 999px;
+  background: var(--hx-cta-bg, #0d1b2e);
+  color: var(--hx-cta-ink, #fff);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 20px -14px rgba(13, 27, 46, 0.9);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.site-header__cta svg {
+  transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.site-header__cta:hover {
+  background: var(--hx-cta-hover, #14283f);
+  color: var(--hx-cta-ink, #fff);
+  text-decoration: none;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 16px 26px -16px rgba(13, 27, 46, 0.95);
+}
+
+.site-header__cta:hover svg { transform: translate(2px, -2px); }
+
+.site-header__cta:active { transform: translateY(0); }
+
+/* ---------- Mobil: hamburger + cam panel ---------- */
+.site-header__toggle {
+  display: none;
+  width: 42px;
+  height: 42px;
+  margin-left: auto;
+  place-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: var(--hx-hover, rgba(13, 27, 46, 0.05));
+  color: var(--hx-ink, var(--text));
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.site-header__toggle:hover { background: var(--hx-hover, rgba(13, 27, 46, 0.09)); }
+
+.site-header__sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--hx-sheet-border, var(--hx-border, rgba(13, 27, 46, 0.07)));
+  background-color: var(--hx-sheet, rgba(255, 255, 255, 0.94));
+  background-image: linear-gradient(180deg, var(--hx-gloss, rgba(255, 255, 255, 0.7)), transparent);
+  box-shadow:
+    inset 0 1px 0 var(--hx-gloss, rgba(255, 255, 255, 0.9)),
+    0 28px 52px -30px rgba(13, 27, 46, 0.55);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  animation: hx-sheet-in 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes hx-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.site-header__sheet-nav {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 
-.site-header__loc {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--text-2);
+.site-header__sheet-link {
+  padding: 13px 14px;
+  border-radius: 12px;
+  color: var(--hx-ink, var(--text));
+  font-size: 0.97rem;
+  font-weight: 500;
+  transition: background-color 0.18s ease;
+}
+
+.site-header__sheet-link:hover {
+  background: var(--hx-hover, rgba(13, 27, 46, 0.05));
+  text-decoration: none;
+}
+
+.site-header__sheet-link.active,
+.site-header__sheet-link.is-active {
+  background: var(--hx-active-bg, var(--primary-soft));
   font-weight: 600;
-  font-size: 0.88rem;
 }
 
-.site-header__loc:hover {
-  background: var(--surface-2);
-  color: var(--text);
-  text-decoration: none;
+.site-header__sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hx-border, rgba(13, 27, 46, 0.08));
 }
 
-.site-header__icon-btn {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-2);
+.site-header__sheet-actions .site-header__signin,
+.site-header__sheet-actions .site-header__cta {
+  justify-content: center;
+  width: 100%;
+  padding: 12px 16px;
 }
 
-.site-header__icon-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.site-header__auth {
-  margin-left: 6px;
-}
-
-.site-header__cta {
-  margin-left: 4px;
-  white-space: nowrap;
-}
-
+/* ---------- Kırılımlar ---------- */
 @media (max-width: 900px) {
-  /* Dar ekran: konum menüde tekrar etmesin — arama ve konum hero'dadır. */
-  .site-header__loc,
-  .site-header__icon-btn {
-    display: none;
-  }
-}
+  :root { --site-header-space: 74px; }
 
-@media (max-width: 819px) {
-  .site-header__inner {
-    height: var(--header-h);
+  .site-header { padding: 10px 12px 4px; }
+
+  .site-header__shell {
+    min-height: 60px;
+    padding: 7px 8px 7px 14px;
+    border-radius: 20px;
     gap: 8px;
   }
 
-  .brand {
-    gap: 7px;
-    font-size: 0.96rem;
+  /* Orta menü, arama, giriş ve firma ekleme kapsülden çıkar; panelde sunulur. */
+  .site-header__nav,
+  .site-header__icon,
+  .site-header__actions {
+    display: none;
   }
 
-  .brand__mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-  }
-
-  .site-header__nav {
-    margin: 0 0 0 auto;
-    gap: 0;
-  }
-
-  .site-header__link {
-    padding: 7px 8px;
-    font-size: 0.88rem;
-  }
-
-  .site-header__auth {
-    margin-left: 2px;
-    padding: 7px 10px;
-    font-size: 0.82rem;
-  }
-
-  .site-header__cta {
-    margin-left: 2px;
-    padding: 7px 10px;
-    font-size: 0.82rem;
-  }
+  .site-header__toggle { display: grid; margin-left: auto; }
 }
 
 @media (max-width: 480px) {
-  /* CTA zaten İletişim'e gider: dar ekranda menüdeki tekrar gizlenir. */
-  .site-header__nav .site-header__link:last-child {
-    display: none;
+  .site-header__shell { padding-left: 12px; gap: 6px; }
+
+  .site-header__mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
   }
 
-  /* 390px'te başlık 6px taşıyordu: boşluklar sıkıştırılır, etiketler küçülür. */
-  .site-header__inner { gap: 6px; }
-  .site-header__nav .site-header__link { padding: 7px 6px; }
-  .site-header__auth,
-  .site-header__cta { padding: 7px 8px; font-size: 0.8rem; }
+  .site-header__logo { height: 26px; }
+
+  .site-header__wordmark { font-size: 0.98rem; }
+
+  .site-header__toggle {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
 }
 
-/* Firma detayında mobil üst alan sadeleşir: yalnız logo kalır. */
-@media (max-width: 759px) {
-  .site-header--firm .site-header__nav,
-  .site-header--firm .site-header__side {
-    display: none;
+/* ---------- Ana sayfa: kapsülün arkası boş kalmasın ---------- */
+/* Header akışta kalır (saydam alanı hero zemini gösterir); hero negatif üst
+   boşlukla sayfa başına kadar çekilir, aynı yükseklik ::before ile içeriğe
+   geri eklenir. Böylece harita/renk en üstten başlar, başlık ve arama paneli
+   ise tam olarak aynı yerde durur. */
+#main > .page-home .hm-hero,
+#main > .page-max .mx-hero {
+  margin-top: calc(-1 * var(--site-header-space, 84px));
+}
+
+#main > .page-home .hm-hero::before,
+#main > .page-max .mx-hero::before {
+  content: "";
+  display: block;
+  height: var(--site-header-space, 84px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header *,
+  .site-header *::after {
+    transition: none !important;
+    animation: none !important;
   }
+
+  .site-header__cta:hover svg { transform: none; }
 }
 
 /* Ana sayfa kategori seçimi: aramalı, arama panelinin görünümüne uyar. */
@@ -1135,6 +1466,7 @@ textarea {
 }
 
 .firm-card__loc svg { color: #8c97a9; flex-shrink: 0; }
+.firm-card__distance { color: var(--primary); font-weight: 650; }
 
 .firm-card__foot {
   display: flex;
@@ -1272,6 +1604,15 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.firm-row__distance {
+  display: inline-block;
+  margin-top: 2px;
+  color: var(--primary);
+  font-size: 0.76rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .firm-row__dot {

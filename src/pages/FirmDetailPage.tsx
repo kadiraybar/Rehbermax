@@ -26,6 +26,7 @@ import { EmptyState } from "../components/ui";
 import { getCompanyBySlug, getCityById, listCategories, listCompanies, trackEngagement } from "../lib/repo";
 import { isOpenNow, mapLink } from "../lib/hours";
 import { normalizeCoordinates } from "../lib/coordinates";
+import { useBrand } from "../brand/useBrand";
 import { socialProfileUrl, whatsappHref, websiteHref } from "../lib/format";
 import type { EngagementKind } from "../lib/types";
 import {
@@ -58,6 +59,7 @@ export default function FirmDetailPage() {
   const [copied, setCopied] = useState(false);
   /** Profil görüntülenmesi bu sayfa açılışında bir kez sayılır (çift effect yok). */
   const countedProfileFor = useRef<string | null>(null);
+  const brand = useBrand();
 
   // Hooks kuralı: tüm hook'lar erken dönüşten ÖNCE çağrılır — bulundu/bulunamadı
   // durumları arasında hook sayısı sabit kalır (rotalar arası geçişte crash olmaz).
@@ -107,7 +109,7 @@ export default function FirmDetailPage() {
 
   if (!company || !company.published) {
     return (
-      <SEO title="Firma bulunamadı | RehberiX" noindex>
+      <SEO title={`Firma bulunamadı | ${brand.name}`} noindex>
         <div className="section container" style={{ padding: "48px 16px" }}>
           <EmptyState
             icon={<Building2 size={30} strokeWidth={1.5} aria-hidden="true" />}
@@ -182,7 +184,7 @@ export default function FirmDetailPage() {
 
   return (
     <SEO
-      title={`${company.name} | RehberiX`}
+      title={`${company.name} | ${brand.name}`}
       description={`${company.name} — ${category?.name ?? ""}, ${locationText}.${
         hasHours ? (open ? " Şu an açık." : " Şu an kapalı.") : ""
       }${company.phone ? ` Telefon: ${company.phone}` : ""}`}

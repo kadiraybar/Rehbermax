@@ -1,0 +1,373 @@
+/*
+ * REHBERMAX — KOYU TEMA KATMANI
+ *
+ * Kapsam: YALNIZCA Rehbermax halka açık sitesi.
+ *
+ * İki koşul birlikte aranır (bkz. src/main.tsx ve SiteLayout):
+ *   html[data-brand="rehbermax"]  → alan adı Rehbermax
+ *   html[data-surface="dark"]     → o an halka açık kabuk (SiteLayout) çizili
+ *
+ * SiteLayout yalnızca ziyaretçi rotalarında monte olduğu için /giris,
+ * /yonetim ve /temsilci ağaçları bu katmanı hiç görmez; onlar :root'taki
+ * açık token'larla çizilir. Ortak bileşenler (kart, tablo, input, modal)
+ * panelde açık, sitede koyu kalır — bileşen kodu değişmez.
+ *
+ * Ana sayfa (.page-max) kendi koyu paletini ayrıca taşır.
+ */
+
+[data-brand="rehbermax"][data-surface="dark"] {
+  /* Yalnızca halka açık kabuk: panel/giriş ekranlarında bu blok eşleşmez,
+     dolayısıyla native kontroller ve scrollbar da açık temada kalır. */
+  color-scheme: dark;
+
+  /* Tuval ve yüzeyler — ana sayfa: #07070b / #0f0f16 ailesi */
+  --bg: #07070b;
+  --surface: #0f0f16;
+  --surface-2: #16161f;
+
+  /* Metin */
+  --text: #f5f6fa;
+  --text-2: #a3adbf;
+
+  /* Marka mavisi: koyu zeminde bir ton açık */
+  --primary: #3b82f6;
+  --primary-700: #93c5fd;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+
+  --accent: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.16);
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --ring: rgba(96, 165, 250, 0.4);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 20px -16px rgba(0, 0, 0, 0.9);
+  --shadow: 0 24px 48px -32px rgba(0, 0, 0, 0.95);
+}
+
+/* ---------- Kabuk ---------- */
+[data-brand="rehbermax"][data-surface="dark"] body {
+  background: var(--bg);
+}
+
+/* ---------- Firma listesi / kartları ---------- */
+/* Logo kutusu açık maviydi; koyu kartta beyaz kutu gibi görünüyordu */
+[data-brand="rehbermax"][data-surface="dark"] .firm-row__mark,
+[data-brand="rehbermax"][data-surface="dark"] .firm-card__mark {
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+}
+
+/* Açık/kapalı rozeti: beyaz hap yerine koyu yüzey + renkli nokta */
+[data-brand="rehbermax"][data-surface="dark"] .firm-status {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-status--open,
+[data-brand="rehbermax"][data-surface="dark"] .firm-status.is-open {
+  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.28);
+  color: #34d399;
+}
+
+/* Hover'da açık mavi kenarlık koyu kartı deliyordu */
+[data-brand="rehbermax"][data-surface="dark"] .firm-card:hover,
+[data-brand="rehbermax"][data-surface="dark"] .firm-row:hover,
+[data-brand="rehbermax"][data-surface="dark"] .chip:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-card:hover,
+[data-brand="rehbermax"][data-surface="dark"] .firm-row:hover {
+  box-shadow: 0 20px 40px -34px rgba(0, 0, 0, 0.95);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .btn--secondary:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* "Açık" (light) düğme: metin token'ı beyaz olduğu için yazı kayboluyordu */
+[data-brand="rehbermax"][data-surface="dark"] .btn--light {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0b0b11;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .btn--light:hover {
+  background: #e8f0ff;
+  border-color: #e8f0ff;
+  color: #0b0b11;
+}
+
+/* Klavye atlama bağlantısı: metin token'ı beyaza dönünce zemin de açık olmalı */
+[data-brand="rehbermax"][data-surface="dark"] .skip-link {
+  background: #ffffff;
+  color: #0b0b11;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .site-footer {
+  background: #0b0b11;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .info-banner {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .error-banner {
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+/* Bootstrap hata kartı (veri bağlantısı kurulamadı) */
+[data-brand="rehbermax"][data-surface="dark"] .auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* Firma detayı: "Bugün" rozeti ve paylaş düğmeleri beyaz zeminde kalıyordu */
+[data-brand="rehbermax"][data-surface="dark"] .firm-hours__badge {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  color: #bfdbfe;
+}
+
+/* Mobilde "Bugün" satırı pastel lila zemine (#f2efff) dönüyordu; masaüstüyle
+   aynı koyu mavi vurguyu kullan. */
+[data-brand="rehbermax"][data-surface="dark"] .firm-hours__row.is-today {
+  background: var(--primary-soft);
+}
+
+/* Mobil iletişim satırlarındaki pastel ikon daireleri ve açık ayraçlar */
+[data-brand="rehbermax"][data-surface="dark"] .firm-contact__icon {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-contact__row {
+  border-top-color: var(--border);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-share__btn {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-share__btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Mobil hızlı eylemler (Telefon, Yol Tarifi, WhatsApp...) pastel zeminliydi:
+   koyu kart + markalı ikon dairesi, beyaz etiket. */
+[data-brand="rehbermax"][data-surface="dark"] .firm-mact__btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-mact__btn:hover {
+  background: #1c1c27;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-mact__chev {
+  color: #7c8798;
+}
+
+/* Mobil firma başlığındaki büyük logo dairesi (açık lila) */
+[data-brand="rehbermax"][data-surface="dark"] .firm-hero__avatar {
+  background: var(--surface-2);
+  border-color: var(--border);
+  box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.06), 0 12px 26px -18px rgba(0, 0, 0, 0.9);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .firm-hero__avatar svg {
+  color: #a5b4fc;
+}
+
+/* Harita karoları açık renkli: koyu tema için tek çevirme filtresi */
+[data-brand="rehbermax"][data-surface="dark"] .fr-map__canvas-wrap {
+  background: var(--surface-2);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .fr-map__canvas .maplibregl-canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.75);
+}
+
+/* Harita yakınlaştırma kontrolleri (beyaz kutu) */
+[data-brand="rehbermax"][data-surface="dark"] .maplibregl-ctrl-group {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.86);
+}
+
+/* Mobil harita bağlantısı beyaz hap olarak kalıyordu */
+[data-brand="rehbermax"][data-surface="dark"] .firm-location__link {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- İletişim sayfası: kendi açık paletini taşır ---------- */
+[data-brand="rehbermax"][data-surface="dark"] .ct-page {
+  --ct-ink: #f5f6fa;
+  --ct-ink-2: #d4dbe7;
+  --ct-muted: #9aa6b8;
+  --ct-line: rgba(255, 255, 255, 0.1);
+  --ct-soft: #0d0d14;
+  --ct-blue: #60a5fa;
+  --ct-blue-600: #3b82f6;
+  --ct-navy: #93c5fd;
+  --ct-green: #34d399;
+  --ct-amber: #fbbf24;
+  background: #07070b;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-section,
+[data-brand="rehbermax"][data-surface="dark"] .ct-hero {
+  background: #07070b;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-section--soft {
+  background: #0c0c13;
+}
+
+/* Beyaz kartlar ve paneller */
+[data-brand="rehbermax"][data-surface="dark"] .ct-card,
+[data-brand="rehbermax"][data-surface="dark"] .ct-form-card,
+[data-brand="rehbermax"][data-surface="dark"] .ct-mock,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__toast,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__stat,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__list,
+[data-brand="rehbermax"][data-surface="dark"] .ct-btn--ghost,
+[data-brand="rehbermax"][data-surface="dark"] .ct-eyebrow--box,
+[data-brand="rehbermax"][data-surface="dark"] .ct-hero__badge {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-hero__badge {
+  color: var(--text-2);
+}
+
+/* Tarayıcı önizlemesinin iç gövdesi (açık griydi) */
+[data-brand="rehbermax"][data-surface="dark"] .ct-mock__bar,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__body {
+  background: var(--surface-2);
+}
+
+/* Dolgulu birincil düğme: açık mavi + beyaz metin okunmuyordu */
+[data-brand="rehbermax"][data-surface="dark"] .ct-btn--primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-btn--primary:hover {
+  background: #3b82f6;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-tag {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #93c5fd;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-quote {
+  background: rgba(59, 130, 246, 0.1);
+  border-left-color: #3b82f6;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-sent__icon {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34d399;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__stat-icon {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-mock__url {
+  background: var(--surface-2);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-card__highlight,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__toast-icon,
+[data-brand="rehbermax"][data-surface="dark"] .ct-dash__list-icon {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #93c5fd;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-icon--blue {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-icon--green {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34d399;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-icon--amber {
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-icon--navy {
+  background: rgba(129, 140, 248, 0.16);
+  color: #a5b4fc;
+}
+
+/* Süreç adımları, istatistik bandı ve SSS akordeonu (beyaz bloklar) */
+[data-brand="rehbermax"][data-surface="dark"] .ct-step__body,
+[data-brand="rehbermax"][data-surface="dark"] .ct-faq__item {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-step__num {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-stats {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  color: var(--text);
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-faq__icon {
+  background: rgba(52, 211, 153, 0.16);
+  color: #34d399;
+}
+
+/* Sosyal kanıt avatarlarındaki beyaz halkalar */
+[data-brand="rehbermax"][data-surface="dark"] .ct-proof__avatars > span {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Koyu marka bandındaki beyaz düğmenin metni okunur kalsın */
+[data-brand="rehbermax"][data-surface="dark"] .ct-btn--light {
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+[data-brand="rehbermax"][data-surface="dark"] .ct-btn--light:hover {
+  background: #e8f0ff;
+}

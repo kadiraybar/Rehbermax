@@ -15,11 +15,13 @@
  */
 
 import type { Company } from "./types";
+import { DEFAULT_BRAND_ID, brandFromSiteUrl, getBrand } from "../brand/brand";
 import { slugify } from "./slug";
 import {
   buildBreadcrumbJsonLd,
   buildListBreadcrumbJsonLd,
   buildLocalBusinessJsonLd,
+  buildWebsiteJsonLd,
   seoPath,
 } from "./seo";
 import type { ListBreadcrumbPage } from "./seo";
@@ -59,21 +61,20 @@ export function categoryHasPublishedFirms(
 export function listSeoText(
   page: ListBreadcrumbPage,
   firmCount: number,
+  brandName: string = getBrand(DEFAULT_BRAND_ID).name,
 ): { title: string; description: string } {
-  return { title: listTitle(page), description: listDescription(page, firmCount) };
+  return { title: listTitle(page, brandName), description: listDescription(page, firmCount) };
 }
 
 /** Liste sayfası SEO başlığı (Faz 2B) — H1/breadcrumb başlığı `title`'dan FARKLIDIR. */
-function listTitle(page: ListBreadcrumbPage): string {
-  const brand = " | RehberiX";
+function listTitle(page: ListBreadcrumbPage, brandName: string): string {
+  const brand = ` | ${brandName}`;
   switch (page.kind) {
     case "firmalar":
-      return `Afyonkarahisar'daki Tüm Firmalar${brand}`;
-    case "kategori": {
-      const full = `${page.name} — Afyonkarahisar${brand}`;
-      // 60 karakter sınırı: uzun kategori adlarında konum başa alınır (Faz 2A tur örneği)
-      return full.length > 60 ? `Afyonkarahisar ${page.name}${brand}` : full;
-    }
+      // Şehir genişlemesi: başlık tek bir ile sabitlenmez.
+      return `Türkiye'deki Tüm Firmalar${brand}`;
+    case "kategori":
+      return `${page.name} Firmaları${brand}`;
     case "sehir":
       return `${page.name} Firmaları${brand}`;
     case "ilce":
@@ -87,49 +88,43 @@ function listTitle(page: ListBreadcrumbPage): string {
  */
 const CATEGORY_DESCRIPTIONS: Record<string, (n: number) => string> = {
   "eczaneler": (n) =>
-    `Afyonkarahisar'da ${n} eczane listesi: adres, telefon ve çalışma saatleri bilgileriyle size en yakın eczaneyi hemen bulun.`,
+    `${n} eczane: adres, telefon ve çalışma saatleri bilgileriyle size en yakın eczaneyi hemen bulun.`,
   "oto-tamir-ve-servis": (n) =>
-    `Afyonkarahisar'da ${n} oto tamir ve servis firması: telefon, çalışma saatleri ve yol tarifi bilgileriyle en yakın servisi seçin.`,
+    `${n} oto tamir ve servis firması: telefon, çalışma saatleri ve yol tarifi bilgileriyle en yakın servisi seçin.`,
   "fast-food": (n) =>
-    `Afyonkarahisar'da ${n} fast food noktası: adres, telefon ve çalışma saatleri bilgileriyle size en yakın şubeyi listeleyin.`,
+    `${n} fast food noktası: adres, telefon ve çalışma saatleri bilgileriyle size en yakın şubeyi listeleyin.`,
   "kasaplar": (n) =>
-    `Afyonkarahisar'da ${n} kasap: adres, telefon ve çalışma saatleri bilgileriyle size en yakın kasabı listeleyin ve yol tarifi alın.`,
+    `${n} kasap: adres, telefon ve çalışma saatleri bilgileriyle size en yakın kasabı listeleyin ve yol tarifi alın.`,
   "emlak-ofisleri": (n) =>
-    `Afyonkarahisar'da ${n} emlak ofisi: adres, telefon ve çalışma saatleri bilgileriyle gayrimenkul danışmanlarına hemen ulaşın.`,
+    `${n} emlak ofisi: adres, telefon ve çalışma saatleri bilgileriyle gayrimenkul danışmanlarına hemen ulaşın.`,
   "nakliye-ve-lojistik": (n) =>
-    `Afyonkarahisar'da ${n} nakliye ve kurye firması: adres, telefon ve çalışma saatleri bilgileriyle taşıma hizmeti veren firmaları bulun.`,
-  "oto-kaporta-ve-boya": () =>
-    "Afyonkarahisar Merkez'deki oto kaporta ve boya firması: adres, telefon ve çalışma saatleri bilgileriyle hemen iletişime geçin.",
-  "manavlar": () =>
-    "Afyonkarahisar Sandıklı'daki manav: taze meyve ve sebze alışverişi için telefon, adres ve çalışma saatleri bilgileri.",
-  "tur-ve-gezi-organizasyonlari": () =>
-    "Afyonkarahisar'daki tur ve gezi organizasyonu firması: hac, umre ve gezi turları için telefon, adres ve çalışma saatleri.",
-  "restoranlar": () =>
-    "Afyonkarahisar Merkez'deki restoran: telefon, adres ve çalışma saatleri bilgileriyle konum ve iletişim bilgilerine ulaşın.",
-  "guzellik-merkezleri": () =>
-    "Afyonkarahisar'daki güzellik merkezi: saç ekimi ve PRP hizmetleri için telefon, adres ve çalışma saatleri bilgileri.",
+    `${n} nakliye ve kurye firması: adres, telefon ve çalışma saatleri bilgileriyle taşıma hizmeti veren firmaları bulun.`,
+  "oto-kaporta-ve-boya": (n) =>
+    `${n} oto kaporta ve boya firması: adres, telefon ve çalışma saatleri bilgileriyle hemen iletişime geçin.`,
+  "manavlar": (n) =>
+    `${n} manav: taze meyve ve sebze alışverişi için telefon, adres ve çalışma saatleri bilgileri.`,
+  "tur-ve-gezi-organizasyonlari": (n) =>
+    `${n} tur ve gezi organizasyonu firması: hac, umre ve gezi turları için telefon, adres ve çalışma saatleri.`,
+  "restoranlar": (n) =>
+    `${n} restoran: telefon, adres ve çalışma saatleri bilgileriyle konum ve iletişim bilgilerine ulaşın.`,
+  "guzellik-merkezleri": (n) =>
+    `${n} güzellik merkezi: saç ekimi ve PRP hizmetleri için telefon, adres ve çalışma saatleri bilgileri.`,
 };
 
 function listDescription(page: ListBreadcrumbPage, firmCount: number): string {
   switch (page.kind) {
     case "firmalar":
-      return `Afyonkarahisar ve ilçelerindeki ${firmCount} firmayı kategori ve ilçe filtreleriyle arayın; telefon, çalışma saatleri ve yol tarifi bilgilerine ulaşın.`;
+      return `Türkiye genelinde ${firmCount} firmayı kategori, şehir ve ilçe filtreleriyle arayın; telefon, çalışma saatleri ve yol tarifi bilgilerine ulaşın.`;
     case "kategori":
       return (
         CATEGORY_DESCRIPTIONS[page.slug] ??
         ((n: number) =>
-          `${page.name} — Afyonkarahisar'da ${n} firma: telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle.`)
+          `${page.name} kategorisinde ${n} firma: telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle.`)
       )(firmCount);
     case "sehir":
-      return `${page.name}'da ${firmCount} firma: kategori ve ilçelere göre filtreleyin; telefon ve yol tarifi bilgilerine kolayca ulaşın.`;
-    case "ilce": {
-      const where = `${page.cityName} ${page.districtName}`;
-      if (page.districtName === "Merkez")
-        return `${where}'de ${firmCount} firma: eczane, oto tamir, kasap ve fast food başta olmak üzere kategorilerde telefon ve yol tarifi.`;
-      if (page.districtName === "Sandıklı")
-        return `${where} ilçesinde ${firmCount} kayıtlı firma: telefon, adres ve çalışma saatleri bilgileriyle ilçe esnafına ulaşın.`;
-      return `${where} ilçesinde ${firmCount} firma: telefon, adres ve çalışma saatleri bilgileriyle firmalara ulaşın.`;
-    }
+      return `${page.name} genelinde ${firmCount} firma: kategori ve ilçelere göre filtreleyin; telefon ve yol tarifi bilgilerine kolayca ulaşın.`;
+    case "ilce":
+      return `${page.cityName} ${page.districtName} bölgesinde ${firmCount} firma: telefon, adres ve çalışma saatleri bilgileriyle firmalara ulaşın.`;
   }
 }
 
@@ -158,7 +153,7 @@ export function buildListPageSeo(
   page: ListBreadcrumbPage,
   firmCount: number,
 ): PageSeo {
-  const { title, description } = listSeoText(page, firmCount);
+  const { title, description } = listSeoText(page, firmCount, brandFromSiteUrl(siteUrl).name);
   return {
     title,
     description,
@@ -183,9 +178,10 @@ export function buildFirmDetailSeo(
   },
 ): PageSeo {
   const { company, category, city } = opts;
+  const brand = brandFromSiteUrl(siteUrl);
 
   if (!company.published) {
-    return { title: "Firma bulunamadı | RehberiX", noindex: true, jsonLd: [] };
+    return { title: `Firma bulunamadı | ${brand.name}`, noindex: true, jsonLd: [] };
   }
 
   const root = origin(siteUrl);
@@ -194,7 +190,7 @@ export function buildFirmDetailSeo(
   const locationText = city ? `${city.name} / ${company.district}` : company.district;
 
   return {
-    title: `${company.name} | RehberiX`,
+    title: `${company.name} | ${brand.name}`,
     description: `${company.name} — ${category?.name ?? ""}, ${locationText}.${
       company.phone ? ` Telefon: ${company.phone}` : ""
     }`,
@@ -222,48 +218,39 @@ export function buildFirmDetailSeo(
 /** Ana sayfa SEO verisi — WebSite JSON-LD siteUrl kökünden üretilir (location'dan değil). */
 export function buildHomeSeo(siteUrl: string): PageSeo {
   const root = origin(siteUrl);
+  const brand = brandFromSiteUrl(siteUrl);
   return {
-    title: "RehberiX — Afyonkarahisar'daki Firmaları Kolayca Bulun",
-    description:
-      "Afyonkarahisar ve ilçelerindeki güvenilir firmaları kategori, ilçe ve arama ile keşfedin.",
+    title: brand.homeTitle,
+    description: brand.homeDescription,
     canonicalPath: "/",
-    jsonLd: [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "RehberiX",
-        url: root,
-        inLanguage: "tr",
-        potentialAction: {
-          "@type": "SearchAction",
-          target: {
-            "@type": "EntryPoint",
-            urlTemplate: `${root}/firmalar?q={search_term_string}`,
-          },
-          "query-input": "required name=search_term_string",
-        },
-      },
-    ],
+    jsonLd: [buildWebsiteJsonLd(brand.name, root)],
   };
 }
 
-/** Statik sayfa metinleri — StaticPages.tsx ile birebir aynı literal'lar. */
-const STATIC_PAGES: Record<string, { title: string; description?: string }> = {
+/** Statik sayfa metinleri — StaticPages.tsx ile birebir aynı etiketler. */
+const STATIC_PAGES: Record<string, { label: string; description?: string }> = {
   "/iletisim": {
-    title: "İletişim | RehberiX",
+    label: "İletişim",
     description: "Firmanızı rehbere ekletmek veya destek için bize ulaşın.",
   },
-  "/hakkimizda": { title: "Hakkımızda | RehberiX" },
-  "/kvkk": { title: "KVKK Aydınlatma Metni | RehberiX" },
-  "/kullanim-kosullari": { title: "Kullanım Koşulları | RehberiX" },
+  "/hakkimizda": { label: "Hakkımızda" },
+  "/kvkk": { label: "KVKK Aydınlatma Metni" },
+  "/kullanim-kosullari": { label: "Kullanım Koşulları" },
 };
 
 /**
  * Statik sayfa SEO verisi; bilinmeyen yol için null (ör. /giris, 404 —
  * bunlar noindex utility sayfalarıdır ve prerender'a girmez).
+ * siteUrl verilirse başlıktaki marka adı o adrese göre yazılır.
  */
-export function buildStaticPageSeo(path: string): PageSeo | null {
+export function buildStaticPageSeo(path: string, siteUrl = ""): PageSeo | null {
   const text = STATIC_PAGES[path];
   if (!text) return null;
-  return { ...text, canonicalPath: seoPath(path), jsonLd: [] };
+  const brand = brandFromSiteUrl(siteUrl);
+  return {
+    title: `${text.label} | ${brand.name}`,
+    description: text.description,
+    canonicalPath: seoPath(path),
+    jsonLd: [],
+  };
 }

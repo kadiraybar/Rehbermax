@@ -27,6 +27,7 @@ import { findDuplicates, matchGoogleCategory, normalizePhoneDisplay } from "../l
 import { listCategories, listCities, listCompanies } from "../lib/repo";
 import type { Company } from "../lib/types";
 import { normalizeSearch } from "../lib/slug";
+import { useBrand } from "../brand/useBrand";
 import { TR_ILLER } from "../data/trCities";
 import { TR_ILCELERI } from "../data/trDistricts";
 
@@ -44,6 +45,7 @@ export function GoogleScraperPanel({
   onDone: (records: Record<string, string>[]) => void;
   onNotConfigured: (m: string) => void;
 }) {
+  const brand = useBrand();
   const cities = listCities();
   const categories = listCategories();
   const companies = listCompanies({ includeUnpublished: true });
@@ -397,7 +399,7 @@ export function GoogleScraperPanel({
                           <td colSpan={7}>
                             <div className="small">
                               {c.category && <>Google kategorisi: {c.category} · </>}
-                              <>RehberiX kategorisi (arama): {ctxMapped?.name ?? ctxCategoryName ?? "—"} · </>
+                              <>{brand.name} kategorisi (arama): {ctxMapped?.name ?? ctxCategoryName ?? "—"} · </>
                               {c.email && <>E-posta: {c.email} · </>}
                               {c.rating && <>Puan: {c.rating} ({c.reviewCount ?? "—"} yorum) · </>}
                               {c.hours && <>Saat: {c.hours} · </>}

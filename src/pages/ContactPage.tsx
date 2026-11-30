@@ -33,6 +33,7 @@ import { findCityByName } from "../lib/location";
 import { formatTRY } from "../lib/format";
 import { membershipPackages, type PackageKey } from "../lib/packages";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { useBrand } from "../brand/useBrand";
 import "./contact.css";
 
 /* İletişim bilgileri — sitede kullanılan gerçek değerler. */
@@ -78,6 +79,7 @@ const FAQS = [
 ];
 
 export function ContactPage() {
+  const brand = useBrand();
   const categories = listCategories();
   const cities = listCities();
   const companies = listCompanies();
@@ -101,7 +103,7 @@ export function ContactPage() {
 
   return (
     <SEO
-      title="İletişim | RehberiX"
+      title={`İletişim | ${brand.name}`}
       description="Firmanızı rehbere ekletmek, üyelik veya destek konularında bizimle iletişime geçin."
     >
       <div className="ct-page">
@@ -155,7 +157,7 @@ export function ContactPage() {
                 <span className="ct-mock__dot" />
                 <span className="ct-mock__dot" />
                 <span className="ct-mock__dot" />
-                <span className="ct-mock__url">rehberix.net/panel</span>
+                <span className="ct-mock__url">{brand.domain}/panel</span>
               </div>
 
               <div className="ct-dash__toast">
@@ -246,7 +248,7 @@ export function ContactPage() {
                 </span>
                 <h3>Dijital Pazarlama Ajansları</h3>
                 <p>
-                  Müşteri portföyünüz büyüdükçe operasyonel yük de büyüyor. RehberiX ile bu iş
+                  Müşteri portföyünüz büyüdükçe operasyonel yük de büyüyor. {brand.name} ile bu iş
                   yükünü dışarıdan, raporlanmış ve takip edilebilir şekilde yürütün.
                 </p>
                 <div className="ct-card__highlight">
@@ -506,7 +508,7 @@ export function ContactPage() {
                   1.000 <span>TL</span>
                 </div>
                 <p>
-                  İşletmeniz RehberiX'te listelenir; ziyaretçiler firma profilinizi ve iletişim
+                  İşletmeniz {brand.name} rehberinde listelenir; ziyaretçiler firma profilinizi ve iletişim
                   bilgilerinizi görüntüleyebilir.
                 </p>
                 <a className="ct-btn ct-btn--ghost ct-btn--block" href="#basvuru">
@@ -581,7 +583,7 @@ export function ContactPage() {
 
             <p className="ct-steps__note">
               Kayıtların rehberde görünmesi ekibimizin incelemesine bağlıdır. Amacımız bilgilerin
-              eksiksiz ve doğru olması; nihai yayın kararı RehberiX ekibinindir.
+              eksiksiz ve doğru olması; nihai yayın kararı {brand.name} ekibinindir.
             </p>
           </div>
         </section>
@@ -609,13 +611,13 @@ export function ContactPage() {
           <div className="ct-wrap ct-story">
             <div>
               <span className="ct-eyebrow">HİKAYEMİZ</span>
-              <h2 className="ct-h2">Neden RehberiX?</h2>
+              <h2 className="ct-h2">Neden {brand.name}?</h2>
               <p className="ct-sub">
                 Yerel işletmelerin internette bulunması çoğu zaman bir dizin kaydına bakıyor. Ama
                 kayıtlar eskiyor, numaralar değişiyor, adresler yanlış kalıyor.
               </p>
               <p className="ct-sub">
-                RehberiX'i Afyonkarahisar'da bu boşluğu kapatmak için kurduk: bilgileri tek tek
+                {brand.name}, Afyonkarahisar'da bu boşluğu kapatmak için kuruldu: bilgileri tek tek
                 doğruluyor, firmaları kategori ve ilçe bazında düzenliyoruz.
               </p>
               <p className="ct-sub">
@@ -630,9 +632,9 @@ export function ContactPage() {
               </span>
               <blockquote>
                 Bir firmanın internette bulunması, dükkânının kapısının açık olması gibidir.
-                RehberiX o kapıyı açık tutmak için var.
+                {brand.name} o kapıyı açık tutmak için var.
               </blockquote>
-              <figcaption>— RehberiX Ekibi</figcaption>
+              <figcaption>— {brand.name} Ekibi</figcaption>
             </figure>
           </div>
         </section>

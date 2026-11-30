@@ -3,6 +3,7 @@ import { Banknote, History, Receipt, Users } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
 import { EmptyState, ErrorBanner, StatCard } from "../components/ui";
 import { useActor } from "../lib/auth";
+import { useBrand } from "../brand/useBrand";
 import { formatDateTime, formatTRY } from "../lib/format";
 import {
   getRepById,
@@ -16,6 +17,7 @@ import {
 } from "../lib/repo";
 
 export default function AdminCommissions() {
+  const brand = useBrand();
   const actor = useActor();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -238,7 +240,7 @@ export default function AdminCommissions() {
         </div>
         <div className="adm-panel__body">
           <p className="text-muted small">
-            Ekip üyelerinin her yeni satışında, satış sonrası RehberiX&apos;e kalan tutarın
+            Ekip üyelerinin her yeni satışında, satış sonrası {brand.name} tarafında kalan tutarın
             %20&apos;si ekip liderine yazılır. Temsilci komisyonlarından ayrı bir defterdir;
             mevcut temsilci bakiyelerini etkilemez.
           </p>

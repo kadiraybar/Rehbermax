@@ -126,17 +126,17 @@ describe("convertLead", () => {
     expect(company.repId).toBe("rep-2");
   });
 
-  it("dönüşüm kaynaklı firma silinirse aday işaretçisi temizlenir (zombi aday yok)", async () => {
+  it("dönüşüm kaynaklı firma satışı nedeniyle silinemez; aday bağlantısı korunur", async () => {
     resetDB();
     const seed = seedDB();
     const lead = seedLead();
     const company = await convertLead(lead.id, draftFrom(lead, seed), admin);
 
-    deleteCompany(company.id, admin);
+    // Dönüşüm otomatik potansiyel satış açar; finansal geçmiş korunur.
+    await expect(deleteCompany(company.id, admin)).rejects.toThrow(/satış/i);
 
-    // İşaretçi asılmadı: aday yeniden dönüştürülebilir (FK on delete set null eşdeğeri)
     const after = freshLead(lead.id);
-    expect(after.convertedToCompanyId).toBeUndefined();
-    expect(() => deleteLead(lead.id, admin)).not.toThrow();
+    expect(after.convertedToCompanyId).toBe(company.id);
+    expect(() => deleteLead(lead.id, admin)).toThrow(/dönüşmüş aday/i);
   });
 });

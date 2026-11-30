@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, MapPin, Phone } from "lucide-react";
 import { companyIndex, getCityById, listCategories } from "../lib/repo";
 import { firmInitials, firmPhoto, formatPhone, telHref } from "../lib/format";
+import { formatDistanceKm } from "../lib/coordinates";
 import { isOpenNow } from "../lib/hours";
 import { CategoryGlyph } from "./CategoryGlyph";
 
@@ -10,7 +11,16 @@ import { CategoryGlyph } from "./CategoryGlyph";
  * - `featured`: ana sayfa vitrin kartı (medya alanı + künye + eylemler).
  * - `row`: arama/liste sayfaları için taranması kolay kompakt satır.
  */
-export function FirmCard({ id, variant = "row" }: { id: string; variant?: "row" | "featured" }) {
+export function FirmCard({
+  id,
+  variant = "row",
+  distanceKm,
+}: {
+  id: string;
+  variant?: "row" | "featured";
+  /** Ziyaretçi konumu seçildiğinde kartta gösterilen mesafe. */
+  distanceKm?: number;
+}) {
   // O(1) indeks araması: 1000 firmada kart gridi O(n²) taramadan tek geçişi düşer.
   const company = companyIndex().get(id);
   if (!company) return null;
@@ -50,10 +60,13 @@ export function FirmCard({ id, variant = "row" }: { id: string; variant?: "row" 
             <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>
-        {place && (
+        {(place || distanceKm !== undefined) && (
           <p className="firm-card__loc">
             <MapPin size={14} strokeWidth={1.9} aria-hidden="true" />
             {place}
+            {distanceKm !== undefined && (
+              <span className="firm-card__distance"> · {formatDistanceKm(distanceKm)}</span>
+            )}
           </p>
         )}
         <div className="firm-card__foot">
@@ -102,6 +115,9 @@ export function FirmCard({ id, variant = "row" }: { id: string; variant?: "row" 
             {phoneLabel}
           </a>
         )}
+        {distanceKm !== undefined && (
+          <span className="firm-row__distance">{formatDistanceKm(distanceKm)}</span>
+        )}
       </div>
       <div className="firm-row__meta">
         {phoneHref && (
@@ -127,14 +143,17 @@ export function FirmCard({ id, variant = "row" }: { id: string; variant?: "row" 
 export function FirmGrid({
   ids,
   variant = "row",
+  distances,
 }: {
   ids: string[];
   variant?: "row" | "featured";
+  /** id → km; yalnız konumu bilinen firmalar için dolu. */
+  distances?: Record<string, number>;
 }) {
   return (
     <div className={variant === "featured" ? "firm-grid" : "firm-list"}>
       {ids.map((id) => (
-        <FirmCard key={id} id={id} variant={variant} />
+        <FirmCard key={id} id={id} variant={variant} distanceKm={distances?.[id]} />
       ))}
     </div>
   );

@@ -197,7 +197,7 @@ export function buildSitemapPages(
   ];
 
   for (const path of ["/iletisim", "/hakkimizda", "/kvkk", "/kullanim-kosullari"]) {
-    const seo = buildStaticPageSeo(path);
+    const seo = buildStaticPageSeo(path, siteUrl);
     if (!seo) throw new Error(`[seo] statik sayfa SEO üreticisi yok: ${path}`);
     pages.push({ route: path, seo });
   }

@@ -2644,3 +2644,258 @@
     margin-bottom: 14px;
   }
 }
+
+/* =========================================================
+   PERSONEL — Temsilciler / Ekipler
+   Sade kartlar, dönem filtresi ve ekip detayı.
+   ========================================================= */
+
+.staff-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-surface-sunken);
+}
+
+.staff-tabs__link {
+  padding: 7px 16px;
+  border-radius: 8px;
+  color: var(--adm-ink-2);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.staff-tabs__link:hover { color: var(--adm-ink); }
+
+.staff-tabs__link.is-active {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.staff-section { margin-bottom: 20px; }
+
+.staff-section__head { margin-bottom: 12px; }
+
+.staff-section__head h2,
+.staff-section__title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.staff-section__head p { margin: 4px 0 0; max-width: 760px; }
+
+.staff-grid,
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.staff-card--wide { grid-column: 1 / -1; }
+
+.staff-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.staff-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue);
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.staff-card__id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.staff-card__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--adm-line);
+}
+
+.staff-card__stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.staff-card__stats span {
+  color: var(--adm-ink-3);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.staff-card__stats strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r);
+  background: var(--adm-surface);
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--adm-shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.team-card:hover {
+  border-color: var(--adm-line-strong);
+  box-shadow: var(--adm-shadow-sm);
+}
+
+.team-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.team-card__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue);
+}
+
+.team-card__title { flex: 1; min-width: 0; }
+
+.team-card__title h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.team-card__title p {
+  margin: 2px 0 0;
+  color: var(--adm-ink-2);
+  font-size: 0.78rem;
+}
+
+.team-card__chevron {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  color: var(--adm-ink-3);
+}
+
+.team-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--adm-ink-3);
+  font-size: 0.75rem;
+}
+
+.team-card__sales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--adm-line);
+}
+
+.team-card__sales > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.team-card__sales span {
+  color: var(--adm-ink-3);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.team-card__sales strong { font-size: 0.88rem; font-weight: 700; }
+
+.team-card__sales em {
+  color: var(--adm-ink-2);
+  font-size: 0.74rem;
+  font-style: normal;
+}
+
+.staff-periods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 14px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-surface-sunken);
+}
+
+.staff-periods__btn {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--adm-ink-2);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.staff-periods__btn:hover { color: var(--adm-ink); }
+
+.staff-periods__btn.is-active {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.staff-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-sort:hover { color: var(--adm-blue); }
+
+@media (max-width: 640px) {
+  .staff-grid,
+  .team-grid { grid-template-columns: 1fr; }
+
+  .staff-tabs { display: flex; }
+  .staff-tabs__link { flex: 1; text-align: center; }
+}

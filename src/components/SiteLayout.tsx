@@ -1,9 +1,35 @@
+import { useEffect, useLayoutEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import { MapPin, Search } from "lucide-react";
+import { ArrowUpRight, Compass, MapPin, Menu, Search, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useBrand } from "../brand/useBrand";
+import { listCities } from "../lib/repo";
+
+/** Menüdeki iki bağlantı: kategoriler ana sayfada keşfedilir. */
+const NAV_ITEMS = [
+  { to: "/firmalar", label: "Firmalar", end: true },
+  { to: "/iletisim", label: "Neden Buradayız?", end: false },
+] as const;
 
 export function SiteLayout() {
+  const brand = useBrand();
+
+  /*
+   * Koyu tema yalnızca halka açık kabuk monte ediliyken etkin. Yönetim,
+   * temsilci ve giriş rotaları bu bileşeni çizmediği için tema onlara
+   * sızmaz; sayfa değişiminde temizlenir. useLayoutEffect: ilk boyamadan
+   * önce uygulanır, açık renk parlaması olmaz.
+   */
+  useLayoutEffect(() => {
+    if (brand.id !== "rehbermax") return;
+    const root = document.documentElement;
+    root.dataset.surface = "dark";
+    return () => {
+      delete root.dataset.surface;
+    };
+  }, [brand.id]);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <a className="skip-link" href="#main">
@@ -27,56 +53,166 @@ function BrandMark() {
   );
 }
 
+/**
+ * Ortak üst navigasyon — iki marka aynı kapsülü kullanır.
+ *
+ * Yerleşim: solda logo + marka adı, ortada bağlantılar, sağda giriş ve
+ * firma ekleme. Kapsül sayfanın üstünde ortalanır, etrafında boşluk kalır
+ * ve sticky olduğu akış alanı kadar yer kaplar (içeriğin üzerine binmez).
+ * Renkler markadan gelir (bkz. brand.ts), bağlantılar ortaktır.
+ */
 function SiteHeader() {
   const { user } = useAuth();
   const brand = useBrand();
   const { pathname } = useLocation();
-  // Firma detayında mobil başlık sadeleşir: yalnız logo kalır.
-  const isFirmPage = pathname.startsWith("/firma/");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Rota değişince mobil panel kapanır; klavye ile de Esc yakalar.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  const brandStyle = {
+    "--hx-accent": brand.theme.accent,
+    "--hx-surface": brand.theme.surface,
+    "--hx-border": brand.theme.border,
+    "--hx-gloss": brand.theme.gloss,
+    "--hx-ink": brand.theme.ink,
+    "--hx-ink-2": brand.theme.inkSoft,
+    "--hx-hover": brand.theme.hoverBg,
+    "--hx-active-bg": brand.theme.activeBg,
+    "--hx-sheet": brand.theme.sheet,
+    "--hx-sheet-border": brand.theme.sheetBorder,
+    "--hx-cta-bg": brand.theme.ctaBg,
+    "--hx-cta-hover": brand.theme.ctaHoverBg,
+    "--hx-cta-ink": brand.theme.ctaInk,
+    "--hx-mark-from": brand.theme.markFrom,
+    "--hx-mark-to": brand.theme.markTo,
+  } as CSSProperties;
+
+  const authLabel = user ? "Paneller" : "Giriş Yap";
 
   return (
-    <header className={isFirmPage ? "site-header site-header--firm" : "site-header"}>
-      <div className="container site-header__inner">
-        <Link className="brand" to={brand.homePath} aria-label={`${brand.name} ana sayfa`}>
-          <BrandMark />
-          <span className="brand__name">{brand.name}</span>
+    <header className="site-header" style={brandStyle}>
+      <div className="site-header__shell">
+        <Link className="site-header__brand" to={brand.homePath} aria-label={`${brand.name} ana sayfa`}>
+          {brand.theme.logo ? (
+            <img
+              className="site-header__logo"
+              src={brand.theme.logo.lockup}
+              alt=""
+              width={Math.round(32 * brand.theme.logo.aspect)}
+              height={32}
+            />
+          ) : (
+            <>
+              <span className="site-header__mark" aria-hidden="true">
+                {brand.theme.glyph === "compass" ? (
+                  <Compass size={18} strokeWidth={2} />
+                ) : (
+                  <MapPin size={18} strokeWidth={2} />
+                )}
+              </span>
+              <span className="site-header__wordmark">{brand.name}</span>
+            </>
+          )}
         </Link>
 
-        {/* Menüde yalnız iki bağlantı: kategoriler ana sayfada keşfedilir. */}
         <nav className="site-header__nav" aria-label="Ana menü">
-          <NavLink className="site-header__link" to="/firmalar" end>
-            Firmalar
-          </NavLink>
-          <NavLink className="site-header__link" to="/iletisim">
-            İletişim
-          </NavLink>
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} className="site-header__link" to={item.to} end={item.end}>
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
 
-        <div className="site-header__side">
-          <Link className="site-header__icon-btn" to="/firmalar" aria-label="Firma arama">
-            <Search size={18} strokeWidth={1.9} aria-hidden="true" />
+        <div className="site-header__actions">
+          <Link className="site-header__icon" to="/firmalar" aria-label="Firma arama">
+            <Search size={17} strokeWidth={2} aria-hidden="true" />
           </Link>
-          <Link className="btn btn--secondary btn--sm site-header__auth" to="/giris">
-            {user ? "Paneller" : "Giriş"}
+          <Link className="site-header__signin" to="/giris">
+            {authLabel}
           </Link>
-          <Link className="btn btn--primary btn--sm site-header__cta" to="/iletisim">
-            Hemen Başla!
+          <Link className="site-header__cta" to="/iletisim">
+            Firma Ekle
+            <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
           </Link>
         </div>
+
+        <button
+          type="button"
+          className="site-header__toggle"
+          aria-expanded={menuOpen}
+          aria-controls="site-menu"
+          aria-label={menuOpen ? "Menüyü kapat" : "Menüyü aç"}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? (
+            <X size={20} strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <Menu size={20} strokeWidth={2} aria-hidden="true" />
+          )}
+        </button>
+
+        {menuOpen && (
+          <div className="site-header__sheet" id="site-menu">
+            <nav className="site-header__sheet-nav" aria-label="Ana menü">
+              {NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  className="site-header__sheet-link"
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="site-header__sheet-actions">
+              <Link className="site-header__signin" to="/giris" onClick={() => setMenuOpen(false)}>
+                {authLabel}
+              </Link>
+              <Link className="site-header__cta" to="/iletisim" onClick={() => setMenuOpen(false)}>
+                Firma Ekle
+                <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );
 }
 
 function SiteFooter() {
+  // Site geneli iç bağlantı: kayıtlı şehir sayfaları alt bilgiden taranır.
+  // Şehir genişledikçe yeni sayfalar otomatik olarak buraya girer.
   const brand = useBrand();
+  const logo = brand.theme.logo;
+  const cities = listCities().slice(0, 8);
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
         <div className="site-footer__brand">
           <div className="brand brand--static">
-            <BrandMark />
-            <span className="brand__name">{brand.name}</span>
+            {logo ? (
+              <img className="brand__logo" src={logo.lockup} alt={brand.name} width={Math.round(28 * logo.aspect)} height={28} />
+            ) : (
+              <>
+                <BrandMark />
+                <span className="brand__name">{brand.name}</span>
+              </>
+            )}
           </div>
           <p className="site-footer__about">
             Yerel işletmelerin internette bulunabilirliğini artıran firma rehberi.
@@ -86,7 +222,11 @@ function SiteFooter() {
           <div className="site-footer__title">Keşfet</div>
           <div className="site-footer__links">
             <Link to="/firmalar">Tüm firmalar</Link>
-            <Link to="/sehir/afyonkarahisar">Afyonkarahisar</Link>
+            {cities.map((city) => (
+              <Link key={city.id} to={`/sehir/${city.slug}`}>
+                {city.name}
+              </Link>
+            ))}
             <Link to="/hakkimizda">Hakkımızda</Link>
             <Link to="/iletisim">İletişim</Link>
           </div>

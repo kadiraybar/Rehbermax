@@ -13,6 +13,13 @@
   --hm-display: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --hm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Neon vurgu: hero kategori kutuları ve öne çıkan firma kartları aynı
+     token'ları paylaşır. Tonu değiştirmek için yalnız burası düzenlenir. */
+  --hm-neon: #168bff;
+  --hm-neon-strong: #3aa0ff;
+  --hm-neon-glow: 0 0 10px -4px rgba(22, 139, 255, 0.45);
+  --hm-neon-glow-strong: 0 0 16px -2px rgba(22, 139, 255, 0.6);
 }
 
 /* =========================================================
@@ -31,13 +38,14 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 420px;
+  z-index: 1; /* harita görselinin üstünde kalsın */
   background: radial-gradient(46% 64% at 50% 0%, rgba(37, 99, 235, 0.16), transparent 72%);
   pointer-events: none;
 }
 
 .hm-hero__inner {
   position: relative;
-  z-index: 1; /* harita deseni içeriğin arkasında kalsın */
+  z-index: 2; /* harita ve ışık içeriğin arkasında kalsın */
   /* Hero, bölüm ızgarasından bağımsız olarak sayfa kenarına yaklaşır;
      masaüstünde ~36 px, dar ekranda 16 px kenar boşluğu kalır. */
   max-width: 1560px;
@@ -119,11 +127,11 @@
   padding: 18px 20px;
   background: var(--surface);
   /* Yalnızca neon mavi çerçeve + hafif glow; iç renkler tema varsayılanı */
-  border: 1px solid #168bff;
+  border: 1px solid var(--hm-neon);
   border-radius: 14px;
   color: var(--text);
   text-decoration: none;
-  box-shadow: 0 0 10px -4px rgba(22, 139, 255, 0.45);
+  box-shadow: var(--hm-neon-glow);
   transition: transform 0.3s var(--hm-ease), border-color 0.2s ease, box-shadow 0.3s var(--hm-ease);
 }
 
@@ -169,15 +177,15 @@
 }
 
 .hm-cat:focus-visible {
-  outline: 2px solid #168bff;
+  outline: 2px solid var(--hm-neon);
   outline-offset: 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .hm-cat:hover {
     transform: translateY(-2px);
-    border-color: #3aa0ff;
-    box-shadow: 0 0 16px -2px rgba(22, 139, 255, 0.6);
+    border-color: var(--hm-neon-strong);
+    box-shadow: var(--hm-neon-glow-strong);
     text-decoration: none;
   }
 
@@ -396,36 +404,54 @@
   margin-top: 24px;
 }
 
-/* Harita deseni hero'nun TAMAMINI kaplar; içeriklerin arkasında kalır.
-   Solda maske ile zayıflatılır, böylece başlık ve arama okunur kalır. */
+/* Şehir haritası hero'nun TAMAMINI kaplar; içeriklerin arkasında kalır.
+   Görsel tek parça bir harita kâğıdıdır — çizim/ızgara üretimi yoktur. */
 .hm-map {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  color: rgba(37, 99, 235, 0.22);
-  background-image: radial-gradient(circle at 1px 1px, currentColor 1.2px, transparent 1.7px);
-  background-size: 28px 28px;
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.26) 0%,
-    rgba(0, 0, 0, 0.32) 55%,
-    #000 82%
-  );
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.32) 55%, #000 82%);
+  background: #f1f3f5;
 }
 
-.hm-map__lines {
+/* Alanı doldurur: oran korunur, artan kısım kenarlardan kırpılır. */
+.hm-map__img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
 }
 
-/* Gerilse de çizgi kalınlığı sabit kalsın. */
-.hm-map__lines path {
-  vector-effect: non-scaling-stroke;
+/* Aşamalı bulanıklık: solda yoğun, sağa doğru açılır.
+   Altta net kopya durur; üstteki bulanık kopya soldan sağa maskeyle
+   silinir, böylece geçiş sert bir kenar bırakmaz. Sol metin kolonunun
+   arkası yumuşar, san vitrin tarafındaki harita net kalır. */
+.hm-map__img--blur {
+  /* Blur kenarlarda saydamlık yaratmasın diye taşırılır. */
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  filter: blur(16px) saturate(1.04);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 26%,
+    rgba(0, 0, 0, 0.62) 46%,
+    rgba(0, 0, 0, 0.22) 62%,
+    transparent 76%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 26%,
+    rgba(0, 0, 0, 0.62) 46%,
+    rgba(0, 0, 0, 0.22) 62%,
+    transparent 76%
+  );
 }
 
 /* Üstte header çizgisine, altta bölüm geçişine yumuşak giriş. */
@@ -458,18 +484,21 @@
   gap: 8px;
 }
 
+/* Kart formu: referanstaki harita kartı. Beyaz zemin, üstte kategori hapı,
+   altında ad + ok, konum ve iletişim satırı. Görsel/avatar alanı yoktur. */
 .hm-mcard {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
-  min-height: 84px;
-  padding: 12px 16px;
+  padding: 12px 15px 13px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 1px solid rgba(13, 27, 46, 0.07);
+  border-radius: 18px;
   color: var(--text);
   text-decoration: none;
+  box-shadow: 0 16px 32px -24px rgba(13, 27, 46, 0.55),
+    0 2px 6px -4px rgba(13, 27, 46, 0.28);
   transition: transform 0.3s var(--hm-ease), border-color 0.2s ease,
     box-shadow 0.3s var(--hm-ease);
 }
@@ -478,51 +507,93 @@
   text-decoration: none;
 }
 
-.hm-mcard__avatar {
-  width: 44px;
-  height: 44px;
+/* Kategori hapı: hafif gölgeli küçük beyaz etiket. */
+.hm-mcard__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(13, 27, 46, 0.09);
+  background: #fff;
+  box-shadow: 0 3px 8px -5px rgba(13, 27, 46, 0.55);
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.hm-mcard__tag-icon {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  border-radius: 12px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary-700);
-  font-family: var(--hm-display);
-  font-weight: 700;
-  font-size: 0.8rem;
 }
 
-.hm-mcard__avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hm-mcard__body {
+.hm-mcard__tag-text {
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hm-mcard__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
 }
 
 .hm-mcard__name {
-  /* Sabit yükseklikte iki satıra kadar; tüm kartlar aynı boyutta kalır. */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  flex: 1;
+  min-width: 0;
+  /* Referanstaki gibi tek satır: kartlar aynı yükseklikte kalır. */
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--hm-display);
   font-weight: 700;
-  font-size: 0.98rem;
-  letter-spacing: -0.01em;
+  font-size: 1rem;
+  letter-spacing: -0.012em;
   line-height: 1.25;
-  overflow-wrap: anywhere;
 }
 
-.hm-mcard__cat {
-  display: block;
+.hm-mcard__go {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--text);
+  transition: transform 0.25s var(--hm-ease), color 0.2s ease;
+}
+
+.hm-mcard__place {
   margin-top: 3px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.79rem;
+  font-weight: 500;
+  line-height: 1.3;
   color: var(--text-2);
+}
+
+.hm-mcard__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-mcard__meta svg {
+  flex-shrink: 0;
+  color: var(--primary);
 }
 
 .hm-mcard:focus-visible {
@@ -533,8 +604,14 @@
 @media (hover: hover) and (pointer: fine) {
   .hm-mcard:hover {
     transform: translateY(-2px);
-    border-color: #c6d4ea;
-    box-shadow: 0 18px 30px -24px rgba(13, 27, 46, 0.5);
+    border-color: rgba(13, 27, 46, 0.13);
+    box-shadow: 0 22px 38px -24px rgba(13, 27, 46, 0.6),
+      0 2px 6px -4px rgba(13, 27, 46, 0.28);
+  }
+
+  .hm-mcard:hover .hm-mcard__go {
+    transform: translate(2px, -2px);
+    color: var(--primary);
   }
 }
 
@@ -544,7 +621,7 @@
 
 @media (min-width: 640px) {
   .hm-showcase__cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -594,9 +671,9 @@
 
   .hm-mcard {
     position: absolute;
-    width: 280px;
-    height: 84px;
-    box-shadow: 0 14px 26px -22px rgba(13, 27, 46, 0.5);
+    width: 296px;
+    /* Sabit yükseklik: dikey dağılım hesabı buna dayanır. */
+    min-height: 125px;
   }
 
   /* Konum işareti + ince bağlantı çizgisi: kart haritada bir noktaya bağlı
@@ -622,29 +699,26 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
   }
 
-  /* Haritaya serpiştirilmiş dağınık yerleşim; dikey aralıklar kart
-     yüksekliklerinden büyük olduğu için çakışma olmaz. */
+  /* Dört kart dikeyde eşit aralıkla dağıtılır: ilk ve son kart alanın
+     kenarlarına yaslanır, aradakiler eşit bölünür. Etiket üstte kaldığı
+     için ilk kart onun altından başlar. */
   .hm-mcard--1 {
-    top: 8%;
+    top: 38px;
     left: 0;
   }
-  /* Sağdaki iki kart panelin sağ kenarına yaslanır: dar vitrinde de
+  /* Sağdaki kartlar panelin sağ kenarına yaslanır: dar vitrinde de
      taşmadan zikzak dağılım oluşur. */
   .hm-mcard--2 {
-    top: 28%;
-    left: calc(100% - 286px);
+    top: calc(38px + (100% - 163px) / 3);
+    left: calc(100% - 302px);
   }
   .hm-mcard--3 {
-    top: 45%;
+    top: calc(38px + ((100% - 163px) / 3) * 2);
     left: 26px;
   }
   .hm-mcard--4 {
-    top: 66%;
-    left: calc(100% - 290px);
-  }
-  .hm-mcard--5 {
-    top: 84%;
-    left: 40px;
+    top: calc(100% - 125px);
+    left: calc(100% - 306px);
   }
 }
 
@@ -655,17 +729,8 @@
     grid-template-columns: minmax(0, 1fr) 600px;
   }
 
-  .hm-mcard--1 {
-    top: 6%;
-    left: 0;
-  }
   .hm-mcard--3 {
-    top: 43%;
     left: 120px;
-  }
-  .hm-mcard--5 {
-    top: 82%;
-    left: 40px;
   }
 }
 
@@ -674,7 +739,7 @@
    ========================================================= */
 .hm-strip {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   margin-top: 40px;
   padding-block: 6px;
   overflow: hidden;
@@ -771,6 +836,13 @@
 
 .page-home .home-body {
   padding-bottom: 72px;
+}
+
+/* Kategori ızgarası ile öne çıkan firmalar bandı arasındaki boşluk, bandın
+   kendi iç dolgusuyla birlikte diğer bölüm geçişleriyle eşitlenir:
+   kategori altı 64 + bant üstü 60 = 124; bant altı 60 + sonraki üst 64 = 124. */
+.page-home .hm-cats-section {
+  padding-bottom: 64px;
 }
 
 .page-home .hm-band {
@@ -902,6 +974,18 @@
     box-shadow 0.35s var(--hm-ease);
 }
 
+/* Hero kategori kutularındaki neon vurgu, aynı token'larla öne çıkan
+   firma kartlarına taşınır; odak/hover'da hero ile aynı güçlenme. */
+.page-home .hm-band .firm-card {
+  border-color: var(--hm-neon);
+  box-shadow: var(--hm-neon-glow);
+}
+
+.page-home .hm-band .firm-card:focus-within {
+  border-color: var(--hm-neon-strong);
+  box-shadow: var(--hm-neon-glow-strong);
+}
+
 .page-home .firm-card__top {
   align-items: flex-start;
   gap: 12px;
@@ -989,6 +1073,11 @@
     transform: translateY(-3px);
     border-color: #c6d4ea;
     box-shadow: 0 24px 40px -32px rgba(13, 27, 46, 0.55);
+  }
+
+  .page-home .hm-band .firm-card:hover {
+    border-color: var(--hm-neon-strong);
+    box-shadow: var(--hm-neon-glow-strong), 0 24px 40px -32px rgba(13, 27, 46, 0.55);
   }
 
   .page-home .firm-card:hover .firm-card__go {
@@ -1361,15 +1450,37 @@
     margin-top: 2px;
   }
 
-  /* Mobilde desen yatay maskesiz, daha da soluk: metinler önde kalır. */
-  .hm-map {
-    color: rgba(37, 99, 235, 0.13);
-    -webkit-mask-image: none;
-    mask-image: none;
+  /* Mobilde harita biraz daha geri çekilir: metinler önde kalır.
+     Dar ekranda sütun yok; bulanıklık soldan başlayıp ekranın yarısında
+     açılır. */
+  .hm-map__img {
+    opacity: 0.78;
+  }
+
+  .hm-map__img--blur {
+    filter: blur(12px) saturate(1.04);
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      #000 0%,
+      #000 18%,
+      rgba(0, 0, 0, 0.55) 40%,
+      transparent 68%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      #000 0%,
+      #000 18%,
+      rgba(0, 0, 0, 0.55) 40%,
+      transparent 68%
+    );
   }
 
   .page-home .section {
     padding-block: 48px 0;
+  }
+
+  .page-home .hm-cats-section {
+    padding-bottom: 48px;
   }
 
   .page-home .home-body {

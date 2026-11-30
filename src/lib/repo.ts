@@ -26,7 +26,8 @@ import type {
   TeamOverview,
 } from "./types";
 import { seedDB } from "../data/seed";
-import { normalizeSearch, slugify, uniqueSlug } from "./slug";
+import { slugify, uniqueSlug } from "./slug";
+import { searchScore } from "./search";
 import { uid, nowISO, log } from "./engine";
 import * as engine from "./engine";
 import { isSupabaseConfigured, supabase } from "./supabase";
@@ -194,29 +195,46 @@ export function listCompanies(filter: CompanyFilter = {}): Company[] {
   const cityId = filter.citySlug
     ? db.cities.find((c) => c.slug === filter.citySlug)?.id
     : undefined;
-  const q = filter.q ? normalizeSearch(filter.q) : "";
+  const q = filter.q?.trim() ?? "";
+  const rows: Array<{ company: Company; score: number }> = [];
 
-  return db.companies
-    .filter((co) => {
-      if (!filter.includeUnpublished && !co.published) return false;
-      if (filter.categoryId && co.categoryId !== filter.categoryId) return false;
-      if (cityId && co.cityId !== cityId) return false;
-      if (
-        filter.district &&
-        co.district.toLocaleLowerCase("tr") !== filter.district.toLocaleLowerCase("tr")
-      )
-        return false;
-      if (filter.featuredOnly && !co.featured) return false;
-      if (q) {
-        const category = db.categories.find((c) => c.id === co.categoryId);
-        const haystack = normalizeSearch(
-          `${co.name} ${co.description} ${co.district} ${category?.name ?? ""}`,
-        );
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name, "tr"));
+  for (const co of db.companies) {
+    if (!filter.includeUnpublished && !co.published) continue;
+    if (filter.categoryId && co.categoryId !== filter.categoryId) continue;
+    if (cityId && co.cityId !== cityId) continue;
+    if (
+      filter.district &&
+      co.district.toLocaleLowerCase("tr") !== filter.district.toLocaleLowerCase("tr")
+    )
+      continue;
+    if (filter.featuredOnly && !co.featured) continue;
+
+    let score = 0;
+    if (q) {
+      const category = db.categories.find((c) => c.id === co.categoryId);
+      const result = searchScore(
+        {
+          name: co.name,
+          category: category?.name,
+          district: co.district,
+          description: co.description,
+        },
+        q,
+      );
+      if (result === null) continue;
+      score = result;
+    }
+    rows.push({ company: co, score });
+  }
+
+  // Alaka önce; eşit puanda öne çıkanlar ve ada göre alfabetik.
+  rows.sort(
+    (a, b) =>
+      b.score - a.score ||
+      Number(b.company.featured) - Number(a.company.featured) ||
+      a.company.name.localeCompare(b.company.name, "tr"),
+  );
+  return rows.map((row) => row.company);
 }
 
 export function getCompanyBySlug(slug: string): Company | undefined {
@@ -343,6 +361,10 @@ export function updateCompany(id: string, patch: Partial<CompanyDraft>, actor: A
   const db = getDB();
   const company = db.companies.find((c) => c.id === id);
   if (!company) throw new Error("Firma bulunamadı.");
+  // Arşivli firma düzenlenebilir ama yayına alınamaz (0020 trigger'ı ile aynı kural).
+  if (patch.published === true && company.archivedAt) {
+    throw new Error("Arşivlenmiş firma yayına alınamaz; önce arşivden çıkarın.");
+  }
   // Canlı modda yayın durumu yalnız `setCompanyPublished` (0016 sunucu RPC'si)
   // ile değişir. Diğer alanların düzenlenmesi published'a dokunmaz; bu yüzden
   // yalnız gerçek bir geçiş isteği reddedilir (form aynı değeri geri gönderir).
@@ -433,6 +455,10 @@ export async function setCompanyPublished(
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
   if (!company) throw new Error("Firma bulunamadı.");
+  // Arşivli firma görünür hale getirilemez: önce arşivden çıkarılmalı.
+  if (published && company.archivedAt) {
+    throw new Error("Arşivlenmiş firma yayına alınamaz; önce arşivden çıkarın.");
+  }
   // Idempotent: istenen durum zaten geçerliyse hiçbir şey yazılmaz.
   if (company.published === published) return;
 
@@ -487,18 +513,206 @@ export async function refreshPublishSnapshot(): Promise<void> {
   await refreshFromServer();
 }
 
-export function deleteCompany(id: string, actor: Actor): void {
+/* ============ ARŞİVLEME / KALICI SİLME ============ */
+
+/**
+ * Kalıcı silme öncesi ilişki özeti. Amaç yalnız uyarı değil, karar kapısıdır:
+ * finansal geçmişi (satış/ödeme/komisyon/ekip hakedişi) veya üyelik kaydı
+ * olan firma SİLİNMEZ. Etkileşim sayaç/bildirimleri firmaya bağlı türetilmiş
+ * verilerdir; 0018'de ON DELETE CASCADE ile tanımlıdır ve firmayla birlikte
+ * gider. Aday bağlantıları ve denetim kayıtları korunur
+ * (leads.converted_to_company_id FK'sı SET NULL, audit bağımsızdır).
+ */
+export interface CompanyDeletionImpact {
+  companyId: string;
+  sales: number;
+  payments: number;
+  memberships: number;
+  activeMemberships: number;
+  commissions: number;
+  teamCommissions: number;
+  engagementCounters: number;
+  engagementNotifications: number;
+  convertedLeads: number;
+  auditEntries: number;
+  /** Finansal kayıt (satış/ödeme/komisyon/hakediş) var mı? */
+  financial: boolean;
+  /** Silmeyi ENGELleyen ilişkiler (insan-okur). */
+  blockers: string[];
+  canDelete: boolean;
+}
+
+export function companyDeletionImpact(id: string): CompanyDeletionImpact {
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === id);
+  if (!company) throw new Error("Firma bulunamadı.");
+
+  const saleIds = new Set(db.sales.filter((s) => s.companyId === id).map((s) => s.id));
+  const memberships = db.memberships.filter((m) => m.companyId === id);
+  const payments = db.payments.filter((p) => saleIds.has(p.saleId));
+  const commissions = db.commissions.filter((c) => saleIds.has(c.saleId));
+  const teamCommissions = (db.teamCommissions ?? []).filter((c) => saleIds.has(c.saleId));
+  const engagementCounters = (db.engagementCounters ?? []).filter((c) => c.companyId === id);
+  const engagementNotifications = (db.engagementNotifications ?? []).filter(
+    (n) => n.companyId === id,
+  );
+  const convertedLeads = db.leads.filter((l) => l.convertedToCompanyId === id);
+  // Denetim kaydı JSON detail'i içinde firma kimliği geçiyor mu? (bilgi amaçlı;
+  // denetim kayıtları silinmez, bu yüzden engel değildir.)
+  const auditEntries = db.audit.filter((a) => {
+    const detail = a.detail ?? "";
+    return (
+      detail.includes(`"companyId":"${id}"`) ||
+      detail.includes(`"company_id":"${id}"`) ||
+      detail.includes(`"company_id": "${id}"`)
+    );
+  }).length;
+
+  const activeMemberships = memberships.filter((m) => m.status === "aktif").length;
+  // Finansal geçmiş: silinirse para/komisyon kaydı kaybolur — engel.
+  const financialBlockers = [
+    saleIds.size ? `${saleIds.size} satış kaydı` : "",
+    payments.length ? `${payments.length} ödeme/tahsilat kaydı` : "",
+    commissions.length ? `${commissions.length} temsilci komisyonu` : "",
+    teamCommissions.length ? `${teamCommissions.length} ekip lideri hakedişi` : "",
+  ].filter(Boolean);
+  // Üyelik geçmişi de silinmez; finansal olmayan ama korunması gereken kayıt.
+  const relatedBlockers = [
+    memberships.length
+      ? `${memberships.length} üyelik kaydı${activeMemberships ? ` (${activeMemberships} aktif)` : ""}`
+      : "",
+  ].filter(Boolean);
+  const blockers = [...financialBlockers, ...relatedBlockers];
+
+  return {
+    companyId: id,
+    sales: saleIds.size,
+    payments: payments.length,
+    memberships: memberships.length,
+    activeMemberships,
+    commissions: commissions.length,
+    teamCommissions: teamCommissions.length,
+    engagementCounters: engagementCounters.length,
+    engagementNotifications: engagementNotifications.length,
+    convertedLeads: convertedLeads.length,
+    auditEntries,
+    financial: financialBlockers.length > 0,
+    blockers,
+    canDelete: blockers.length === 0,
+  };
+}
+
+/** 0020 migration'ı uygulanmadığında RPC hatasını anlaşılır kılar. */
+function archiveMigrationHint(error: { code?: string; message: string }): string {
+  if (error.code === "PGRST202" || /could not find the function/i.test(error.message)) {
+    return "Arşivleme/silme için 0020 migration'ı uygulanmalı.";
+  }
+  return error.message;
+}
+
+/**
+ * Firmayı arşivler (yayından kaldırır, veriyi korur) veya arşivden çıkarır.
+ *
+ * CANLI: 0020 `set_company_archived` SECURITY DEFINER RPC'si — admin kapısı,
+ * satır kilidi, idempotency, yayın kapatma ve audit sunucudadır. Arşivli firma
+ * yayına alınamaz (0020 trigger'ı + setCompanyPublished guard'ı).
+ * DEMO: aynı iş kuralı yerelde uygulanır; ilişkili kayıtlar hiç dokunulmaz.
+ */
+export async function setCompanyArchived(
+  companyId: string,
+  archived: boolean,
+  actor: Actor,
+): Promise<void> {
+  requireAdmin(actor);
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === companyId);
+  if (!company) throw new Error("Firma bulunamadı.");
+  const already = archived ? Boolean(company.archivedAt) : !company.archivedAt;
+  if (already) return;
+
+  if (isSupabaseConfigured) {
+    await flushPending(archived ? "Firma arşivlenmeden" : "Firma arşivden çıkarılmadan");
+    if (!supabase) throw new Error("Supabase istemcisi yok.");
+    const { error } = await supabase.rpc("set_company_archived", {
+      p_company_id: companyId,
+      p_archived: archived,
+    });
+    if (error) throw new Error(archiveMigrationHint(error));
+    await refreshFromServer();
+    if (archived) scheduleSeoRebuild();
+    return;
+  }
+
+  const wasPublished = company.published;
+  if (archived) {
+    company.archivedAt = nowISO();
+    // Arşiv her zaman yayın dışıdır; aksi halde anon RLS satırı görürdü.
+    company.published = false;
+  } else {
+    delete company.archivedAt;
+  }
+  company.updatedAt = nowISO();
+  log(
+    db,
+    actor,
+    archived ? "firma_arsivlendi" : "firma_arsivden_cikarildi",
+    archived
+      ? `${company.name} arşivlendi (satış, üyelik, komisyon ve etkileşim kayıtları korundu)`
+      : `${company.name} arşivden çıkarıldı`,
+    { companyId, archived, previousPublished: wasPublished },
+  );
+  persist();
+  if (wasPublished) scheduleSeoRebuild();
+}
+
+/**
+ * Kalıcı silme — yalnız finansal geçmişi ve üyelik kaydı OLMAYAN firmada.
+ *
+ * Satış, ödeme, üyelik, komisyon veya ekip hakedişi varsa işlem reddedilir;
+ * bu kayıtlar silinmez/değiştirilmez. Etkileşim sayaç/bildirimleri firmaya
+ * bağlı türetilmiş veridir ve firmayla birlikte gider (0018 cascade).
+ * Denetim kayıtları ve dönüştürülmüş adaylar korunur (audit bağımsız;
+ * lead FK'sı SET NULL).
+ *
+ * CANLI: 0020 `delete_company_permanently` RPC'si + 0021 `guard_company_delete`
+ * trigger'ı aynı kapıyı sunucuda da uygular. DEMO: aynı kontrol yerelde.
+ */
+export async function deleteCompany(id: string, actor: Actor): Promise<void> {
   requireAdmin(actor);
   const db = getDB();
   const company = db.companies.find((c) => c.id === id);
   if (!company) throw new Error("Firma bulunamadı.");
-  // Üyeliği aktif firmayı silmeyi engelle
-  const hasActive = db.memberships.some((m) => m.companyId === id && m.status === "aktif");
-  if (hasActive)
-    throw new Error("Bu firmanın aktif bir üyeliği var. Seçili firmayı yayından kaldırabilirsiniz.");
+
+  const impact = companyDeletionImpact(id);
+  if (!impact.canDelete) {
+    throw new Error(
+      `Firma kalıcı olarak silinemez: ${impact.blockers.join(", ")}. ` +
+        "Finansal geçmiş ve geçmiş kayıtlar korunur.",
+    );
+  }
+
+  if (isSupabaseConfigured) {
+    await flushPending("Firma kalıcı silinmeden");
+    if (!supabase) throw new Error("Supabase istemcisi yok.");
+    const { error } = await supabase.rpc("delete_company_permanently", {
+      p_company_id: id,
+    });
+    if (error) throw new Error(archiveMigrationHint(error));
+    scheduleSeoRebuild();
+    await refreshFromServer();
+    return;
+  }
+
   // SEO tetikleme (4F): yayındaki firma silinirse sitemap'ten düşmeli.
   const wasPublished = company.published;
   db.companies = db.companies.filter((c) => c.id !== id);
+  // 0018 cascade'inin demo karşılığı: firma kimliğine bağlı türetilmiş veri kalmasın.
+  if (db.engagementCounters) {
+    db.engagementCounters = db.engagementCounters.filter((c) => c.companyId !== id);
+  }
+  if (db.engagementNotifications) {
+    db.engagementNotifications = db.engagementNotifications.filter((n) => n.companyId !== id);
+  }
   // Dönüşüm işaretçisi asılmaz (FK on delete set null ile aynı davranış):
   // firması silinen aday yeniden dönüştürülebilir hale gelir.
   for (const lead of db.leads) {
@@ -507,7 +721,13 @@ export function deleteCompany(id: string, actor: Actor): void {
       delete lead.convertedToCompanyId;
     }
   }
-  log(db, actor, "firma_silindi", `Firma silindi: ${company.name}`, { companyId: id });
+  log(db, actor, "firma_silindi", `Firma kalıcı olarak silindi: ${company.name}`, {
+    companyId: id,
+    companyName: company.name,
+    slug: company.slug,
+    wasPublished,
+    wasArchived: Boolean(company.archivedAt),
+  });
   persist();
   if (wasPublished) scheduleSeoRebuild();
 }
