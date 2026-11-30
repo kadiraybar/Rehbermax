@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { useBrand } from "./brand/useBrand";
 import { SiteLayout } from "./components/SiteLayout";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -15,6 +16,7 @@ import { ErrorBanner } from "./components/ui";
 
 // --- Halka açık sayfalar (lazy) ---
 const HomePage = lazy(() => import("./pages/HomePage"));
+const RehbermaxHomePage = lazy(() => import("./pages/RehbermaxHomePage"));
 const FirmsPage = lazy(() => import("./pages/FirmsPage"));
 const FirmDetailPage = lazy(() => import("./pages/FirmDetailPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage").then((m) => ({ default: m.ContactPage })));
@@ -72,6 +74,16 @@ const RepDraftEdit = lazy(() => import("./rep/DraftEdit"));
 const RepPayment = lazy(() => import("./rep/Payment"));
 const RepMySales = lazy(() => import("./rep/MySales"));
 const RepTeams = lazy(() => import("./rep/Teams"));
+
+/**
+ * Ana sayfa yalnız marka kimliğine göre iki görünümden birini çizer.
+ * Başka hiçbir rota markaya bağlı değildir: firma/listeleme sayfaları, giriş ve
+ * paneller iki alan adında da aynı bileşenlerle çalışır.
+ */
+function HomeRoute() {
+  const brand = useBrand();
+  return brand.id === "rehbermax" ? <RehbermaxHomePage /> : <HomePage />;
+}
 
 /** Lazy bölüm yüklenirken gösterilen ortak bekleme görünümü */
 function PageFallback() {
@@ -151,7 +163,7 @@ export default function App() {
             <Routes>
               {/* ===== Halke açık site ===== */}
               <Route element={<SiteLayout />}>
-                <Route index element={<HomePage />} />
+                <Route index element={<HomeRoute />} />
                 <Route path="firmalar" element={<FirmsPage />} />
                 <Route path="firma/:slug" element={<FirmDetailPage />} />
                 <Route path="kategori/:catSlug" element={<FirmsPage />} />
