@@ -3,9 +3,10 @@
 # ORTAM DEĞİŞKENLERİ (Netlify arayüzünde Site settings → Environment variables):
 #   VITE_SUPABASE_URL       → Supabase proje URL'si (.env'dekiyle aynı; Değer ekrana yazılmaz)
 #   VITE_SUPABASE_ANON_KEY  → Supabase publishable (anon) key — service_role DEĞİL
-#   SITE_URL                → Üretim adresi (ör. https://firma-rehberi.netlify.app);
-#                             sitemap üretimi, canonical URL ve Nominatim
-#                             User-Agent/Referer kimliği buna bağlı
+#   SITE_URL                → Üretim adresi (https://rehbermax.net). Nominatim
+#                             User-Agent/Referer kimliği için kullanılır.
+#                             NOT: canonical/sitemap/robots artık bu değişkene bağlı
+#                             DEĞİL — tek kaynak src/brand/brand.ts (CANONICAL_SITE_URL).
 #   GEOCODE_CONTACT         → (opsiyonel) Nominatim için iletişim e-postası;
 #                             SITE_URL yoksa kimlik olarak kullanılır. Uydurma
 #                             değer girilmez; SITE_URL varsa gerekmez.
@@ -34,6 +35,27 @@
 [build]
   command = "npm run build"
   publish = "dist"
+
+# KANONİK HOST: SEO üretimi tek adres olarak https://rehbermax.net kullanır
+# (CANONICAL_SITE_URL, src/brand/brand.ts). Eski hostlar yeni domaine kalıcı
+# (301) taşınır; path ve query string Netlify tarafından korunur.
+#
+# Bu kurallar DOMAIN seviyesindedir: yalnız ilgili host'tan gelen istekleri
+# yakalar, rehbermax.net trafiğinde çalışmaz — döngü oluşturmaz.
+# `force = true`: dosya/SPA yanıtı olsa bile yönlendirme kazanır.
+# Not: kuralın işlemesi için host'un bu Netlify sitesinde tanımlı/alias
+# olması gerekir (Site configuration → Domain management).
+[[redirects]]
+  from = "https://www.rehbermax.net/*"
+  to = "https://rehbermax.net/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://rehberix.netlify.app/*"
+  to = "https://rehbermax.net/:splat"
+  status = 301
+  force = true
 
 # SPA: tüm derin bağlantılar (/firma/x, /yonetim, /temsilci …) index.html'e düşer
 [[redirects]]

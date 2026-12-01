@@ -69,6 +69,17 @@ export type Brand = {
 /** Bilinmeyen host'ların düştüğü marka — mevcut canlı site. */
 export const DEFAULT_BRAND_ID: BrandId = "rehberix";
 
+/**
+ * Kanonik yayın adresi — SEO üretiminin (prerender canonical, sitemap,
+ * robots.txt Sitemap satırı, og:url, JSON-LD) TEK kaynağı.
+ *
+ * Host bazlı marka çözümünden bağımsızdır: eski hostlar bu adrese 301 ile
+ * taşınır (netlify.toml), bu yüzden hangi host'ta üretilirse üretilsin
+ * build çıktısı bu adresi canonical verir. Domain değişirse yalnız bu sabit
+ * güncellenir; robots.txt elle düzenlenmez (build'de üretilir).
+ */
+export const CANONICAL_SITE_URL = "https://rehbermax.net";
+
 const BRANDS: Record<BrandId, Brand> = {
   rehberix: {
     id: "rehberix",

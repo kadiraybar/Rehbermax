@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { seoPath, serializeJsonLd } from "./src/lib/seo";
-import { brandFromSiteUrl } from "./src/brand/brand";
+import { CANONICAL_SITE_URL, brandFromSiteUrl } from "./src/brand/brand";
 import { fetchSeoData, buildSitemapPages, renderSitemapXml, indexablePages } from "./src/lib/seoFetch";
 import type { PageSeo } from "./src/lib/seoBuild";
 
@@ -123,10 +123,12 @@ function assertSeoHtml(html: string, route: string, seo: PageSeo): void {
 /**
  * Build-time sitemap + head-only prerender üreticisi.
  * Kurallar:
- *  - Üretim domaini tahmin edilmez: `SITE_URL` önce shell/Netlify `process.env`'ten,
- *    yoksa `.env` dosyasından okunur (Vite `loadEnv`); ikisi de yoksa sitemap
- *    üretilmez, yalnızca uyarı verilir. robots.txt'e "Sitemap:" satırı da
- *    domain belirlenene kadar eklenmez.
+ *  - Üretim domaini TEK kaynaktan gelir: `CANONICAL_SITE_URL` (src/brand/brand.ts).
+ *    Eski bir `SITE_URL` ortam değişkeni canonical/sitemap'i yanlış domaine
+ *    çekemez; farklıysa build yalnız uyarır.
+ *  - robots.txt genel kuralları `public/robots.txt`'ten gelir; `Sitemap:`
+ *    satırı build sırasında bu dosyaya kanonik adresten yazılır (domain
+ *    değişince elle düzenleme gerekmez).
  *  - Veri kaynağı build sırasında Supabase anon SELECT (Faz 4E-1); yalnız
  *    `published=true` firmalar okunur. Seed'e fallback YOK — erişim hatası
  *    build'i durdurur (bkz. src/lib/seoFetch.ts).
@@ -150,12 +152,16 @@ function sitemapPlugin(): Plugin {
       mode = config.mode;
     },
     async closeBundle() {
-      // Öncelik: shell/Netlify process.env; yoksa .env dosyasındaki değer.
+      // TEK KAYNAK: kanonik adres kodda sabittir (CANONICAL_SITE_URL).
+      // Ortam değişkeni yalnız uyarı için okunur; eski/yeni farkı build'i
+      // durdurmaz ama sessizce yanlış domainde yayına da izin vermez.
       const fileEnv = loadEnv(mode, envDir, "SITE_");
-      const siteUrl = (process.env.SITE_URL ?? fileEnv.SITE_URL ?? "").trim().replace(/\/$/, "");
-      if (!siteUrl) {
-        console.warn('[sitemap] SITE_URL tanımlı değil — sitemap üretilmedi. Örnek: SITE_URL="https://example.com" npm run build');
-        return;
+      const envSiteUrl = (process.env.SITE_URL ?? fileEnv.SITE_URL ?? "").trim().replace(/\/$/, "");
+      const siteUrl = CANONICAL_SITE_URL;
+      if (envSiteUrl && envSiteUrl !== siteUrl) {
+        console.warn(
+          `[seo] SITE_URL (${envSiteUrl}) yok sayıldı — kanonik adres ${siteUrl} (src/brand/brand.ts).`,
+        );
       }
 
       // Supabase erişimi (Faz 4E-1): anon anahtar yalnız SELECT için kullanılır.
@@ -189,6 +195,22 @@ function sitemapPlugin(): Plugin {
       writeFileSync(join(outDir, "sitemap.xml"), xml, "utf8");
       // Sitemap = indexable subset (Faz 1); prerender tüm listeyi üretir.
       console.log(`[sitemap] ${indexablePages(pages).length} URL ile dist/sitemap.xml üretildi (${siteUrl})`);
+
+      // robots.txt: genel kurallar public/robots.txt'ten kopyalanır, `Sitemap:`
+      // satırı tek kaynaktan (siteUrl) burada yazılır. Eski bir satır varsa
+      // temizlenir — domain değişikliğinde elle düzenleme gerekmez.
+      const robotsFile = join(outDir, "robots.txt");
+      let robots: string;
+      try {
+        robots = readFileSync(robotsFile, "utf8");
+      } catch {
+        throw new Error("[robots] public/robots.txt dist'e kopyalanmadı — robots kuralları eksik yayına giremez.");
+      }
+      robots = robots
+        .replace(/^[ \t]*Sitemap:.*$(\r?\n)?/gim, "")
+        .replace(/\s+$/, "");
+      writeFileSync(robotsFile, `${robots}\n\nSitemap: ${siteUrl}/sitemap.xml\n`, "utf8");
+      console.log(`[robots] Sitemap satırı ${siteUrl}/sitemap.xml olarak yazıldı`);
 
       // Head-only prerender: şablonun <head>'ine SEO etiketleri enjekte edilir;
       // body/#root'a dokunulmaz. Kök "/" için hedef ana dist/index.html'in

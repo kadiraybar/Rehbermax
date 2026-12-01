@@ -1,6 +1,6 @@
+# Sitemap satırı build sırasında yazılır (vite.config.ts, CANONICAL_SITE_URL).
+# Burada elle Sitemap adresi tutulmaz.
 User-agent: *
 Allow: /
 Disallow: /yonetim
 Disallow: /temsilci
-
-Sitemap: https://firma5.netlify.app/sitemap.xml
