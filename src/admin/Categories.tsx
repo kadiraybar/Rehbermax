@@ -169,9 +169,9 @@ export default function AdminCategories() {
                   <tbody>
                     {preview.map((r, i) => (
                       <tr key={i}>
-                        <td>{r.name}</td>
-                        <td>{r.icon || "🏢"}</td>
-                        <td>
+                        <td data-label="Kategori">{r.name}</td>
+                        <td data-label="İkon">{r.icon || "🏢"}</td>
+                        <td data-label="Durum">
                           {r.status === "yeni" && <Badge tone="green">eklenecek</Badge>}
                           {r.status === "mevcut" && <Badge tone="blue">zaten mevcut</Badge>}
                           {r.status === "tekrar" && <Badge tone="orange">liste içinde tekrar</Badge>}

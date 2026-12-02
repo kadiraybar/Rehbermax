@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { serializeJsonLd } from "../lib/seo";
+import { serializeJsonLd, type OgImage } from "../lib/seo";
 import { getActiveBrand } from "../brand/useBrand";
 
 /*
@@ -9,6 +9,11 @@ import { getActiveBrand } from "../brand/useBrand";
  * çalışmasında önce imzalı düğümler silinir, sonra yeniden yazılır
  * (React 19 StrictMode ve çoklu mount güvenli). Yalnız kendi eklediği
  * düğümlere dokunulur; site harici head içeriği korunur.
+ *
+ * PAYLAŞIM NOTU: WhatsApp crawler'ı JavaScript çalıştırmaz; asıl önizleme
+ * etiketleri build sırasında prerender edilen statik <head>'e yazılır
+ * (vite.config.ts → injectSeoHead). Buradaki üretim aynı alanlardan aynı
+ * etiketleri yazar (runtime tutarlılığı ve istemci tarafı gezinme için).
  */
 
 /** index.html'in ilk yükteki varsayılan açıklaması — unmount'ta geri dönüş değeri */
@@ -20,10 +25,14 @@ const fallbackDescription =
 export type SeoOptions = {
   title: string;
   description?: string;
+  /** Sosyal paylaşım başlığı — verilmezse `title`. */
+  ogTitle?: string;
+  /** Sosyal paylaşım açıklaması — verilmezse `description`. */
+  ogDescription?: string;
   /** "/firma/x" gibi site-içi yol; mutlak URL location.origin'den üretilir. */
   canonicalPath?: string;
-  /** Gerçek görsel URL'si varsa OpenGraph/Twitter görseli (emoji veriyle üretilmez). */
-  ogImage?: string;
+  /** Mutlak HTTPS paylaşım görseli (boyut ve alt metinle birlikte). */
+  ogImage?: OgImage;
   ogType?: "website" | "article";
   /** Yapılandırılmış veri düğümleri — her biri ayrı ld+json script'i olur. */
   jsonLd?: Array<Record<string, unknown>>;
@@ -47,9 +56,27 @@ function absoluteUrl(path?: string): string | null {
 }
 
 export function useSEO(options: SeoOptions): void {
-  const { title, description, canonicalPath, ogImage, ogType = "website", jsonLd, noindex } = options;
+  const {
+    title,
+    description,
+    ogTitle,
+    ogDescription,
+    canonicalPath,
+    ogImage,
+    ogType = "website",
+    jsonLd,
+    noindex,
+  } = options;
   // Marka host'tan bir kez çözülür; tüm meta etiketleri tek kaynaktan beslenir.
   const brand = getActiveBrand();
+
+  // Görsel nesnesi her render'da yeniden üretilebilir; effect bağımlılıkları
+  // tek tek alanlardan kurulur ki gereksiz temizlik/yeniden yazım olmasın.
+  const imageUrl = ogImage?.url ?? "";
+  const imageWidth = ogImage?.width ?? 0;
+  const imageHeight = ogImage?.height ?? 0;
+  const imageAlt = ogImage?.alt ?? "";
+  const imageType = ogImage?.type ?? "";
 
   // useLayoutEffect: sekme başlığı/meta ilk boyamadan ÖNCE düzeltilir. Pre-render
   // edilmiş HTML tek bir marka (RehberiX) ile üretildiği için, diğer alan adında
@@ -81,14 +108,16 @@ export function useSEO(options: SeoOptions): void {
     }
 
     // 4) OpenGraph
+    const socialTitle = ogTitle ?? title;
+    const socialDescription = ogDescription ?? description ?? fallbackDescription;
     const ogEntries: Array<[string, string]> = [
-      ["og:title", title],
-      ["og:description", description ?? fallbackDescription],
+      ["og:title", socialTitle],
+      ["og:description", socialDescription],
       ["og:type", ogType],
       ["og:site_name", brand.name],
       ["og:locale", "tr_TR"],
     ];
-    if (ogImage) ogEntries.push(["og:image", ogImage]);
+    if (imageUrl) ogEntries.push(["og:image", imageUrl]);
     for (const [property, content] of ogEntries) {
       const meta = document.createElement("meta");
       meta.setAttribute("property", property);
@@ -96,12 +125,26 @@ export function useSEO(options: SeoOptions): void {
       meta.setAttribute("data-seo", "1");
       document.head.appendChild(meta);
     }
+    if (imageUrl) {
+      const imageEntries: Array<[string, string]> = [];
+      if (imageWidth) imageEntries.push(["og:image:width", String(imageWidth)]);
+      if (imageHeight) imageEntries.push(["og:image:height", String(imageHeight)]);
+      if (imageAlt) imageEntries.push(["og:image:alt", imageAlt]);
+      if (imageType) imageEntries.push(["og:image:type", imageType]);
+      for (const [property, content] of imageEntries) {
+        const meta = document.createElement("meta");
+        meta.setAttribute("property", property);
+        meta.setAttribute("content", content);
+        meta.setAttribute("data-seo", "1");
+        document.head.appendChild(meta);
+      }
+    }
 
     // 5) Twitter Card
     const twitterEntries: Array<[string, string]> = [
-      ["twitter:card", ogImage ? "summary_large_image" : "summary"],
-      ["twitter:title", title],
-      ["twitter:description", description ?? fallbackDescription],
+      ["twitter:card", imageUrl ? "summary_large_image" : "summary"],
+      ["twitter:title", socialTitle],
+      ["twitter:description", socialDescription],
     ];
     for (const [name, content] of twitterEntries) {
       const meta = document.createElement("meta");
@@ -136,7 +179,22 @@ export function useSEO(options: SeoOptions): void {
         .querySelector<HTMLMetaElement>('meta[name="description"]')
         ?.setAttribute("content", fallbackDescription);
     };
-  }, [title, description, canonicalPath, ogImage, ogType, noindex, jsonLd, brand.name]);
+  }, [
+    title,
+    description,
+    ogTitle,
+    ogDescription,
+    canonicalPath,
+    imageUrl,
+    imageWidth,
+    imageHeight,
+    imageAlt,
+    imageType,
+    ogType,
+    noindex,
+    jsonLd,
+    brand.name,
+  ]);
 }
 
 export function SEO(props: SeoOptions & { children?: ReactNode }) {

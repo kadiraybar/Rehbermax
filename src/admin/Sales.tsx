@@ -11,10 +11,13 @@ import {
   createPendingPayment,
   createSale,
   getCompanyById,
+  getRepById,
   listCompanies,
   listPayments,
   listReps,
   listSales,
+  listTeamCommissions,
+  listTeams,
 } from "../lib/repo";
 import {
   paymentMethodLabel,
@@ -51,6 +54,9 @@ export default function AdminSales() {
   const companies = listCompanies({ includeUnpublished: true });
   const reps = listReps(actor);
   const payments = listPayments(actor);
+  const teams = listTeams(actor);
+  // Ekip başkanı kazancı — satış onayında üretilen ayrı defter (0014).
+  const teamCommissions = listTeamCommissions(actor);
 
   /** Hızlı çift tıklama / mükerrer gönderim koruması + yükleme durumu. */
   async function run(key: string, fn: () => Promise<string>) {
@@ -231,8 +237,8 @@ export default function AdminSales() {
       )}
 
       <div className="adm-filterbar">
-        <div className="adm-filtergrid">
-          <label className="adm-filter" style={{ gridColumn: "span 2" }}>
+        <div className="adm-filtergrid adm-filtergrid--sales">
+          <label className="adm-filter adm-filter--search">
             <span>Firma ara</span>
             <input
               type="search"
@@ -345,21 +351,22 @@ export default function AdminSales() {
       </div>
 
       <div className="table-wrap table-wrap--cards">
-        <table className="table">
+        <table className="table table--sales">
           <thead>
             <tr>
               <th>Satış</th>
               <th>Kanal</th>
-              <th>Tutar</th>
+              <th>Ekip başkanı</th>
+              <th className="num">Tutar</th>
               <th>Durum</th>
               <th>Ödeme</th>
-              <th>Adımlar</th>
+              <th className="sale-actions">Adımlar</th>
             </tr>
           </thead>
           <tbody>
             {filteredSales.length === 0 && (
               <tr>
-                <td colSpan={6} className="text-muted">
+                <td colSpan={7} className="text-muted">
                   {sales.length === 0
                     ? "Henüz satış kaydı yok."
                     : "Filtrelerle eşleşen satış bulunamadı."}
@@ -373,6 +380,13 @@ export default function AdminSales() {
               const pending = !paid && sale.status === "potansiyel";
               const rowKey = `sale-${sale.id}`;
               const rowBusy = busy === rowKey;
+              const seller =
+                sale.channel === "temsilci" ? reps.find((r) => r.id === sale.repId) : undefined;
+              const sellerTeam = seller?.teamId
+                ? teams.find((t) => t.id === seller.teamId)
+                : undefined;
+              const teamCom = teamCommissions.find((c) => c.saleId === sale.id);
+              const currentLeader = sellerTeam ? getRepById(sellerTeam.leaderRepId) : undefined;
               return (
                 <tr key={sale.id}>
                   <td data-label="Satış">
@@ -396,7 +410,32 @@ export default function AdminSales() {
                         ? `Doğrudan (${sale.referralCode})`
                         : "Doğrudan"}
                   </td>
-                  <td data-label="Tutar">{formatTRY(sale.amount)}</td>
+                  <td data-label="Ekip başkanı">
+                    {!seller ? (
+                      <span className="text-muted small">—</span>
+                    ) : (
+                      <>
+                        <span className="sale-team">
+                          {teamCom
+                            ? getRepById(teamCom.leaderRepId)?.name ?? "—"
+                            : sellerTeam && sellerTeam.leaderRepId === seller.id
+                              ? "Kendi satışı"
+                              : currentLeader?.name ?? "Ekipte değil"}
+                        </span>
+                        {teamCom && (
+                          <span
+                            className="sale-team__bonus"
+                            title="Bu satış için ekip başkanı primi"
+                          >
+                            Prim {formatTRY(teamCom.amount)}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </td>
+                  <td data-label="Tutar" className="num">
+                    {formatTRY(sale.amount)}
+                  </td>
                   <td data-label="Durum">
                     <Badge tone={paid ? "green" : sale.status === "potansiyel" ? "orange" : "red"}>
                       {sale.status === "potansiyel" ? "Beklemede" : paid ? "Kesinleşti" : "İptal"}
@@ -407,14 +446,17 @@ export default function AdminSales() {
                   </td>
                   <td data-label="Ödeme">
                     {payment ? (
-                      <Badge tone={paymentStatusBadge(payment.status).tone}>
-                        {paymentMethodLabel(payment)} · {paymentStatusBadge(payment.status).label}
-                      </Badge>
+                      <span className="sale-pay">
+                        <span className="sale-pay__method">{paymentMethodLabel(payment)}</span>
+                        <Badge tone={paymentStatusBadge(payment.status).tone}>
+                          {paymentStatusBadge(payment.status).label}
+                        </Badge>
+                      </span>
                     ) : (
                       <span className="text-muted small">Kayıt yok</span>
                     )}
                   </td>
-                  <td data-label="Adımlar">
+                  <td data-label="Adımlar" className="sale-actions">
                     <div className="fl-row__actions">
                       {pending && !payment && (
                         <button

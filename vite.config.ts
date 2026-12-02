@@ -54,9 +54,16 @@ function injectSeoHead(template: string, seo: PageSeo, siteUrl: string): string 
   if (canonical) {
     tags.push(`<link rel="canonical" href="${escapeHtml(canonical)}" data-seo="1" />`);
   }
-  tags.push(`<meta property="og:title" content="${escapeHtml(seo.title)}" data-seo="1" />`);
-  if (description) {
-    tags.push(`<meta property="og:description" content="${escapeHtml(description)}" data-seo="1" />`);
+  // Sosyal paylaşım: firma sayfalarında og:title "Ad – İlçe", og:description
+  // kısa açıklama olur (seoBuild üretir). WhatsApp crawler'ı JS çalıştırmadığı
+  // için bu etiketler prerender edilen statik <head>'e yazılmak ZORUNDADIR.
+  const socialTitle = seo.ogTitle ?? seo.title;
+  const socialDescription = seo.ogDescription ?? description;
+  tags.push(`<meta property="og:title" content="${escapeHtml(socialTitle)}" data-seo="1" />`);
+  if (socialDescription) {
+    tags.push(
+      `<meta property="og:description" content="${escapeHtml(socialDescription)}" data-seo="1" />`,
+    );
   }
   tags.push(`<meta property="og:type" content="website" data-seo="1" />`);
   if (canonical) {
@@ -64,10 +71,24 @@ function injectSeoHead(template: string, seo: PageSeo, siteUrl: string): string 
   }
   tags.push(`<meta property="og:site_name" content="${escapeHtml(brand.name)}" data-seo="1" />`);
   tags.push(`<meta property="og:locale" content="tr_TR" data-seo="1" />`);
-  tags.push(`<meta name="twitter:card" content="summary" data-seo="1" />`);
-  tags.push(`<meta name="twitter:title" content="${escapeHtml(seo.title)}" data-seo="1" />`);
-  if (description) {
-    tags.push(`<meta name="twitter:description" content="${escapeHtml(description)}" data-seo="1" />`);
+  if (seo.ogImage) {
+    const image = seo.ogImage;
+    tags.push(`<meta property="og:image" content="${escapeHtml(image.url)}" data-seo="1" />`);
+    if (image.type) {
+      tags.push(`<meta property="og:image:type" content="${escapeHtml(image.type)}" data-seo="1" />`);
+    }
+    tags.push(`<meta property="og:image:width" content="${image.width}" data-seo="1" />`);
+    tags.push(`<meta property="og:image:height" content="${image.height}" data-seo="1" />`);
+    tags.push(`<meta property="og:image:alt" content="${escapeHtml(image.alt)}" data-seo="1" />`);
+  }
+  tags.push(
+    `<meta name="twitter:card" content="${seo.ogImage ? "summary_large_image" : "summary"}" data-seo="1" />`,
+  );
+  tags.push(`<meta name="twitter:title" content="${escapeHtml(socialTitle)}" data-seo="1" />`);
+  if (socialDescription) {
+    tags.push(
+      `<meta name="twitter:description" content="${escapeHtml(socialDescription)}" data-seo="1" />`,
+    );
   }
   if (seo.noindex) {
     tags.push(`<meta name="robots" content="noindex,follow" data-seo="1" />`);
@@ -106,6 +127,21 @@ function assertSeoHtml(html: string, route: string, seo: PageSeo): void {
   if (wantCanonical === 1) {
     const href = html.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
     if (!href || !href.endsWith("/")) fail("canonical kök hariç '/' ile bitmeli (Faz 4E-2)");
+  }
+  // Faz C invariant: og:image varsa TEK ve mutlak HTTPS olmalı; boyut/alt metin
+  // zorunlu, twitter kartı büyük görsel olmalı. Yoksa hiç yazılmamalı.
+  const ogImages = html.match(/property="og:image" content="([^"]*)"/g) ?? [];
+  if (seo.ogImage) {
+    if (ogImages.length !== 1) fail("tek og:image bekleniyordu");
+    if (!ogImages[0].includes('content="https://')) fail("og:image mutlak HTTPS olmalı");
+    if (count(/property="og:image:width"/g) !== 1) fail("og:image:width eksik/çift");
+    if (count(/property="og:image:height"/g) !== 1) fail("og:image:height eksik/çift");
+    if (count(/property="og:image:alt"/g) !== 1) fail("og:image:alt eksik/çift");
+    if (!html.includes('name="twitter:card" content="summary_large_image"')) {
+      fail('twitter:card "summary_large_image" olmalı');
+    }
+  } else if (ogImages.length) {
+    fail("ogImage yokken og:image etiketi yazılmamalı");
   }
   if (count(/application\/ld\+json/g) !== seo.jsonLd.length) fail("JSON-LD sayısı tutmuyor");
   if (!html.includes('<div id="root"></div>')) fail("#root boş kalmalı");

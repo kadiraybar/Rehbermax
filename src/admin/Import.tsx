@@ -382,9 +382,9 @@ export default function AdminImport() {
                 <tbody>
                   {result.failed.map((f, i) => (
                     <tr key={i}>
-                      <td>{f.rowIndex}</td>
-                      <td>{f.name}</td>
-                      <td>{f.message}</td>
+                      <td data-label="Satır">{f.rowIndex}</td>
+                      <td data-label="Firma">{f.name}</td>
+                      <td data-label="Neden">{f.message}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -510,7 +510,7 @@ function PreviewStep({
                 const coordOk = c.latitude !== undefined && c.longitude !== undefined;
                 return (
                   <tr key={c.rowIndex}>
-                    <td>
+                    <td className="cell-check">
                       <input
                         type="checkbox"
                         checked={view.include}
@@ -518,13 +518,13 @@ function PreviewStep({
                         onChange={(e) => onToggle(view, e.target.checked)}
                       />
                     </td>
-                    <td>{c.rowIndex}</td>
-                    <td>{c.name}</td>
-                    <td>{normalizePhoneDisplay(c.phone)}</td>
-                    <td>
+                    <td data-label="Satır">{c.rowIndex}</td>
+                    <td data-label="Firma">{c.name}</td>
+                    <td data-label="Telefon">{normalizePhoneDisplay(c.phone)}</td>
+                    <td data-label="Yer">
                       {c.city?.name} / {c.district}
                     </td>
-                    <td>
+                    <td data-label="Adres / Konum">
                       {c.address ? (
                         <>
                           {c.address}
@@ -555,8 +555,8 @@ function PreviewStep({
                         <Badge tone="orange">adres yok</Badge>
                       )}
                     </td>
-                    <td>{c.categoryText}</td>
-                    <td>
+                    <td data-label="Kategori">{c.categoryText}</td>
+                    <td data-label="Durum">
                       {blocked ? (
                         <Badge tone="red">Kesin mükerrer — {reasonText(view.exact[0])}</Badge>
                       ) : view.suspicious.length > 0 ? (

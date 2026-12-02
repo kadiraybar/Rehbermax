@@ -174,6 +174,18 @@ export function buildBreadcrumbJsonLd(
  * Liste sayfası (FirmsPage) dört sayfa türü için BreadcrumbList JSON-LD.
  * Son öğe her zaman mevcut sayfanın yolunu gösterir.
  */
+/**
+ * OpenGraph görseli — WhatsApp/X önizlemeleri statik HTML'deki bu etiketleri
+ * okur (JavaScript çalıştırmaz). URL mutlak HTTPS olmalıdır.
+ */
+export type OgImage = {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+  type?: string;
+};
+
 export type ListBreadcrumbPage =
   | { kind: "firmalar" }
   | { kind: "kategori"; name: string; slug: string }

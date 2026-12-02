@@ -263,16 +263,18 @@ export default function AdminEngagement() {
               <tbody>
                 {visible.map((row) => (
                   <tr key={row.id}>
-                    <td>
+                    <td data-label="Firma">
                       <strong>{row.name}</strong>
                       {!row.published && (
                         <span className="text-muted small"> · yayında değil</span>
                       )}
                     </td>
                     {COLUMNS.map((column) => (
-                      <td key={column.kind}>{numberFormat.format(row.counts[column.kind])}</td>
+                      <td key={column.kind} data-label={column.short}>
+                        {numberFormat.format(row.counts[column.kind])}
+                      </td>
                     ))}
-                    <td>
+                    <td data-label="Toplam etkileşim">
                       <strong>{numberFormat.format(row.total)}</strong>
                     </td>
                   </tr>

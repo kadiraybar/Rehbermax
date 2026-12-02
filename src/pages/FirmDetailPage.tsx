@@ -35,6 +35,7 @@ import {
   locationOriginSafe,
   seoPath,
 } from "../lib/seo";
+import { brandOgImage, firmOgDescription, firmOgTitle } from "../lib/seoBuild";
 
 /*
  * FİRMA PROFİLİ — profesyonel işletme profili
@@ -188,6 +189,9 @@ export default function FirmDetailPage() {
       description={`${company.name} — ${category?.name ?? ""}, ${locationText}.${
         hasHours ? (open ? " Şu an açık." : " Şu an kapalı.") : ""
       }${company.phone ? ` Telefon: ${company.phone}` : ""}`}
+      ogTitle={firmOgTitle(company, city?.name)}
+      ogDescription={firmOgDescription(company, category?.name, city?.name)}
+      ogImage={brandOgImage(locationOriginSafe(), brand)}
       canonicalPath={canonicalPath}
       jsonLd={jsonLd}
     >
@@ -399,6 +403,27 @@ export default function FirmDetailPage() {
               </section>
             )}
 
+            {/* Hakkında — açıklama gerçek bir bölüm olarak gösterilir. Metin
+                boşsa bölüm çizilmez (boş başlık/boş paragraf üretilmez). */}
+            {company.description.trim() && (
+              <section className="firm-card" aria-labelledby="firm-about">
+                <h2 className="firm-card__title" id="firm-about">
+                  Hakkında
+                </h2>
+                <div>
+                  {company.description
+                    .split(/\n{2,}/)
+                    .map((paragraph) => paragraph.trim())
+                    .filter(Boolean)
+                    .map((paragraph, index) => (
+                      <p className="firm-about" key={`firm-about-${index}`}>
+                        {paragraph}
+                      </p>
+                    ))}
+                </div>
+              </section>
+            )}
+
             {hasHours && (
               <section className="firm-card" aria-labelledby="firm-hours">
                 <div className="firm-card__head">
@@ -600,7 +625,9 @@ export default function FirmDetailPage() {
               <div className="firm-share__actions">
                 <a
                   className="firm-share__btn"
-                  href={`https://wa.me/?text=${encodeURIComponent(`${company.name} — ${shareUrl}`)}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `${company.name} | ${brand.name}\n${shareUrl}`,
+                  )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -620,7 +647,13 @@ export default function FirmDetailPage() {
                     type="button"
                     className="firm-share__btn"
                     onClick={() =>
-                      navigator.share({ title: company.name, url: shareUrl }).catch(() => undefined)
+                      navigator
+                        .share({
+                          title: company.name,
+                          text: `${company.name} | ${brand.name}`,
+                          url: shareUrl,
+                        })
+                        .catch(() => undefined)
                     }
                   >
                     <Share2 size={16} strokeWidth={1.9} aria-hidden="true" />

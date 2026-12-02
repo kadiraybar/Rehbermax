@@ -142,19 +142,19 @@ export default function AdminAudit() {
             <tbody>
               {filtered.map((entry) => (
                 <tr key={entry.id}>
-                  <td className="small text-muted" style={{ whiteSpace: "nowrap" }}>
+                  <td data-label="Tarih" className="small text-muted" style={{ whiteSpace: "nowrap" }}>
                     {formatDateTime(entry.at)}
                   </td>
-                  <td>
+                  <td data-label="Eylem">
                     <Badge tone="blue">{auditActionLabels[entry.action] ?? entry.action}</Badge>
                   </td>
-                  <td>
+                  <td data-label="Özet">
                     <span className="adm-list__title">{entry.summary}</span>
                     {entry.detail && entry.detail !== "{}" && (
                       <div className="adm-detail">{entry.detail}</div>
                     )}
                   </td>
-                  <td className="small">
+                  <td data-label="Aktör" className="small">
                     {ROLE_LABEL[entry.actorRole] ?? entry.actorRole}
                     {entry.actorId && (
                       <div className="text-muted small" style={{ overflowWrap: "anywhere" }}>

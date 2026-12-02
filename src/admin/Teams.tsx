@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Users } from "lucide-react";
+import { ChevronRight, Pencil, Users } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
-import { StaffTabs } from "./StaffTabs";
+import { EarningsInfo } from "./EarningsInfo";
+import { StaffTabs } from "./PageTabs";
 import { Badge, EmptyState, ErrorBanner } from "../components/ui";
 import { useActor } from "../lib/auth";
 import { useLiveDataRevision } from "../lib/liveData";
@@ -16,6 +17,7 @@ import {
   listTeamJoinApplications,
   listTeams,
   rejectTeamJoinApplication,
+  renameTeam,
   setRepTeam,
   updateSettings,
 } from "../lib/repo";
@@ -38,6 +40,8 @@ export default function AdminTeams() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
 
   const teams = listTeams(actor);
   const reps = listReps(actor);
@@ -81,6 +85,8 @@ export default function AdminTeams() {
       {error && <ErrorBanner message={error} />}
       {saved && <div className="info-banner">Güncellendi.</div>}
 
+      <EarningsInfo />
+
       <section className="staff-section">
         <div className="staff-section__head">
           <h2>Ekipler ({teams.length})</h2>
@@ -110,26 +116,95 @@ export default function AdminTeams() {
                 members.map((rep) => rep.id),
                 "all",
               );
+              const isEditing = editingId === team.id;
               return (
-                <Link key={team.id} to={`/yonetim/ekipler/${team.id}`} className="team-card">
+                <div key={team.id} className="team-card">
                   <div className="team-card__head">
                     <span className="team-card__icon" aria-hidden="true">
                       <Users size={17} strokeWidth={1.9} />
                     </span>
-                    <div className="team-card__title">
-                      <h3>{team.name}</h3>
-                      <p>Lider: {leader?.name ?? "—"}</p>
-                    </div>
-                    <ChevronRight
-                      className="team-card__chevron"
-                      size={17}
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
+                    {isEditing ? (
+                      <form
+                        className="team-card__editform"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void (async () => {
+                            setError(null);
+                            setSaved(false);
+                            setBusyId(team.id);
+                            try {
+                              await renameTeam(team.id, editName, actor);
+                              setSaved(true);
+                              setEditingId(null);
+                            } catch (err) {
+                              setError(
+                                err instanceof Error ? err.message : "İşlem başarısız.",
+                              );
+                            } finally {
+                              setBusyId(null);
+                            }
+                          })();
+                        }}
+                      >
+                        <input
+                          className="input"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          aria-label="Yeni ekip adı"
+                          maxLength={60}
+                          autoFocus
+                        />
+                        <button
+                          type="submit"
+                          className="btn btn--sm btn--primary"
+                          disabled={busyId === team.id || !editName.trim()}
+                        >
+                          {busyId === team.id ? "Kaydediliyor…" : "Kaydet"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--sm btn--ghost"
+                          onClick={() => setEditingId(null)}
+                        >
+                          İptal
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="team-card__title">
+                          <h3>
+                            <Link to={`/yonetim/ekipler/${team.id}`}>{team.name}</Link>
+                          </h3>
+                          <p>Lider: {leader?.name ?? "—"}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="team-card__edit"
+                          aria-label={`${team.name} adını düzenle`}
+                          title="Ekip adını düzenle"
+                          onClick={() => {
+                            setEditName(team.name);
+                            setEditingId(team.id);
+                          }}
+                        >
+                          <Pencil size={14} strokeWidth={1.9} aria-hidden="true" />
+                        </button>
+                        <Link
+                          to={`/yonetim/ekipler/${team.id}`}
+                          className="team-card__chevron"
+                          aria-label={`${team.name} detayını aç`}
+                        >
+                          <ChevronRight size={17} strokeWidth={2} aria-hidden="true" />
+                        </Link>
+                      </>
+                    )}
                   </div>
                   <div className="team-card__meta">
-                    <span>
-                      {members.length}/{capacity} kişi
+                    <span
+                      className={`team-card__cap${members.length >= capacity ? " is-full" : ""}`}
+                    >
+                      {members.length} / {capacity} kişi
+                      {members.length >= capacity ? " · kapasite dolu" : ""}
                     </span>
                     <span>Kuruluş {formatDate(team.createdAt)}</span>
                   </div>
@@ -145,7 +220,7 @@ export default function AdminTeams() {
                       <em>{formatTRY(total.amount)}</em>
                     </div>
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>
@@ -186,18 +261,39 @@ export default function AdminTeams() {
                 {joinApps.map((app) => {
                   const rep = reps.find((r) => r.id === app.repId);
                   const team = teams.find((t) => t.id === app.teamId);
+                  const memberCount = team
+                    ? reps.filter((r) => r.teamId === team.id).length
+                    : 0;
+                  // Kapasite doluysa onay butonu açılmaz (sunucu da yeniden doğrular).
+                  const full = !!team && memberCount + 1 > capacity;
                   return (
                     <tr key={app.id}>
-                      <td>
-                        <strong>{rep?.name ?? "—"}</strong>
+                      <td data-label="Personel">
+                        <Link to="/yonetim/temsilciler">
+                          <strong>{rep?.name ?? "—"}</strong>
+                        </Link>
                         <div className="text-muted small">{rep?.code ?? ""}</div>
                       </td>
-                      <td>{team?.name ?? "Ekip bulunamadı"}</td>
-                      <td className="small">{formatDate(app.createdAt)}</td>
-                      <td>
+                      <td data-label="Talep edilen ekip">
+                        {team ? (
+                          <Link to={`/yonetim/ekipler/${team.id}`}>{team.name}</Link>
+                        ) : (
+                          "Ekip bulunamadı"
+                        )}
+                        <div className="text-muted small">
+                          {memberCount} / {capacity} kişi
+                          {full && (
+                            <span className="badge-warn"> · kapasite dolu</span>
+                          )}
+                        </div>
+                      </td>
+                      <td data-label="Başvuru tarihi" className="small">
+                        {formatDate(app.createdAt)}
+                      </td>
+                      <td data-label="Durum">
                         <JoinStatusBadge status={app.status} />
                       </td>
-                      <td>
+                      <td data-label="İşlem" className="actions-cell">
                         {app.status !== "beklemede" ? (
                           <span className="text-muted small">
                             {app.decidedAt ? formatDate(app.decidedAt) : "—"}
@@ -207,7 +303,12 @@ export default function AdminTeams() {
                             <button
                               className="btn btn--sm btn--primary"
                               type="button"
-                              disabled={busyId === app.id}
+                              disabled={busyId === app.id || full}
+                              title={
+                                full
+                                  ? `Kapasite dolu: ${memberCount}/${capacity} kişi — onaylanamaz`
+                                  : undefined
+                              }
                               onClick={() =>
                                 void runJoin(app.id, () => approveTeamJoinApplication(app.id, actor))
                               }
@@ -230,6 +331,11 @@ export default function AdminTeams() {
                             >
                               Reddet
                             </button>
+                            {full && (
+                              <span className="badge-warn" role="status">
+                                Kapasite dolu ({memberCount}/{capacity})
+                              </span>
+                            )}
                           </span>
                         )}
                       </td>
@@ -260,9 +366,11 @@ export default function AdminTeams() {
             <tbody>
               {reps.map((rep) => (
                 <tr key={rep.id}>
-                  <td>{rep.name}</td>
-                  <td>{rep.code}</td>
-                  <td>
+                  <td data-label="Personel">
+                    <Link to="/yonetim/temsilciler">{rep.name}</Link>
+                  </td>
+                  <td data-label="Kod">{rep.code}</td>
+                  <td data-label="Ekip">
                     <select
                       aria-label={`${rep.name} ekip bağlantısı`}
                       value={rep.teamId ?? ""}

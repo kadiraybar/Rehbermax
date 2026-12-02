@@ -1,23 +1,21 @@
-import { useState, type FormEvent } from "react";
-import { Eye, PenLine, Ticket } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Eye, PenLine, Phone, Plus, Power, Ticket, Users } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
-import { StaffTabs } from "./StaffTabs";
+import { StaffTabs } from "./PageTabs";
 import { Badge, EmptyState, ErrorBanner, Field, StatCard } from "../components/ui";
 import { FirmIdentity } from "../components/FirmList";
 import { useActor } from "../lib/auth";
 import { useLiveDataRevision } from "../lib/liveData";
-import { formatDate } from "../lib/format";
-import { isSupabaseConfigured, supabase } from "../lib/supabase";
-import { loadSnapshot } from "../lib/dataSource";
+import { formatDate, formatTRY } from "../lib/format";
 import {
-  applySnapshot,
   createReferralCode,
-  createRep,
   getCityById,
   listCategories,
   listCompanies,
   listReps,
   listSales,
+  listTeams,
   updateRep,
 } from "../lib/repo";
 import { summarizeSales } from "../lib/teamSales";
@@ -28,26 +26,45 @@ export default function AdminRepsPage() {
 }
 
 type EditForm = { name: string; phone: string; status: "aktif" | "pasif" };
+type StatusFilter = "all" | "aktif" | "pasif";
+type SortKey = "name" | "period" | "total";
+type PeriodKey = "month" | "year" | "all";
+
+const PERIOD_LABEL: Record<PeriodKey, string> = {
+  month: "Bu ay",
+  year: "Bu yıl",
+  all: "Tüm zamanlar",
+};
+
+const SORT_LABEL: Record<SortKey, string> = {
+  name: "Ada göre",
+  period: "Dönem satışına göre",
+  total: "Toplam satışa göre",
+};
+
+/** Türkçe küçük harfe duyarlı arama (İ/ı çiftini doğru eşler). */
+function normalize(value: string): string {
+  return value.toLocaleLowerCase("tr").trim();
+}
 
 function AdminReps() {
   useLiveDataRevision();
   const actor = useActor();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [commission, setCommission] = useState("");
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<EditForm | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [, setTick] = useState(0);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [teamFilter, setTeamFilter] = useState("all");
+  const [sort, setSort] = useState<SortKey>("name");
+  const [period, setPeriod] = useState<PeriodKey>("month");
 
   const reps = listReps(actor);
   const companies = listCompanies({ includeUnpublished: true });
   const sales = listSales(actor);
   const categories = listCategories();
+  const teams = listTeams(actor);
 
   function run(fn: () => void) {
     setError(null);
@@ -72,281 +89,389 @@ function AdminReps() {
     });
   }
 
-  function clearNewStaff() {
-    setName("");
-    setPhone("");
-    setEmail("");
-    setPassword("");
-    setCommission("");
-  }
+  const rows = useMemo(
+    () =>
+      reps.map((rep) => ({
+        rep,
+        periodSales: summarizeSales(sales, [rep.id], period),
+        totalSales: summarizeSales(sales, [rep.id], "all"),
+        monthSales: summarizeSales(sales, [rep.id], "month"),
+      })),
+    [reps, sales, period],
+  );
 
-  async function createStaff(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const fullName = name.trim();
-    const parts = fullName.split(/\s+/);
-    if (parts.length < 2) {
-      setError("Ad ve soyadı birlikte girin.");
-      return;
-    }
-    if (!isSupabaseConfigured || !supabase) {
-      // Demo modda auth hesabı oluşturulamaz; yalnız yerel personel kaydı açılır.
-      run(() => {
-        const rep = createRep(fullName, phone, actor);
-        if (commission !== "") {
-          updateRep(rep.id, { customCommissionRate: Number(commission) }, actor);
-        }
-        clearNewStaff();
-      });
-      return;
-    }
-    setCreating(true);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Oturum bulunamadı; yeniden giriş yapın.");
-      const res = await fetch("/api/admin-create-user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          firstName: parts[0],
-          lastName: parts.slice(1).join(" "),
-          phone,
-          email,
-          password,
-          customCommissionRate: commission === "" ? null : Number(commission),
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) throw new Error(body.message || "Personel oluşturulamadı.");
-      const { db } = await loadSnapshot();
-      applySnapshot(db);
-      setTick((tick) => tick + 1);
-      clearNewStaff();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Personel oluşturulamadı.");
-    } finally {
-      setCreating(false);
-    }
+  const activeCount = reps.filter((rep) => rep.status === "aktif").length;
+  const inTeamCount = reps.filter((rep) => rep.teamId).length;
+  const periodTotal = rows.reduce((sum, row) => sum + row.periodSales.amount, 0);
+  const periodCount = rows.reduce((sum, row) => sum + row.periodSales.count, 0);
+  const allTotal = rows.reduce((sum, row) => sum + row.totalSales.amount, 0);
+  const allCount = rows.reduce((sum, row) => sum + row.totalSales.count, 0);
+
+  const visible = rows
+    .filter(({ rep }) => {
+      if (statusFilter !== "all" && rep.status !== statusFilter) return false;
+      if (teamFilter === "none" && rep.teamId) return false;
+      if (teamFilter !== "all" && teamFilter !== "none" && rep.teamId !== teamFilter) return false;
+      const needle = normalize(query);
+      if (!needle) return true;
+      return (
+        normalize(rep.name).includes(needle) ||
+        normalize(rep.code).includes(needle) ||
+        normalize(rep.phone ?? "").includes(needle)
+      );
+    })
+    .sort((a, b) => {
+      if (sort === "period") return b.periodSales.amount - a.periodSales.amount;
+      if (sort === "total") return b.totalSales.amount - a.totalSales.amount;
+      return a.rep.name.localeCompare(b.rep.name, "tr");
+    });
+
+  const filtersActive =
+    query.trim() !== "" || statusFilter !== "all" || teamFilter !== "all" || sort !== "name";
+
+  function resetFilters() {
+    setQuery("");
+    setStatusFilter("all");
+    setTeamFilter("all");
+    setSort("name");
   }
 
   return (
-    <div className="panel-content staff-page">
+    <div className="panel-content staff-page reps-page">
       <PanelHead
         title="Personel"
         desc="Temsilci kadrosu, durumları ve satış performansı."
+        action={
+          <Link className="btn btn--primary" to="/yonetim/personel-ekle">
+            <Plus size={15} strokeWidth={2.1} aria-hidden="true" />
+            Personel ekle
+          </Link>
+        }
       />
       <StaffTabs />
       {error && <ErrorBanner message={error} />}
 
-      <section className="card card__pad mb-14 reps-create">
-        <div className="reps-create__head">
-          <h2 className="reps-create__title">Personel ekle</h2>
-          <p className="text-muted small reps-create__hint">
-            {isSupabaseConfigured
-              ? "Hesap Supabase Auth üzerinde açılır; personel e-posta veya telefonla giriş yapabilir."
-              : "Demo mod: hesap yalnızca yerel olarak oluşturulur, giriş yapılamaz."}
-          </p>
-        </div>
-        <form className="reps-form" onSubmit={createStaff}>
-          <Field label="Ad soyad" required>
-            <input value={name} onChange={(e) => setName(e.target.value)} required />
-          </Field>
-          <Field label="Telefon" required>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="0555 000 00 00"
-              required
-            />
-          </Field>
-          <Field label="E-posta" required>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="personel@ornek.com"
-              autoComplete="off"
-              required={isSupabaseConfigured}
-            />
-          </Field>
-          <Field label="İlk giriş şifresi" required={isSupabaseConfigured} hint="En az 6 karakter.">
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
-              autoComplete="new-password"
-              required={isSupabaseConfigured}
-            />
-          </Field>
-          <Field label="Komisyon oranı (%)">
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              value={commission}
-              onChange={(e) => setCommission(e.target.value)}
-              placeholder="Genel"
-            />
-          </Field>
-          <div className="reps-form__actions">
-            <button className="btn btn--primary" type="submit" disabled={creating}>
-              {creating ? "Oluşturuluyor…" : "Personel oluştur"}
-            </button>
+      <div className="stats-grid reps-summary">
+        <StatCard
+          label="Kadro"
+          value={reps.length}
+          hint={`${activeCount} aktif · ${reps.length - activeCount} pasif`}
+          icon={<Users size={18} strokeWidth={1.9} aria-hidden="true" />}
+        />
+        <StatCard
+          label={`${PERIOD_LABEL[period]} satış`}
+          value={formatTRY(periodTotal)}
+          hint={`${periodCount} kesinleşmiş satış`}
+          tone="primary"
+        />
+        <StatCard
+          label="Ekipte"
+          value={inTeamCount}
+          hint={`${reps.length - inTeamCount} personel ekipte değil`}
+        />
+        <StatCard
+          label="Toplam satış"
+          value={formatTRY(allTotal)}
+          hint={`${allCount} kesinleşmiş satış`}
+        />
+      </div>
+
+      {reps.length > 0 && (
+        <div className="adm-filterbar reps-toolbar">
+          <div className="adm-filtergrid reps-toolbar__grid">
+            <label className="adm-filter reps-toolbar__search">
+              <span>Personel ara</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ad, personel kodu veya telefon…"
+              />
+            </label>
+            <label className="adm-filter">
+              <span>Durum</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              >
+                <option value="all">Tümü</option>
+                <option value="aktif">Aktif</option>
+                <option value="pasif">Pasif</option>
+              </select>
+            </label>
+            <label className="adm-filter">
+              <span>Ekip</span>
+              <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}>
+                <option value="all">Tüm ekipler</option>
+                <option value="none">Ekipte değil</option>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="adm-filter">
+              <span>Sıralama</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                  <option key={key} value={key}>
+                    {SORT_LABEL[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="adm-filter">
+              <span>Satış dönemi</span>
+              <div className="adm-seg" role="group" aria-label="Satış dönemi">
+                {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={period === key ? "is-active" : ""}
+                    aria-pressed={period === key}
+                    onClick={() => setPeriod(key)}
+                  >
+                    {PERIOD_LABEL[key]}
+                  </button>
+                ))}
+              </div>
+            </label>
           </div>
-        </form>
-      </section>
+          <div className="adm-filterbar__foot">
+            <span>
+              {visible.length} / {reps.length} personel gösteriliyor
+            </span>
+            {filtersActive && (
+              <button className="btn btn--sm btn--ghost" type="button" onClick={resetFilters}>
+                Filtreleri temizle
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {reps.length === 0 ? (
         <EmptyState
           title="Personel yok"
-          description="Yukarıdaki formdan ilk personeli ekleyin."
+          description="Kadroya ilk personeli eklemek için personel oluşturma sayfasını kullanın."
+          action={
+            <Link className="btn btn--primary" to="/yonetim/personel-ekle">
+              <Plus size={15} strokeWidth={2.1} aria-hidden="true" />
+              Personel ekle
+            </Link>
+          }
+        />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          title="Eşleşen personel yok"
+          description="Arama metnini veya filtreleri değiştirerek tekrar deneyin."
+          action={
+            <button className="btn btn--primary" type="button" onClick={resetFilters}>
+              Filtreleri temizle
+            </button>
+          }
         />
       ) : (
-        <div className="staff-grid">
-          {reps.map((rep) => {
-            const monthSales = summarizeSales(sales, [rep.id], "month");
-            const totalSales = summarizeSales(sales, [rep.id], "all");
+        <div className="staff-grid reps-grid">
+          {visible.map(({ rep, periodSales, totalSales, monthSales }) => {
+            const team = rep.teamId ? teams.find((t) => t.id === rep.teamId) : undefined;
+            const teamLeader = team ? reps.find((r) => r.id === team.leaderRepId) : undefined;
             const wide = editingId === rep.id || detailId === rep.id;
+            const secondary =
+              period === "all"
+                ? { label: "Bu ay", summary: monthSales }
+                : { label: "Toplam", summary: totalSales };
             const initials = rep.name
               .split(/\s+/)
               .slice(0, 2)
               .map((part) => part[0]?.toLocaleUpperCase("tr"))
               .join("");
             return (
-        <article
-          className={`card card__pad reps-card staff-card${wide ? " staff-card--wide" : ""}`}
-          key={rep.id}
-        >
-          <div className="staff-card__head">
-            <span className="staff-avatar" aria-hidden="true">
-              {initials}
-            </span>
-            <div className="staff-card__id">
-              <h3 className="reps-card__title">
-                <span className="reps-card__name">{rep.name}</span>
-                <Badge tone="blue">{rep.code}</Badge>
-                <Badge tone={rep.status === "aktif" ? "green" : "gray"}>
-                  {rep.status === "aktif" ? "Aktif" : "Pasif"}
-                </Badge>
-              </h3>
-              <span className="text-muted small">{rep.phone || "Telefon yok"}</span>
-            </div>
-          </div>
-
-          <div className="staff-card__stats">
-            <div>
-              <span>Bu ay</span>
-              <strong>{monthSales.count} satış</strong>
-            </div>
-            <div>
-              <span>Toplam</span>
-              <strong>{totalSales.count} satış</strong>
-            </div>
-          </div>
-
-          {editingId === rep.id && form ? (
-            <div className="reps-edit">
-              <div className="reps-form">
-                <Field label="Ad soyad" required>
-                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-                </Field>
-                <Field label="Telefon">
-                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                </Field>
-                <Field label="Durum">
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value as EditForm["status"] })}
-                  >
-                    <option value="aktif">Aktif</option>
-                    <option value="pasif">Pasif</option>
-                  </select>
-                </Field>
-              </div>
-              <div className="reps-actions">
-                <button className="btn btn--primary" type="button" onClick={() => saveEdit(rep.id)}>
-                  Kaydet
-                </button>
-                <button
-                  className="btn btn--sm btn--ghost"
-                  type="button"
-                  onClick={() => {
-                    setEditingId(null);
-                    setForm(null);
-                  }}
-                >
-                  İptal
-                </button>
-                <span className="text-muted small reps-actions__note">
-                  Personel kodu ({rep.code}) ve giriş bilgileri değişmez.
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="reps-actions">
-              <button className="btn btn--sm" onClick={() => startEdit(rep)}>
-                <PenLine size={15} strokeWidth={1.9} aria-hidden="true" />
-                Düzenle
-              </button>
-              <button className="btn btn--sm btn--ghost" onClick={() => setDetailId(detailId === rep.id ? null : rep.id)}>
-                <Eye size={15} strokeWidth={1.9} aria-hidden="true" />
-                {detailId === rep.id ? "Detayı kapat" : "Detay"}
-              </button>
-              <button
-                className="btn btn--sm"
-                onClick={() =>
-                  run(() =>
-                    updateRep(
-                      rep.id,
-                      { status: rep.status === "aktif" ? "pasif" : "aktif" },
-                      actor,
-                    ),
-                  )
-                }
+              <article
+                className={`card reps-tile${wide ? " reps-tile--wide" : ""}`}
+                key={rep.id}
               >
-                {rep.status === "aktif" ? "Pasife al" : "Aktife al"}
-              </button>
-              <button className="btn btn--sm btn--ghost" onClick={() => run(() => createReferralCode(rep.id, actor))}>
-                <Ticket size={15} strokeWidth={1.9} aria-hidden="true" />
-                Referans kodu üret
-              </button>
-              <label className="reps-rate">
-                Komisyon
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  max={100}
-                  placeholder="Genel"
-                  defaultValue={rep.customCommissionRate ?? ""}
-                  onBlur={(e) =>
-                    run(() =>
-                      updateRep(
-                        rep.id,
-                        { customCommissionRate: e.target.value === "" ? undefined : Number(e.target.value) },
-                        actor,
-                      ),
-                    )
-                  }
-                />
-                <span aria-hidden="true">%</span>
-              </label>
-            </div>
-          )}
+                <div className="reps-tile__top">
+                  <span
+                    className={`reps-tile__avatar is-${rep.status}`}
+                    aria-hidden="true"
+                  >
+                    {initials}
+                  </span>
+                  <div className="reps-tile__id">
+                    <h3 className="reps-tile__name" title={rep.name}>
+                      {rep.name}
+                    </h3>
+                    <div className="reps-tile__meta">
+                      <span className="reps-tile__code">{rep.code}</span>
+                      <span className="reps-tile__phone">
+                        <Phone size={12} strokeWidth={2} aria-hidden="true" />
+                        {rep.phone || "Telefon yok"}
+                      </span>
+                    </div>
+                  </div>
+                  <span className={`reps-tile__state is-${rep.status}`}>
+                    {rep.status === "aktif" ? "Aktif" : "Pasif"}
+                  </span>
+                </div>
 
-          {detailId === rep.id && (
-            <RepDetail
-              companies={companies.filter((company) => company.repId === rep.id)}
-              sales={sales}
-              categories={categories}
-            />
-          )}
-        </article>
+                <div className="reps-tile__team">
+                  <Users size={13} strokeWidth={2} aria-hidden="true" />
+                  {team ? (
+                    <Link to={`/yonetim/ekipler/${team.id}`} title={`${team.name} detayını aç`}>
+                      {team.name}
+                    </Link>
+                  ) : (
+                    <span className="reps-tile__team-none">Ekipte değil</span>
+                  )}
+                  {team && teamLeader && (
+                    <span className="reps-tile__leader">Lider: {teamLeader.name}</span>
+                  )}
+                </div>
+
+                <div className="reps-tile__figures">
+                  <div className="reps-tile__figure is-primary">
+                    <span>{PERIOD_LABEL[period]}</span>
+                    <strong>{formatTRY(periodSales.amount)}</strong>
+                    <em>{periodSales.count} satış</em>
+                  </div>
+                  <div className="reps-tile__figure">
+                    <span>{secondary.label}</span>
+                    <strong>{formatTRY(secondary.summary.amount)}</strong>
+                    <em>{secondary.summary.count} satış</em>
+                  </div>
+                  <label className="reps-tile__figure reps-tile__figure--rate">
+                    <span>Komisyon</span>
+                    <span className="reps-tile__rate">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        placeholder="Genel"
+                        aria-label={`${rep.name} komisyon oranı`}
+                        defaultValue={rep.customCommissionRate ?? ""}
+                        onBlur={(e) =>
+                          run(() =>
+                            updateRep(
+                              rep.id,
+                              {
+                                customCommissionRate:
+                                  e.target.value === "" ? undefined : Number(e.target.value),
+                              },
+                              actor,
+                            ),
+                          )
+                        }
+                      />
+                      <i aria-hidden="true">%</i>
+                    </span>
+                  </label>
+                </div>
+
+                {editingId === rep.id && form ? (
+                  <div className="reps-edit">
+                    <div className="reps-form">
+                      <Field label="Ad soyad" required>
+                        <input
+                          value={form.name}
+                          onChange={(e) => setForm({ ...form, name: e.target.value })}
+                          required
+                        />
+                      </Field>
+                      <Field label="Telefon">
+                        <input
+                          value={form.phone}
+                          onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Durum">
+                        <select
+                          value={form.status}
+                          onChange={(e) =>
+                            setForm({ ...form, status: e.target.value as EditForm["status"] })
+                          }
+                        >
+                          <option value="aktif">Aktif</option>
+                          <option value="pasif">Pasif</option>
+                        </select>
+                      </Field>
+                    </div>
+                    <div className="reps-actions">
+                      <button
+                        className="btn btn--primary btn--sm"
+                        type="button"
+                        onClick={() => saveEdit(rep.id)}
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        className="btn btn--sm btn--ghost"
+                        type="button"
+                        onClick={() => {
+                          setEditingId(null);
+                          setForm(null);
+                        }}
+                      >
+                        İptal
+                      </button>
+                      <span className="text-muted small reps-actions__note">
+                        Personel kodu ({rep.code}) ve giriş bilgileri değişmez.
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="reps-actions reps-tile__actions">
+                    <button className="btn btn--sm" type="button" onClick={() => startEdit(rep)}>
+                      <PenLine size={15} strokeWidth={1.9} aria-hidden="true" />
+                      Düzenle
+                    </button>
+                    <button
+                      className="btn btn--sm btn--ghost"
+                      type="button"
+                      aria-expanded={detailId === rep.id}
+                      onClick={() => setDetailId(detailId === rep.id ? null : rep.id)}
+                    >
+                      <Eye size={15} strokeWidth={1.9} aria-hidden="true" />
+                      {detailId === rep.id ? "Kapat" : "Detay"}
+                    </button>
+                    <button
+                      className="btn btn--sm btn--ghost reps-tile__iconbtn"
+                      type="button"
+                      title={rep.status === "aktif" ? "Pasife al" : "Aktife al"}
+                      aria-label={`${rep.name}: ${rep.status === "aktif" ? "pasife al" : "aktife al"}`}
+                      onClick={() =>
+                        run(() =>
+                          updateRep(
+                            rep.id,
+                            { status: rep.status === "aktif" ? "pasif" : "aktif" },
+                            actor,
+                          ),
+                        )
+                      }
+                    >
+                      <Power size={15} strokeWidth={1.9} aria-hidden="true" />
+                    </button>
+                    <button
+                      className="btn btn--sm btn--ghost reps-tile__iconbtn"
+                      type="button"
+                      title="Referans kodu üret"
+                      aria-label={`${rep.name} için referans kodu üret`}
+                      onClick={() => run(() => createReferralCode(rep.id, actor))}
+                    >
+                      <Ticket size={15} strokeWidth={1.9} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {detailId === rep.id && (
+                  <RepDetail
+                    companies={companies.filter((company) => company.repId === rep.id)}
+                    sales={sales}
+                    categories={categories}
+                  />
+                )}
+              </article>
             );
           })}
         </div>

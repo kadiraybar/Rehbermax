@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Building2, History, Target, Trash2 } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
+import { FirmTabs } from "./PageTabs";
 import { CompanyForm } from "./Companies";
 import { Badge, EmptyState, ErrorBanner, Field } from "../components/ui";
 import {
@@ -54,6 +55,7 @@ export default function AdminLeads() {
         title="Adaylar"
         desc="Temsilcilerin sahadan topladığı firma adayları ve görüşme kayıtları."
       />
+      <FirmTabs />
       <LeadBoard actor={actor} />
     </div>
   );

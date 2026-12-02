@@ -2445,10 +2445,16 @@ textarea {
 }
 
 .firm-about {
+  margin: 0;
   font-size: 0.95rem;
   line-height: 1.75;
   color: var(--text);
   overflow-wrap: anywhere;
+}
+
+/* Açıklama paragrafları arasında nefes; boşluk tek yerden yönetilir. */
+.firm-about + .firm-about {
+  margin-top: 10px;
 }
 
 /* ---------- Fotoğraf galerisi (yalnız gerçek görseller) ---------- */

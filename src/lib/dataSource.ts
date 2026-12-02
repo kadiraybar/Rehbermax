@@ -156,6 +156,11 @@ export function companyToRow(c: Company): Record<string, unknown> {
     website: c.website ?? null,
     socials: c.socials ?? {},
     description: c.description ?? "",
+    // 0022: içerik kaynağı + doğrulanmış hizmetler. Kolonlar migration ile
+    // eklenir; migration UYGULANMADAN yazım hata verir (sessiz kayıp yok).
+    description_source: c.descriptionSource ?? "manual",
+    description_generated_at: c.descriptionGeneratedAt ?? null,
+    services: Array.isArray(c.services) ? c.services : [],
     images: c.images?.length ? c.images : [],
     hours: c.hours ?? {},
     featured: Boolean(c.featured),
@@ -189,6 +194,17 @@ export function companyFromRow(row: Record<string, unknown>): Company {
     website: sopt(row, "website"),
     socials: (row["socials"] as Company["socials"]) ?? {},
     description: sv(row, "description"),
+    // Varsayılan (manual, boş hizmet listesi) alanlar nesneye yazılmaz; böylece
+    // demo/seed kayıtlarıyla yuvarlak yol eşitliği korunur.
+    ...(row["description_source"] === "generated"
+      ? {
+          descriptionSource: "generated" as const,
+          descriptionGeneratedAt: sopt(row, "description_generated_at"),
+        }
+      : {}),
+    ...(Array.isArray(row["services"]) && (row["services"] as string[]).length
+      ? { services: row["services"] as string[] }
+      : {}),
     images: (row["images"] as string[]) ?? [],
     hours: (row["hours"] as Company["hours"]) ?? { weekday: "", saturday: "", sunday: "" },
     featured: Boolean(row["featured"]),

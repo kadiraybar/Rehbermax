@@ -28,6 +28,9 @@ export interface City {
   districts: string[];
 }
 
+/** Açıklamanın kaynağı (0022): elle yazım veya içerik motoru önerisi. */
+export type CompanyDescriptionSource = "manual" | "generated";
+
 export interface CompanyHours {
   weekday: string;
   saturday: string;
@@ -55,6 +58,19 @@ export interface Company {
     source?: string;
   };
   description: string;
+  /**
+   * Açıklamanın kaynağı (0022): `manual` = elle yazıldı (varsayılan),
+   * `generated` = içerik motoru önerisi yönetici onayıyla uygulandı.
+   * Kolon yoksa (migration öncesi kayıt) undefined = manual kabul edilir.
+   */
+  descriptionSource?: "manual" | "generated";
+  /** Üretilmiş açıklamanın üretim/onay zamanı (0022); elle yazımda boş. */
+  descriptionGeneratedAt?: string;
+  /**
+   * Yöneticinin doğruladığı hizmet etiketleri (0022). İçerik motoru metne
+   * YALNIZ bu listeyi koyar; listede olmayan hizmet uydurulmaz.
+   */
+  services?: string[];
   /** Görsel yoksa kullanılan emoji rozetleri (demo görsel politikası) */
   images: string[];
   hours: CompanyHours;

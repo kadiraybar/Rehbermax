@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
+import { FirmTabs } from "./PageTabs";
 import { Badge, EmptyState, ErrorBanner, Field, InfoBanner } from "../components/ui";
 import {
   FirmFilterField,
@@ -45,6 +46,13 @@ import {
 import type { CompanyDeletionImpact, CompanyDraft } from "../lib/repo";
 import type { Company } from "../lib/types";
 import { normalizeSearch } from "../lib/slug";
+import {
+  CONTENT_ENGINE_VERSION,
+  buildCompanyContent,
+  contentEligibility,
+  normalizeServices,
+  type ContentField,
+} from "../lib/companyContent";
 import { AddressFields } from "./AddressFields";
 import CategorySelect from "../components/CategorySelect";
 import CompanyLocationMap, { type LocationPinSource } from "../components/CompanyLocationMap";
@@ -350,6 +358,7 @@ export default function AdminCompanies() {
           </div>
         }
       />
+      <FirmTabs />
 
       {error && <ErrorBanner message={error} />}
       {!error && notice && <InfoBanner>{notice}</InfoBanner>}
@@ -842,6 +851,8 @@ export function CompanyForm({
       website: "",
       socials: {},
       description: "",
+      // Doğrulanmış hizmet etiketleri — içerik motoru yalnız bunları kullanır.
+      services: [],
       featured: false,
       // GÜVENLİK: yeni firma taslak doğar; yayına alma satış + onaylı ödeme
       // guard'ından geçen updateCompany() ile yapılır.
@@ -850,6 +861,8 @@ export function CompanyForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string,string>>({});
+  /** Hizmet etiketleri serbest metin yazılır (virgülle); kayıt normalize edilir. */
+  const [servicesText, setServicesText] = useState(() => (initial?.services ?? []).join(", "));
   const actor = useActor();
   /** Seçili il adı — DB'de şehir kaydı yoksa submit sırasında oluşturulur. */
   const [addressProvince, setAddressProvince] = useState(
@@ -1013,6 +1026,22 @@ export function CompanyForm({
               onChange={(e) => setDraft({ ...draft, socials: { ...draft.socials, whatsapp: e.target.value } })}
             />
           </Field>
+          <Field
+            label="Doğrulanmış hizmetler"
+            hint="Virgülle ayırın (en fazla 6). İçerik önerisinde YALNIZ bu etiketler kullanılır; emin olmadığınız hizmeti yazmayın."
+          >
+            <input
+              value={servicesText}
+              onChange={(e) => {
+                setServicesText(e.target.value);
+                setDraft((current) => ({
+                  ...current,
+                  services: normalizeServices(e.target.value),
+                }));
+              }}
+              placeholder="Örn. yağ değişimi, fren balatası"
+            />
+          </Field>
           <div className="form-section">Firma açıklaması</div>
           <div style={{ gridColumn: "1 / -1" }}>
             <Field
@@ -1028,6 +1057,16 @@ export function CompanyForm({
                 placeholder="Firmanın hizmet ve ayırt edici özelliklerini kısaca yazın…"
               />
             </Field>
+          </div>
+          <div className="form-section">İçerik önerisi</div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <ContentAssistant
+              draft={draft}
+              existingDescription={initial?.description ?? ""}
+              categoryName={categories.find((c) => c.id === draft.categoryId)?.name ?? ""}
+              cityName={cities.find((c) => c.id === draft.cityId)?.name ?? addressProvince}
+              onApply={(text) => setDraft((current) => ({ ...current, description: text }))}
+            />
           </div>
           <div className="form-section">Çalışma saatleri ve atama</div>
           <Field label="Hafta içi saatleri">
@@ -1096,6 +1135,184 @@ export function CompanyForm({
   );
 }
 
+/* ---------- İçerik önerisi (Faz A) ---------- */
+
+const CONTENT_FIELD_LABELS: Record<ContentField, string> = {
+  name: "firma adı",
+  category: "kategori",
+  location: "konum",
+  address: "adres",
+  phone: "telefon",
+  hours: "çalışma saatleri",
+  services: "doğrulanmış hizmetler",
+};
+
+/**
+ * İçerik motoru önerisi: yalnız kayıtlı/doğrulanmış bilgilerden metin üretir,
+ * yöneticiye önizleme + düzenleme + kabul + reddetme sunar. Öneri, kullanıcı
+ * kabul edene kadar AÇIKLAMA ALANINA YAZILMAZ; forma taşındıktan sonra da
+ * kayıt ancak "Firmayı kaydet" ile olur.
+ */
+function ContentAssistant({
+  draft,
+  existingDescription,
+  categoryName,
+  cityName,
+  onApply,
+}: {
+  draft: CompanyDraft;
+  /** Kayıttaki MEVCUT açıklama — öneri bunu ezmez, yalnız uyarı gösterir. */
+  existingDescription: string;
+  categoryName: string;
+  cityName: string;
+  onApply: (text: string) => void;
+}) {
+  const [nonce, setNonce] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+  const [edited, setEdited] = useState<string | null>(null);
+
+  const proposal = useMemo(
+    () =>
+      buildCompanyContent(
+        {
+          name: draft.name,
+          categoryName,
+          cityName,
+          district: draft.district,
+          address: draft.address,
+          phone: draft.phone,
+          hours: draft.hours,
+          services: draft.services,
+          seed: `${draft.name}|${draft.phone}|${nonce}`,
+        },
+        { avoid: existingDescription.trim() ? [existingDescription] : [] },
+      ),
+    [
+      draft.name,
+      draft.phone,
+      draft.district,
+      draft.address,
+      draft.hours,
+      draft.services,
+      existingDescription,
+      categoryName,
+      cityName,
+      nonce,
+    ],
+  );
+
+  // Yeni öneri üretildiğinde önizleme metni tazelenir (kullanıcı düzenlemesi
+  // yalnız o öneri için geçerlidir).
+  useEffect(() => {
+    setEdited(proposal?.text ?? null);
+  }, [proposal?.text]);
+
+  if (dismissed) {
+    return (
+      <div className="card card__pad" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <span className="text-muted small">
+          İçerik önerisi reddedildi. Mevcut açıklama değişmedi.
+        </span>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => {
+            setDismissed(false);
+            setNonce((value) => value + 1);
+          }}
+        >
+          Yeniden göster
+        </button>
+      </div>
+    );
+  }
+
+  if (!proposal) {
+    const missing = draft.name.trim() || categoryName || draft.district
+      ? contentEligibility({
+          name: draft.name,
+          categoryName,
+          cityName,
+          district: draft.district,
+          address: draft.address,
+          phone: draft.phone,
+          hours: draft.hours,
+          services: draft.services,
+        }).missing
+      : [];
+    return (
+      <div className="card card__pad">
+        <strong>İçerik önerisi</strong>
+        <p className="text-muted small" style={{ margin: "6px 0 0" }}>
+          Bu kayıt için öneri üretilemedi; doğrulanmış veri yetersiz.
+          {missing.length
+            ? ` Eksik alanlar: ${missing.map((field) => CONTENT_FIELD_LABELS[field]).join(", ")}.`
+            : " Firma adı, kategori ve konum girildiğinde öneri hazırlanır."}
+        </p>
+      </div>
+    );
+  }
+
+  const shown = edited ?? proposal.text;
+  const used = proposal.used.filter(
+    (field) => field !== "name" && field !== "category" && field !== "location",
+  );
+
+  return (
+    <div className="card card__pad">
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <strong>İçerik önerisi</strong>
+        <Badge tone="blue">motor v{CONTENT_ENGINE_VERSION}</Badge>
+      </div>
+      <p className="text-muted small" style={{ margin: "6px 0 10px" }}>
+        Yalnız kayıtlı bilgiler kullanıldı; hizmet, deneyim veya başarı bilgisi
+        uydurulmadı. Onaylamadan açıklama değişmez.
+      </p>
+      {existingDescription.trim() && (
+        <InfoBanner>
+          Mevcut açıklama korunuyor. “Açıklamaya uygula” derseniz bu metin mevcut
+          açıklamanın yerine geçer.
+        </InfoBanner>
+      )}
+      <textarea
+        className="input"
+        rows={5}
+        value={shown}
+        onChange={(event) => setEdited(event.target.value)}
+        aria-label="İçerik önerisi önizlemesi"
+      />
+      <div className="form-row mt-14" style={{ flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          onClick={() => onApply(shown.trim())}
+          disabled={!shown.trim()}
+        >
+          {existingDescription.trim() ? "Mevcut açıklamanın yerine uygula" : "Açıklamaya uygula"}
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => setNonce((value) => value + 1)}
+        >
+          Yeniden öner
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDismissed(true)}>
+          Reddet
+        </button>
+      </div>
+      <p className="text-muted small" style={{ margin: "8px 0 0" }}>
+        Kullanılan doğrulanmış veri: {used.length ? used.map((field) => CONTENT_FIELD_LABELS[field]).join(", ") : "—"}
+        {proposal.missing.length
+          ? ` · Kayıtta yok: ${proposal.missing
+              .map((field) => CONTENT_FIELD_LABELS[field])
+              .join(", ")}`
+          : ""}
+      </p>
+    </div>
+  );
+}
+
 /* ---------- Firma düzenleme formu (satır içi) ---------- */
 function EditCompany({
   companyId,
@@ -1138,6 +1355,7 @@ function EditCompany({
     website: company.website ?? "",
     socials: company.socials ?? {},
     description: company.description,
+    services: company.services ?? [],
     hours: company.hours,
     featured: company.featured,
     repId: company.repId ?? null,

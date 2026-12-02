@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Banknote, History, Receipt, Users } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
+import { EarningsInfo } from "./EarningsInfo";
 import { EmptyState, ErrorBanner, StatCard } from "../components/ui";
 import { useActor } from "../lib/auth";
 import { useBrand } from "../brand/useBrand";
@@ -60,6 +61,56 @@ export default function AdminCommissions() {
       outstanding: acc.outstanding + row.outstanding,
     }),
     { earned: 0, paid: 0, outstanding: 0 },
+  );
+
+  // Kişi bazlı birleşik özet: kendi kazancı ve ekip başkanı primi ayrı
+  // defterlerde tutulur, burada tek satırda birleşir (ödeme girişleri aşağıdaki
+  // mevcut tablolardan aynen yapılır).
+  type PersonRow = {
+    rep: (typeof summaries)[number]["rep"];
+    ownEarned: number;
+    ownPaid: number;
+    ownOut: number;
+    teamEarned: number;
+    teamPaid: number;
+    teamOut: number;
+  };
+  const personMap = new Map<string, PersonRow>();
+  for (const row of summaries) {
+    if (!row.earned && !row.paid) continue;
+    personMap.set(row.rep.id, {
+      rep: row.rep,
+      ownEarned: row.earned,
+      ownPaid: row.paid,
+      ownOut: row.outstanding,
+      teamEarned: 0,
+      teamPaid: 0,
+      teamOut: 0,
+    });
+  }
+  for (const row of teamSummaries) {
+    if (!row.earned && !row.paid) continue;
+    const existing = personMap.get(row.leader.id);
+    if (existing) {
+      existing.teamEarned = row.earned;
+      existing.teamPaid = row.paid;
+      existing.teamOut = row.outstanding;
+    } else {
+      personMap.set(row.leader.id, {
+        rep: row.leader,
+        ownEarned: 0,
+        ownPaid: 0,
+        ownOut: 0,
+        teamEarned: row.earned,
+        teamPaid: row.paid,
+        teamOut: row.outstanding,
+      });
+    }
+  }
+  const personRows = [...personMap.values()].sort(
+    (a, b) =>
+      b.ownOut + b.teamOut - (a.ownOut + a.teamOut) ||
+      a.rep.name.localeCompare(b.rep.name, "tr"),
   );
 
   async function savePayout(repId: string) {
@@ -127,6 +178,93 @@ export default function AdminCommissions() {
         />
       </div>
 
+      <EarningsInfo />
+
+      {personRows.length > 0 && (
+        <section style={{ marginBottom: 18 }}>
+          <h2 style={{ fontSize: "0.95rem", marginBottom: 4 }}>Kişi bazlı hakediş özeti</h2>
+          <p className="text-muted small" style={{ marginBottom: 8 }}>
+            Kendi satış kazancı ile ekip başkanı primi ayrı defterlerde tutulur; özet tek satırda
+            birleşir. Ödeme girişi aşağıdaki mevcut tablolardan yapılır.
+          </p>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Kişi</th>
+                  <th>Kendi Satış Kazancı</th>
+                  <th>Ekip Başkanı Prim Kazancı</th>
+                  <th>Toplam Hakediş</th>
+                  <th>Yapılan Kısmi Ödemeler</th>
+                  <th>Kalan Bakiye</th>
+                </tr>
+              </thead>
+              <tbody>
+                {personRows.map((row) => (
+                  <tr key={row.rep.id}>
+                    <td data-label="Kişi">
+                      <strong>{row.rep.name}</strong>
+                      <div className="text-muted small">{row.rep.code}</div>
+                    </td>
+                    <td data-label="Kendi satış kazancı">{formatTRY(row.ownEarned)}</td>
+                    <td data-label="Ekip başkanı prim kazancı">
+                      {row.teamEarned > 0 ? (
+                        formatTRY(row.teamEarned)
+                      ) : (
+                        <span className="text-muted small">—</span>
+                      )}
+                    </td>
+                    <td data-label="Toplam hakediş">
+                      <strong>{formatTRY(row.ownEarned + row.teamEarned)}</strong>
+                    </td>
+                    <td data-label="Yapılan kısmi ödemeler">
+                      {formatTRY(row.ownPaid + row.teamPaid)}
+                    </td>
+                    <td data-label="Kalan bakiye">
+                      <strong>{formatTRY(row.ownOut + row.teamOut)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>
+                    <strong>Toplam</strong>
+                  </td>
+                  <td data-label="Kendi satış kazancı">
+                    <strong>
+                      {formatTRY(personRows.reduce((sum, r) => sum + r.ownEarned, 0))}
+                    </strong>
+                  </td>
+                  <td data-label="Ekip başkanı prim kazancı">
+                    <strong>
+                      {formatTRY(personRows.reduce((sum, r) => sum + r.teamEarned, 0))}
+                    </strong>
+                  </td>
+                  <td data-label="Toplam hakediş">
+                    <strong>
+                      {formatTRY(
+                        personRows.reduce((sum, r) => sum + r.ownEarned + r.teamEarned, 0),
+                      )}
+                    </strong>
+                  </td>
+                  <td data-label="Yapılan kısmi ödemeler">
+                    <strong>
+                      {formatTRY(personRows.reduce((sum, r) => sum + r.ownPaid + r.teamPaid, 0))}
+                    </strong>
+                  </td>
+                  <td data-label="Kalan bakiye">
+                    <strong>
+                      {formatTRY(personRows.reduce((sum, r) => sum + r.ownOut + r.teamOut, 0))}
+                    </strong>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      )}
+
       {summaries.length === 0 ? (
         <EmptyState
           icon={<Receipt size={30} strokeWidth={1.5} aria-hidden="true" />}
@@ -148,16 +286,16 @@ export default function AdminCommissions() {
               </tr>
             </thead>
             <tbody>
-              {summaries.map(({ rep, earned, paid, outstanding }) => (
+                              {summaries.map(({ rep, earned, paid, outstanding }) => (
                 <tr key={rep.id}>
-                  <td>
+                  <td data-label="Temsilci">
                     <strong>{rep.name}</strong>
                     <div className="text-muted small">{rep.code}</div>
                   </td>
-                  <td>{formatTRY(earned)}</td>
-                  <td>{formatTRY(paid)}</td>
-                  <td><strong>{formatTRY(outstanding)}</strong></td>
-                  <td>
+                  <td data-label="Hakediş">{formatTRY(earned)}</td>
+                  <td data-label="Ödenen">{formatTRY(paid)}</td>
+                  <td data-label="Kalan"><strong>{formatTRY(outstanding)}</strong></td>
+                  <td data-label="Ödeme tutarı">
                     <input
                       className="input"
                       type="number"
@@ -174,7 +312,7 @@ export default function AdminCommissions() {
                       disabled={outstanding <= 0 || busyRep === rep.id}
                     />
                   </td>
-                  <td>
+                  <td data-label="Banka referans no">
                     <input
                       className="input"
                       type="text"
@@ -188,7 +326,7 @@ export default function AdminCommissions() {
                       disabled={outstanding <= 0 || busyRep === rep.id}
                     />
                   </td>
-                  <td>
+                  <td data-label="İşlem" className="actions-cell">
                     <button
                       className="btn btn--sm btn--primary"
                       type="button"
@@ -221,10 +359,14 @@ export default function AdminCommissions() {
                 <tbody>
                   {payouts.map((payout) => (
                     <tr key={payout.id}>
-                      <td className="small text-muted">{formatDateTime(payout.paidAt)}</td>
-                      <td>{summaries.find((row) => row.rep.id === payout.repId)?.rep.name ?? "—"}</td>
-                      <td>{formatTRY(payout.amount)}</td>
-                      <td>{payout.referenceNo || "—"}</td>
+                      <td data-label="Tarih" className="small text-muted">
+                        {formatDateTime(payout.paidAt)}
+                      </td>
+                      <td data-label="Temsilci">
+                        {summaries.find((row) => row.rep.id === payout.repId)?.rep.name ?? "—"}
+                      </td>
+                      <td data-label="Tutar">{formatTRY(payout.amount)}</td>
+                      <td data-label="Banka referans no">{payout.referenceNo || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -284,14 +426,14 @@ export default function AdminCommissions() {
                 <tbody>
                   {filteredSummaries.map(({ leader, earned, paid, outstanding }) => (
                     <tr key={leader.id}>
-                      <td>
+                      <td data-label="Ekip lideri">
                         <strong>{leader.name}</strong>
                         <div className="text-muted small">{leader.code}</div>
                       </td>
-                      <td>{formatTRY(earned)}</td>
-                      <td>{formatTRY(paid)}</td>
-                      <td><strong>{formatTRY(outstanding)}</strong></td>
-                      <td>
+                      <td data-label="Hakediş">{formatTRY(earned)}</td>
+                      <td data-label="Ödenen">{formatTRY(paid)}</td>
+                      <td data-label="Kalan"><strong>{formatTRY(outstanding)}</strong></td>
+                      <td data-label="Ödeme tutarı">
                         <input
                           className="input"
                           type="number"
@@ -308,7 +450,7 @@ export default function AdminCommissions() {
                           disabled={outstanding <= 0 || busyLeader === leader.id}
                         />
                       </td>
-                      <td>
+                      <td data-label="Banka referans no">
                         <input
                           className="input"
                           type="text"
@@ -322,7 +464,7 @@ export default function AdminCommissions() {
                           disabled={outstanding <= 0 || busyLeader === leader.id}
                         />
                       </td>
-                      <td>
+                      <td data-label="İşlem" className="actions-cell">
                         <button
                           className="btn btn--sm btn--primary"
                           type="button"
@@ -357,12 +499,14 @@ export default function AdminCommissions() {
                 <tbody>
                   {filteredComms.map((tc) => (
                     <tr key={tc.id}>
-                      <td className="small text-muted">{formatDateTime(tc.createdAt)}</td>
-                      <td>{getRepById(tc.leaderRepId)?.name ?? "—"}</td>
-                      <td>{getRepById(tc.repId)?.name ?? "—"}</td>
-                      <td>{formatTRY(tc.baseAmount)}</td>
-                      <td>%{tc.rate}</td>
-                      <td><strong>{formatTRY(tc.amount)}</strong></td>
+                      <td data-label="Tarih" className="small text-muted">
+                        {formatDateTime(tc.createdAt)}
+                      </td>
+                      <td data-label="Ekip lideri">{getRepById(tc.leaderRepId)?.name ?? "—"}</td>
+                      <td data-label="Satışı yapan">{getRepById(tc.repId)?.name ?? "—"}</td>
+                      <td data-label="Matrah">{formatTRY(tc.baseAmount)}</td>
+                      <td data-label="Oran">%{tc.rate}</td>
+                      <td data-label="Komisyon"><strong>{formatTRY(tc.amount)}</strong></td>
                     </tr>
                   ))}
                 </tbody>
@@ -385,10 +529,12 @@ export default function AdminCommissions() {
                 <tbody>
                   {filteredTeamPayouts.map((payout) => (
                     <tr key={payout.id}>
-                      <td className="small text-muted">{formatDateTime(payout.paidAt)}</td>
-                      <td>{getRepById(payout.leaderRepId)?.name ?? "—"}</td>
-                      <td>{formatTRY(payout.amount)}</td>
-                      <td>{payout.referenceNo || "—"}</td>
+                      <td data-label="Tarih" className="small text-muted">
+                        {formatDateTime(payout.paidAt)}
+                      </td>
+                      <td data-label="Ekip lideri">{getRepById(payout.leaderRepId)?.name ?? "—"}</td>
+                      <td data-label="Tutar">{formatTRY(payout.amount)}</td>
+                      <td data-label="Banka referans no">{payout.referenceNo || "—"}</td>
                     </tr>
                   ))}
                 </tbody>

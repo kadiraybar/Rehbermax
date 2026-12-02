@@ -15,7 +15,8 @@
  */
 
 import type { Company } from "./types";
-import { DEFAULT_BRAND_ID, brandFromSiteUrl, getBrand } from "../brand/brand";
+import { DEFAULT_BRAND_ID, brandFromSiteUrl, getBrand, type Brand } from "../brand/brand";
+import type { OgImage } from "./seo";
 import { slugify } from "./slug";
 import {
   buildBreadcrumbJsonLd,
@@ -30,6 +31,12 @@ import type { ListBreadcrumbPage } from "./seo";
 export type PageSeo = {
   title: string;
   description?: string;
+  /** og:title — verilmezse `title` kullanılır (firma: "Ad – İlçe"). */
+  ogTitle?: string;
+  /** og:description — verilmezse `description` kullanılır. */
+  ogDescription?: string;
+  /** Paylaşım görseli (mutlak HTTPS); yoksa og:image yazılmaz. */
+  ogImage?: OgImage;
   canonicalPath?: string;
   noindex?: boolean;
   jsonLd: Array<Record<string, unknown>>;
@@ -111,6 +118,77 @@ const CATEGORY_DESCRIPTIONS: Record<string, (n: number) => string> = {
     `${n} güzellik merkezi: saç ekimi ve PRP hizmetleri için telefon, adres ve çalışma saatleri bilgileri.`,
 };
 
+/**
+ * Marka paylaşım görselini mutlak adrese çevirir. `originUrl` build'de kanonik
+ * adres, tarayıcıda `location.origin` olur — iki üretim de aynı etiketi yazar.
+ */
+export function brandOgImage(originUrl: string, brand: Brand): OgImage | undefined {
+  const config = brand.ogImage;
+  if (!config) return undefined;
+  return {
+    url: `${origin(originUrl)}${config.path}`,
+    width: config.width,
+    height: config.height,
+    alt: config.alt,
+    type: config.type,
+  };
+}
+
+/** Metni tek satıra indirip `max` karakterde kelime sınırından kısaltır. */
+function clipText(value: string, max: number): string {
+  const flat = value.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  const head = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${head.replace(/[.,;:!?]$/, "")}…`;
+}
+
+/** Firma konum metni — "İl / İlçe" (il yoksa yalnız ilçe). */
+export function firmLocationText(
+  company: Pick<Company, "district">,
+  cityName?: string,
+): string {
+  return cityName ? `${cityName} / ${company.district}` : company.district;
+}
+
+/**
+ * Firma sayfası meta açıklaması — build (prerender) ve runtime AYNI metni
+ * üretmek zorundadır. Zamana bağlı "şu an açık/kapalı" bilgisi BURAYA girmez.
+ */
+export function firmMetaDescription(
+  company: Pick<Company, "name" | "phone" | "district">,
+  categoryName?: string,
+  cityName?: string,
+): string {
+  const location = firmLocationText(company, cityName);
+  return `${company.name} — ${categoryName ?? ""}, ${location}.${
+    company.phone ? ` Telefon: ${company.phone}` : ""
+  }`;
+}
+
+/** WhatsApp/OG başlığı: "Firma adı – İlçe" (ilçe yoksa il). */
+export function firmOgTitle(
+  company: Pick<Company, "name" | "district">,
+  cityName?: string,
+): string {
+  const place = company.district?.trim() || cityName?.trim() || "";
+  return place ? `${company.name} – ${place}` : company.name;
+}
+
+/**
+ * OG açıklaması: firmanın kendi kısa açıklaması varsa o, yoksa meta açıklaması.
+ * Açıklama boşken önizlemenin boş kalmaması için güvenli geri dönüş yapılır.
+ */
+export function firmOgDescription(
+  company: Pick<Company, "name" | "phone" | "district" | "description">,
+  categoryName?: string,
+  cityName?: string,
+): string {
+  const own = company.description?.trim();
+  return own ? clipText(own, 160) : clipText(firmMetaDescription(company, categoryName, cityName), 160);
+}
+
 function listDescription(page: ListBreadcrumbPage, firmCount: number): string {
   switch (page.kind) {
     case "firmalar":
@@ -153,10 +231,12 @@ export function buildListPageSeo(
   page: ListBreadcrumbPage,
   firmCount: number,
 ): PageSeo {
-  const { title, description } = listSeoText(page, firmCount, brandFromSiteUrl(siteUrl).name);
+  const brand = brandFromSiteUrl(siteUrl);
+  const { title, description } = listSeoText(page, firmCount, brand.name);
   return {
     title,
     description,
+    ogImage: brandOgImage(origin(siteUrl), brand),
     canonicalPath: seoPath(listPath(page)),
     jsonLd: [buildListBreadcrumbJsonLd(page, origin(siteUrl))],
   };
@@ -187,13 +267,15 @@ export function buildFirmDetailSeo(
   const root = origin(siteUrl);
   // Faz 4E-2: canonical + ondan üretilen pageUrl/breadcrumb hep seoPath'te.
   const canonicalPath = seoPath(`/firma/${company.slug}`);
-  const locationText = city ? `${city.name} / ${company.district}` : company.district;
 
   return {
     title: `${company.name} | ${brand.name}`,
-    description: `${company.name} — ${category?.name ?? ""}, ${locationText}.${
-      company.phone ? ` Telefon: ${company.phone}` : ""
-    }`,
+    description: firmMetaDescription(company, category?.name, city?.name),
+    // Paylaşım (WhatsApp) etiketleri: "Ad – İlçe" ve kısa açıklama. Metinler
+    // FirmDetailPage ile AYNI yardımcılardan beslenir (build/runtime tutarlı).
+    ogTitle: firmOgTitle(company, city?.name),
+    ogDescription: firmOgDescription(company, category?.name, city?.name),
+    ogImage: brandOgImage(root, brand),
     canonicalPath,
     jsonLd: [
       buildLocalBusinessJsonLd({
@@ -222,6 +304,7 @@ export function buildHomeSeo(siteUrl: string): PageSeo {
   return {
     title: brand.homeTitle,
     description: brand.homeDescription,
+    ogImage: brandOgImage(root, brand),
     canonicalPath: "/",
     jsonLd: [buildWebsiteJsonLd(brand.name, root)],
   };
@@ -250,6 +333,7 @@ export function buildStaticPageSeo(path: string, siteUrl = ""): PageSeo | null {
   return {
     title: `${text.label} | ${brand.name}`,
     description: text.description,
+    ogImage: siteUrl ? brandOgImage(origin(siteUrl), brand) : undefined,
     canonicalPath: seoPath(path),
     jsonLd: [],
   };

@@ -81,16 +81,16 @@ export default function AdminReferrals() {
           <tbody>
             {referrals.map((r) => (
               <tr key={r.id}>
-                <td>
+                <td data-label="Kod">
                   <strong>{r.code}</strong>
                 </td>
-                <td>{reps.find((rep) => rep.id === r.repId)?.name ?? "—"}</td>
-                <td>
+                <td data-label="Temsilci">{reps.find((rep) => rep.id === r.repId)?.name ?? "—"}</td>
+                <td data-label="Durum">
                   <Badge tone={r.usedAt ? "green" : "orange"}>
                     {r.usedAt ? "Kullanıldı" : "Bekliyor"}
                   </Badge>
                 </td>
-                <td className="text-muted small">
+                <td data-label="Kullanım" className="text-muted small">
                   {r.usedAt
                     ? `${formatDateTime(r.usedAt)} • ${formatTRY(getSettings().referralReward)}`
                     : `${formatDateTime(r.createdAt)} oluşturuldu`}

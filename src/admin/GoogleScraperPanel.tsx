@@ -380,19 +380,19 @@ export function GoogleScraperPanel({
                   return (
                     <Fragment key={keyOf(c)}>
                       <tr key={keyOf(c)}>
-                        <td>
+                        <td className="cell-check">
                           <input type="checkbox" checked={selected.has(keyOf(c))} onChange={(e) => setSelected((s) => { const n = new Set(s); if (e.target.checked) n.add(keyOf(c)); else n.delete(keyOf(c)); return n; })} />
                         </td>
-                        <td>
+                        <td data-label="İşletme">
                           <button type="button" className="btn btn--sm btn--ghost" onClick={() => setOpenId(isOpen ? null : keyOf(c))} aria-expanded={isOpen}>
                             {c.name}
                           </button>
                         </td>
-                        <td><Badge>{c.source}</Badge></td>
-                        <td>{c.phone ? normalizePhoneDisplay(c.phone) : <Badge tone="orange">telefon yok</Badge>}</td>
-                        <td>{c.address ?? "—"}</td>
-                        <td>{c.website ? <a href={c.website} target="_blank" rel="noopener noreferrer" className="small">site</a> : "—"}</td>
-                        <td>{duplicate && <Badge tone="orange">{duplicate}</Badge>}</td>
+                        <td data-label="Kaynak"><Badge>{c.source}</Badge></td>
+                        <td data-label="Telefon">{c.phone ? normalizePhoneDisplay(c.phone) : <Badge tone="orange">telefon yok</Badge>}</td>
+                        <td data-label="Adres">{c.address ?? "—"}</td>
+                        <td data-label="Web">{c.website ? <a href={c.website} target="_blank" rel="noopener noreferrer" className="small">site</a> : "—"}</td>
+                        <td data-label="Uyarı">{duplicate && <Badge tone="orange">{duplicate}</Badge>}</td>
                       </tr>
                       {isOpen && (
                         <tr key={`${keyOf(c)}-detay`}>

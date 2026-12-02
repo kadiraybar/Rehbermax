@@ -310,6 +310,26 @@
   background: var(--adm-line);
 }
 
+/* Grup satırı: yalnız açar/kapar — sayfa bağlantısı alt satırdadır */
+button.adm-navlink {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adm-navlink--group .adm-navlink__caret {
+  flex-shrink: 0;
+  margin-left: auto;
+  transition: transform 0.18s ease;
+}
+
+.adm-navgroup.is-open > .adm-navgroup__row > .adm-navlink--group .adm-navlink__caret {
+  transform: rotate(180deg);
+}
+
 .adm-navlink--sub {
   min-height: 34px;
   padding: 7px 10px 7px 12px;
@@ -901,23 +921,54 @@
 }
 
 /* =========================================================
-   TABLOLAR
+   TABLOLAR — tek sistem, üç yoğunluk
+   Masaüstü: sıkı satır, sabit ilk kolon, sabit eylem kolonu.
+   Tablet: daraltılmış iç boşluk; yatay kaydırmada satır bağlamı korunur.
+   Mobil: her satır data-label ile etiketli kart olur (aşağıdaki medya).
    ========================================================= */
 
 .adm-shell .table-wrap {
+  position: relative;
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-r-lg);
   background: var(--adm-surface);
   box-shadow: var(--adm-shadow-xs);
-  overflow-x: auto;
+  overflow: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-line-strong) transparent;
+}
+
+.adm-shell .table-wrap::-webkit-scrollbar { height: 10px; width: 10px; }
+
+.adm-shell .table-wrap::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--adm-line-strong);
+  background-clip: padding-box;
+}
+
+.adm-shell .table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #b9c6d8;
+  background-clip: padding-box;
 }
 
 .adm-shell .table {
   width: 100%;
-  min-width: 600px;
-  border-collapse: collapse;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.845rem;
   font-variant-numeric: tabular-nums;
+}
+
+.adm-shell .table caption {
+  caption-side: top;
+  padding: 10px 14px 0;
+  color: var(--adm-ink-3);
+  font-size: 0.74rem;
+  text-align: left;
 }
 
 .adm-shell .table th {
@@ -925,20 +976,74 @@
   border-bottom: 1px solid var(--adm-line);
   background: var(--adm-surface-soft);
   color: var(--adm-ink-3);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.075em;
+  font-size: 0.665rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-align: left;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .adm-shell .table td {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-top: 1px solid var(--adm-line);
-  font-size: 0.86rem;
+  font-size: 0.845rem;
+  line-height: 1.45;
   vertical-align: middle;
-  overflow-wrap: anywhere;
+  /* `anywhere` sütunun minimum genişliğini tek karaktere indiriyordu:
+     firma adı harf harf alt satıra düşüyor, "₺1.000" ikiye bölünüyordu.
+     `break-word` yalnız gerçekten sığmayan kelimeyi kırar. */
+  overflow-wrap: break-word;
+  word-break: normal;
 }
+
+/* Para ve sayı hücreleri: sağa hizalı, tek satır, tabular rakam. */
+.adm-shell .table td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-shell .table th.num {
+  text-align: right;
+}
+
+/* Satış satırı: ekip başkanı ve primi tek hücrede alt alta. */
+.adm-shell .sale-team {
+  display: block;
+  font-weight: 650;
+}
+
+.adm-shell .sale-team__bonus {
+  display: block;
+  margin-top: 2px;
+  color: var(--adm-ink-3);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Ödeme hücresi: yöntem üstte, durum rozeti altta — uzun "Manuel · Onaylandı"
+   rozeti dar kolonda kırpılmıyor. */
+.adm-shell .sale-pay {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+
+.adm-shell .sale-pay__method {
+  color: var(--adm-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+/* Kimlik kolonu (avatar + firma adı) bir karaktere kadar sıkışmasın. */
+@media (min-width: 761px) {
+  .adm-shell .table td:first-child:has(> .fl-id) {
+    min-width: 220px;
+  }
+}
+
 
 .adm-shell .table tbody tr:first-child td {
   border-top: 0;
@@ -949,13 +1054,53 @@
 }
 
 .adm-shell .table tbody tr:hover {
-  background: #f9fbff;
+  background: #f7faff;
+}
+
+/* Satır kimliği: geniş tabloda yatay kaydırırken ilk kolon sabit kalır. */
+.adm-shell .table th:first-child,
+.adm-shell .table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--adm-surface);
+}
+
+.adm-shell .table th:first-child {
+  z-index: 3;
+  background: var(--adm-surface-soft);
+}
+
+.adm-shell .table tbody tr:hover td:first-child {
+  background: #f7faff;
 }
 
 .adm-shell .table td.actions-cell,
 .adm-shell .table th.actions-cell {
+  position: sticky;
+  right: 0;
+  z-index: 2;
   text-align: right;
   white-space: nowrap;
+  background: var(--adm-surface);
+  box-shadow: -12px 0 16px -18px rgba(11, 23, 40, 0.55);
+}
+
+.adm-shell .table th.actions-cell {
+  z-index: 3;
+  background: var(--adm-surface-soft);
+}
+
+.adm-shell .table tbody tr:hover td.actions-cell {
+  background: #f7faff;
+}
+
+/* Toplam satırı: krem değil, ayrı bir özet bandı. */
+.adm-shell .table tfoot td {
+  padding: 11px 14px;
+  border-top: 1px solid var(--adm-line-strong);
+  background: var(--adm-surface-soft);
+  font-size: 0.84rem;
 }
 
 .adm-shell .actions-cell {
@@ -964,6 +1109,66 @@
   justify-content: flex-end;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+@media (max-width: 1100px) {
+  .adm-shell .table th,
+  .adm-shell .table td { padding: 9px 12px; }
+
+  .adm-shell .table { min-width: 560px; }
+
+  /* Tablet: eylem düğmeleri tek satırda kalsın, hücre taşmasın. */
+  .adm-shell .actions-cell { gap: 5px; }
+}
+
+/* Satış tablosu: 7 kolon dar ekranda sıkışmasın; kimlik ve eylem kolonları
+   yatay kaydırmada yerinde kalır. Kural, üstteki tablet bloğundan sonra
+   gelmeli: aksi halde `min-width: 560px` bunu eziyor. */
+@media (min-width: 761px) {
+  .adm-shell .table--sales {
+    min-width: 700px;
+  }
+
+  .adm-shell .table--sales th,
+  .adm-shell .table--sales td {
+    padding: 10px 11px;
+  }
+
+  .adm-shell .table--sales td.sale-actions,
+  .adm-shell .table--sales th.sale-actions {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    white-space: nowrap;
+    background: var(--adm-surface);
+    box-shadow: -12px 0 16px -18px rgba(11, 23, 40, 0.55);
+  }
+
+  .adm-shell .table--sales th.sale-actions {
+    z-index: 3;
+    background: var(--adm-surface-soft);
+  }
+
+  .adm-shell .table--sales tbody tr:hover td.sale-actions {
+    background: #f7faff;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Kart görünümünde adımlar tam satır: düğmeler yan yana sığar. */
+  .adm-shell .table-wrap .table--sales td[data-label="Adımlar"] {
+    grid-column: 1 / -1;
+  }
+
+  .adm-shell .table-wrap .table--sales td[data-label="Adımlar"] .fl-row__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .adm-shell .table-wrap .table--sales td[data-label="Adımlar"] .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 /* =========================================================
@@ -1084,6 +1289,34 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   gap: 9px;
+}
+
+/* Satış filtreleri: arama tam satır kaplar, kalan 8 alan eşit ızgarada.
+   auto-fit + span 2 kombinasyonu satırları kaçık bırakıyordu. */
+.adm-filtergrid--sales {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.adm-filter--search {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1100px) {
+  .adm-filtergrid--sales {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .adm-filtergrid--sales {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 430px) {
+  .adm-filtergrid--sales {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .adm-filter {
@@ -1699,6 +1932,32 @@
   max-width: 46ch;
 }
 
+.reps-created {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: 760px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--adm-green);
+  border-radius: 10px;
+  background: var(--adm-green-soft);
+  color: var(--adm-ink);
+  font-size: 0.88rem;
+}
+
+.reps-created a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--adm-green);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.reps-created a:hover { text-decoration: underline; }
+
 .reps-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -1727,7 +1986,7 @@
 
 .reps-card__title {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1736,9 +1995,20 @@
   line-height: 1.35;
 }
 
+.reps-card__title .badge {
+  flex: 0 0 auto;
+}
+
 .reps-card__name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Aksiyon satırı kartın altında sabit: kart yükseklikleri satır boyunca eşit. */
+.staff-card .reps-actions {
+  margin-top: auto;
 }
 
 .reps-actions {
@@ -1768,7 +2038,8 @@
 
 .reps-rate .input {
   width: 78px;
-  padding: 6px 8px;
+  height: 32px;
+  padding: 0 8px;
 }
 
 .reps-edit {
@@ -1779,6 +2050,270 @@
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+/* =========================================================
+   PERSONEL LİSTESİ — özet şerit, araç çubuğu, temsilci kartı
+   ========================================================= */
+
+.reps-summary { margin-bottom: 16px; }
+
+.reps-toolbar { padding: 13px 14px; }
+
+.reps-toolbar__grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+}
+
+/* Arama tam satır: dar ekranda sıkışmaz, geniş ekranda tarama kolay. */
+.reps-toolbar__search { grid-column: 1 / -1; }
+
+.reps-toolbar .adm-filterbar__foot { margin-top: 10px; }
+
+.reps-toolbar .adm-filterbar__foot .btn { font-size: 0.76rem; }
+
+.reps-grid { gap: 14px; }
+
+.reps-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 16px 14px;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.reps-tile:hover {
+  border-color: var(--adm-line-strong);
+  box-shadow: var(--adm-shadow-sm);
+}
+
+.reps-tile--wide { grid-column: 1 / -1; }
+
+.reps-tile__top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.reps-tile__avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--adm-blue-soft), #dde9fd);
+  color: var(--adm-blue-strong);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.reps-tile__avatar.is-pasif {
+  background: var(--adm-surface-sunken);
+  color: var(--adm-ink-3);
+}
+
+.reps-tile__id {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.reps-tile__name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reps-tile__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--adm-ink-3);
+  font-size: 0.76rem;
+}
+
+.reps-tile__code {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--adm-surface-sunken);
+  color: var(--adm-ink-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.reps-tile__phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reps-tile__phone svg { flex: 0 0 auto; opacity: 0.75; }
+
+.reps-tile__state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--adm-surface-sunken);
+  color: var(--adm-ink-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.reps-tile__state::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.reps-tile__state.is-aktif {
+  background: var(--adm-green-soft);
+  color: var(--adm-green);
+}
+
+.reps-tile__team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-width: 0;
+  color: var(--adm-ink-3);
+  font-size: 0.78rem;
+}
+
+.reps-tile__team svg { flex: 0 0 auto; opacity: 0.7; }
+
+.reps-tile__team a {
+  color: var(--adm-blue-strong);
+  font-weight: 700;
+}
+
+.reps-tile__leader {
+  padding-left: 7px;
+  border-left: 1px solid var(--adm-line);
+}
+
+.reps-tile__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r);
+  background: var(--adm-surface-soft);
+}
+
+.reps-tile__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.reps-tile__figure > span {
+  color: var(--adm-ink-3);
+  font-size: 0.69rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.reps-tile__figure strong {
+  overflow: hidden;
+  font-size: 0.96rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reps-tile__figure.is-primary strong { color: var(--adm-blue-strong); }
+
+.reps-tile__figure em {
+  color: var(--adm-ink-3);
+  font-size: 0.7rem;
+  font-style: normal;
+}
+
+.reps-tile__figure--rate {
+  padding-left: 9px;
+  border-left: 1px solid var(--adm-line);
+}
+
+.reps-tile__rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.reps-tile__rate input {
+  width: 66px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--adm-line-strong);
+  border-radius: 8px;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.reps-tile__rate input:focus {
+  outline: 2px solid var(--adm-blue-soft);
+  border-color: var(--adm-blue);
+}
+
+.reps-tile__rate i {
+  color: var(--adm-ink-3);
+  font-size: 0.74rem;
+  font-style: normal;
+}
+
+.reps-tile__actions {
+  margin-top: auto;
+  gap: 6px;
+}
+
+.reps-tile__actions .btn {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
+.reps-tile__iconbtn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Sayfa eylemi ("Personel ekle") başlıkla aynı satırda kalsın. */
+@media (max-width: 900px) {
+  .reps-page .panel-pagehead__actions { width: auto; }
+
+  .reps-page .panel-pagehead__actions > .btn { flex: 0 0 auto; }
 }
 
 @media (max-width: 520px) {
@@ -1927,87 +2462,439 @@
    görünümü hariç tutulur).
    ========================================================= */
 @media (max-width: 760px) {
-  .adm-shell .table-wrap--cards .table:not(.table--rows) {
-    min-width: 0;
+  /* Tablo kabuğu yerini kart listesine bırakır. */
+  .adm-shell .table-wrap:has(.table:not(.table--rows)) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) thead {
+  /* Sayfaların inline min-width değerleri (ör. style={{ minWidth: 720 }}) kart
+     görünümünde tabloyu taşırıyordu; kart tam genişlikte kalmalı. */
+  .adm-shell .table-wrap .table:not(.table--rows) {
+    display: block;
+    min-width: 0 !important;
+    width: 100%;
+    font-size: 0.88rem;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) thead {
     display: none;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows),
-  .adm-shell .table-wrap--cards .table:not(.table--rows) tbody,
-  .adm-shell .table-wrap--cards .table:not(.table--rows) tr,
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td {
-    display: block;
-    width: 100%;
+  .adm-shell .table-wrap .table:not(.table--rows) tbody {
+    display: grid;
+    gap: 10px;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) tr {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--adm-line);
+  .adm-shell .table-wrap .table:not(.table--rows) tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 13px 14px;
+    border: 1px solid var(--adm-line);
+    border-radius: 12px;
+    background: var(--adm-surface);
+    box-shadow: var(--adm-shadow-xs);
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td {
-    padding: 4px 0;
+  .adm-shell .table-wrap .table:not(.table--rows) td {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
     border: 0;
+    font-size: 0.88rem;
+    background: transparent;
+    position: static;
+    box-shadow: none;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td::before {
+  /* Kart görünümünde tutar etiketi ve değeri sola hizalanır. */
+  .adm-shell .table-wrap .table:not(.table--rows) td.num {
+    text-align: left;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) td::before {
     content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
     color: var(--adm-ink-3);
-    font-size: 0.66rem;
+    font-size: 0.62rem;
     font-weight: 750;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
+    line-height: 1.2;
     text-transform: uppercase;
   }
 
-  /* İşlem hücresi: düğmeler kartın içinde alt alta sarar */
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td.actions-cell {
+  .adm-shell .table-wrap .table:not(.table--rows) td:not([data-label])::before,
+  .adm-shell .table-wrap .table:not(.table--rows) td[data-label=""]::before {
+    content: none;
+  }
+
+  /* İlk hücre kart başlığıdır: tam genişlik, altında ince ayraç. */
+  .adm-shell .table-wrap .table:not(.table--rows) td:first-child:not(.cell-check) {
+    grid-column: 1 / -1;
+    padding-bottom: 9px;
+    border-bottom: 1px dashed var(--adm-line);
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) td:first-child:not(.cell-check)::before {
+    content: none;
+  }
+
+  /* Form alanı, eylem düğmesi veya birleştirilmiş hücre tam satır kaplar. */
+  .adm-shell .table-wrap .table:not(.table--rows) td.actions-cell,
+  .adm-shell .table-wrap .table:not(.table--rows) td[colspan],
+  .adm-shell .table-wrap .table:not(.table--rows) td:has(> .input),
+  .adm-shell .table-wrap .table:not(.table--rows) td:has(> .btn),
+  .adm-shell .table-wrap .table:not(.table--rows) td:has(> input[type="text"]),
+  .adm-shell .table-wrap .table:not(.table--rows) td:has(> input[type="number"]) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) td.actions-cell {
     text-align: left;
     white-space: normal;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) .actions-cell {
+  .adm-shell .table-wrap .table:not(.table--rows) .actions-cell {
     justify-content: flex-start;
     width: 100%;
     gap: 8px;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) .actions-cell .btn {
+  .adm-shell .table-wrap .table:not(.table--rows) .actions-cell .btn {
     flex: 1 1 auto;
   }
 
-  /* Açılan ayrıntı satırı, üstteki kartın devamı gibi görünür */
-  .adm-shell .table-wrap--cards .table:not(.table--rows) tr:has(+ .lead-detail-row) {
+  /* Seçim kutusu kartın sağ üst köşesinde tek başına durur. */
+  .adm-shell .table-wrap .table:not(.table--rows) td.cell-check {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    left: auto;
+    width: auto;
+    padding: 0;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) td.cell-check::before {
+    content: none;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) td.cell-check + td {
+    padding-right: 28px;
+  }
+
+  /* Açılan ayrıntı satırı, üstteki kartın devamı gibi görünür. */
+  .adm-shell .table-wrap .table:not(.table--rows) tr:has(+ .lead-detail-row) {
     border-bottom: 0;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) tr.lead-detail-row {
+  .adm-shell .table-wrap .table:not(.table--rows) tr.lead-detail-row {
     padding: 0 14px 14px;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) .lead-detail-cell {
+  .adm-shell .table-wrap .table:not(.table--rows) .lead-detail-cell {
     background: transparent;
   }
 
-  .adm-shell .table-wrap--cards .table:not(.table--rows) .lead-detail-cell::before {
+  .adm-shell .table-wrap .table:not(.table--rows) .lead-detail-cell::before {
     content: none;
+  }
+
+  /* Toplam satırı ayrı bir özet kartı olur. */
+  .adm-shell .table-wrap .table:not(.table--rows) tfoot {
+    display: block;
+    margin-top: 10px;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) tfoot tr {
+    background: var(--adm-surface-soft);
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) tfoot td {
+    border: 0;
+    background: transparent;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) tfoot td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 9px;
+    border-bottom: 1px dashed var(--adm-line-strong);
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows) tfoot td:first-child::before {
+    content: none;
+  }
+}
+
+/* =========================================================
+   ÇOK KOLONLU TABLOLARDA KOMPAKT MOBİL KART (6+ kolon)
+   Satışlar, içe aktarma önizlemesi, hakediş gibi geniş tablolarda
+   kart çok uzuyordu: her alan "etiket üstte + değer altta" iki satır
+   kaplıyordu. Burada etiket solda, değer sağda tek satır kalır.
+   ========================================================= */
+@media (max-width: 760px) {
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) tr {
+    gap: 0;
+    padding: 12px 13px;
+  }
+
+  /* Her alan kartın tam genişliğini kullanır: etiket + değer yan yana.
+     Girintili asılı hizalama: uzun değer alt satıra düşünce etiketin
+     altından değil, değer kolonundan devam eder. */
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):not(.cell-check) {
+    grid-column: 1 / -1;
+    display: block;
+    padding: 3px 0 3px 98px;
+    text-indent: -98px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child)::before {
+    display: inline-block;
+    min-width: 92px;
+    margin-right: 6px;
+    vertical-align: middle;
+    text-indent: 0;
+    font-size: 0.6rem;
+    line-height: 1.3;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child) > * {
+    text-indent: 0;
+  }
+
+  /* İkincil metin (onay tarihi, kod) aynı satırda devam eder. */
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child) > div:is(.text-muted, .small) {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  /* Satış hücrelerindeki blok parçaları tek satıra indir. */
+  .adm-shell .table-wrap .table--sales td .sale-team,
+  .adm-shell .table-wrap .table--sales td .sale-team__bonus {
+    display: inline;
+  }
+
+  .adm-shell .table-wrap .table--sales td .sale-team__bonus {
+    margin: 0 0 0 6px;
+  }
+
+  .adm-shell .table-wrap .table--sales td .sale-pay {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  /* Form alanı/düğme olan hücreler dikey kalır: etiket üstte, alan altta
+     (üstteki asılı girinti bu hücrelerde geçersiz). */
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(> .input),
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(> .btn),
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(.fl-row__actions .btn) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 5px 0 1px;
+    text-indent: 0;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(> .input)::before,
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(> .btn)::before,
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(.fl-row__actions .btn)::before {
+    display: block;
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* Düğmeli eylem hücresi tam genişlikte tek satır düğme gösterir. */
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(.fl-row__actions .btn) .fl-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    margin: 0;
+  }
+
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:not(:first-child):has(.fl-row__actions .btn) .fl-row__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  /* Eylem hücresi de tek satırda: etiket + bağlantı/düğmeler yan yana. */
+  .adm-shell .table-wrap .table:not(.table--rows):has(thead th:nth-child(6)) td:has(.fl-row__actions) .fl-row__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+}
+
+/* Firma listesinin kendi kart düzeni: satırlar arasında nefes payı. */
+@media (max-width: 760px) {
+  .adm-shell .table-wrap:has(.table--rows) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .adm-shell .table-wrap--cards .table--rows tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .adm-shell .table-wrap--cards .table--rows tr {
+    border: 1px solid var(--adm-line);
+    border-radius: 12px;
+    background: var(--adm-surface);
+    box-shadow: var(--adm-shadow-xs);
+  }
+
+  /* Sabit ilk kolon kuralı kart görünümünde seçim kutusunu akışa sokuyordu;
+     kart düzeninde kutu yine sağ üst köşede mutlak konumlanır. */
+  .adm-shell .table-wrap--cards .table--rows td.cell-check {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    left: auto;
+    width: auto;
+    padding: 0;
   }
 }
 
 @media (max-width: 760px) {
   /* Kart görünümünde slug satırı (geliştirici bilgisi) gizlenir */
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td[data-label="Slug"] {
+  .adm-shell .table-wrap .table:not(.table--rows) td[data-label="Slug"] {
     display: none;
   }
 
   /* Tek eylemli tablolarda (kategori sil) düğme kart genişliğini kullanır */
-  .adm-shell .table-wrap--cards .table:not(.table--rows) td[data-label="İşlem"] > .btn {
+  .adm-shell .table-wrap .table:not(.table--rows) td[data-label="İşlem"] > .btn {
     width: 100%;
   }
+}
+
+/* =========================================================
+   KAZANÇ BİLGİLENDİRME KUTULARI
+   Temsilci hakedişi ve ekip başkanı kazancı: kural + canlı toplam.
+   ========================================================= */
+
+.earnings-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.earnings-info__card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-lg);
+  background: linear-gradient(180deg, #fbfdff 0%, var(--adm-surface) 58%);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.earnings-info__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.earnings-info__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--adm-blue-soft);
+  color: var(--adm-blue);
+}
+
+.earnings-info__card--team .earnings-info__icon {
+  background: #f2edfe;
+  color: #6b46e5;
+}
+
+.earnings-info__title {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.earnings-info__title strong {
+  font-size: 0.95rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.earnings-info__title span {
+  color: var(--adm-ink-3);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.earnings-info__formula {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--adm-surface-sunken);
+  color: var(--adm-ink-2);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.earnings-info__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.earnings-info__metric {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.earnings-info__metric span {
+  color: var(--adm-ink-3);
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.earnings-info__metric strong {
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.earnings-info__metric--out strong {
+  color: var(--adm-amber);
+}
+
+@media (max-width: 900px) {
+  .earnings-info { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 420px) {
+  .earnings-info__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Ayarlar: iki dar kart yan yana sığmadığında tek kolona iner
@@ -2471,28 +3358,13 @@
 }
 
 /* ---------- Tablolar ---------- */
+/* Ölçüler tek yerde: yukarıdaki "TABLOLAR" bölümü. Burada yalnız panel
+   içine gömülü tabloların dış boşluğu ayarlanır. */
 
-.adm-shell .table-wrap {
-  border-radius: 14px;
+.adm-shell .adm-panel__body--flush .table-wrap {
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
-}
-
-.adm-shell .table th {
-  padding: 12px 16px;
-  background: #f8fafd;
-  color: var(--adm-ink-2);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
-.adm-shell .table td {
-  padding: 13px 16px;
-  font-size: 0.875rem;
-}
-
-.adm-shell .table tbody tr:hover {
-  background: #f8fafd;
 }
 
 /* ---------- Filtre çubuğu ---------- */
@@ -2698,13 +3570,20 @@
   gap: 14px;
 }
 
+/* Kart içeriği dikeyde sabit: başlık tek satır, aksiyonlar alta hizalı. */
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .staff-card--wide { grid-column: 1 / -1; }
 
 .staff-card__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  min-height: 42px;
 }
 
 .staff-avatar {
@@ -2727,9 +3606,24 @@
   min-width: 0;
 }
 
+/* Bağlı ekip + ekip başkanı — kartın üst bilgisi ile satış özeti arasında. */
+.staff-card__team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+
+.staff-card__team a {
+  font-weight: 700;
+  color: var(--adm-blue-strong);
+}
+
 .staff-card__stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--adm-line);
@@ -2749,6 +3643,29 @@
 
 .staff-card__stats strong {
   font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.staff-card__stats em {
+  color: var(--adm-ink-2);
+  font-size: 0.74rem;
+  font-style: normal;
+}
+
+/* Kapasite dolu uyarı rozeti (başvuru onaylarını engellerken). */
+.badge-warn {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fdecec;
+  color: #b42318;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.team-card__cap.is-full {
+  color: #b42318;
   font-weight: 700;
 }
 
@@ -2797,6 +3714,15 @@
   overflow-wrap: anywhere;
 }
 
+.team-card__title h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.team-card__title h3 a:hover {
+  text-decoration: underline;
+}
+
 .team-card__title p {
   margin: 2px 0 0;
   color: var(--adm-ink-2);
@@ -2807,6 +3733,41 @@
   flex: 0 0 auto;
   margin-top: 6px;
   color: var(--adm-ink-3);
+}
+
+.team-card__edit {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-surface);
+  color: var(--adm-ink-2);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.team-card__edit:hover {
+  border-color: var(--adm-line-strong);
+  color: var(--adm-blue);
+}
+
+.team-card__editform {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-card__editform .input {
+  flex: 1;
+  min-width: 140px;
 }
 
 .team-card__meta {

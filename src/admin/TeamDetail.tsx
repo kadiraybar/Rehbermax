@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpDown, Users } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
-import { StaffTabs } from "./StaffTabs";
+import { StaffTabs } from "./PageTabs";
 import { Badge, EmptyState, ErrorBanner, StatCard } from "../components/ui";
 import { useActor } from "../lib/auth";
 import { useLiveDataRevision } from "../lib/liveData";
@@ -175,20 +175,22 @@ export default function AdminTeamDetail() {
               <tbody>
                 {rows.map(({ rep, period: p, total, isLeader }) => (
                   <tr key={rep.id}>
-                    <td>
-                      <strong>{rep.name}</strong>{" "}
+                    <td data-label="Personel">
+                      <Link to="/yonetim/temsilciler">
+                        <strong>{rep.name}</strong>
+                      </Link>{" "}
                       {isLeader && <Badge tone="blue">Lider</Badge>}
                       <div className="text-muted small">{rep.code}</div>
                     </td>
-                    <td>
+                    <td data-label="Dönem satışı">
                       <strong>{p.count} satış</strong>
                       <div className="text-muted small">{formatTRY(p.amount)}</div>
                     </td>
-                    <td>
+                    <td data-label="Toplam satış">
                       <strong>{total.count} satış</strong>
                       <div className="text-muted small">{formatTRY(total.amount)}</div>
                     </td>
-                    <td>
+                    <td data-label="Ekip">
                       {isLeader ? (
                         <span className="text-muted small">Liderlik değişmeden ayrılamaz</span>
                       ) : (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyCompanyContent,
   approveEftPayment,
   convertLead,
   createCompany,
@@ -363,5 +364,102 @@ describe("paket tutarı → satış → ödeme → komisyon", () => {
     await approveEftPayment(sale.id, admin);
     await expect(approveEftPayment(sale.id, admin)).rejects.toThrow();
     expect(salesCommissions(sale.id)).toHaveLength(1);
+  });
+});
+
+/**
+ * Faz A/B — içerik kaynağı (0022) sözleşmesi:
+ * motor metni yalnız açık onayla uygulanır, kaynağı/tarihi izlenir ve elle
+ * yazılmış açıklama form kaydında dahi "generated" işaretine dönüşmez.
+ */
+describe("içerik kaynağı ve doğrulanmış hizmetler", () => {
+  const admin: Actor = { role: "admin" };
+  const rep: Actor = { role: "temsilci", repId: "rep-1" };
+
+  function draft(description = "Elle yazılmış mevcut açıklama.") {
+    const category = listCategories()[0];
+    const city = listCities()[0];
+    return {
+      name: "İçerik Test Firma",
+      categoryId: category.id,
+      cityId: city.id,
+      district: city.districts[0] ?? "Merkez",
+      address: "Test Mah. No 1",
+      phone: "0555 111 22 33",
+      description,
+      services: [] as string[],
+      published: false,
+    };
+  }
+
+  it("motor önerisi yalnız açık onayla uygulanır, kaynak ve tarih izlenir", () => {
+    resetDB();
+    const company = createCompany(draft(""), admin);
+    expect(company.description).toBe("");
+    expect(company.descriptionSource).toBeUndefined();
+
+    const applied = applyCompanyContent(
+      company.id,
+      "Önerilen açıklama metni — yalnız kayıtlı bilgilerden oluşur.",
+      admin,
+    );
+    expect(applied.description).toContain("Önerilen açıklama metni");
+    expect(applied.descriptionSource).toBe("generated");
+    expect(applied.descriptionGeneratedAt).toBeTruthy();
+    // Diğer alanlara dokunulmaz.
+    expect(applied.name).toBe(company.name);
+    expect(applied.phone).toBe(company.phone);
+  });
+
+  it("elle yazılmış açıklama form kaydında korunur ve kaynağı manual kalır", () => {
+    resetDB();
+    const company = createCompany(draft("Elle yazılmış mevcut açıklama."), admin);
+    expect(company.descriptionSource).toBeUndefined();
+
+    // Form, aynı metni geri gönderir → içerik değişmez, işaret ezilmez.
+    const saved = updateCompany(
+      company.id,
+      { description: "Elle yazılmış mevcut açıklama." },
+      admin,
+    );
+    expect(saved.description).toBe("Elle yazılmış mevcut açıklama.");
+    expect(saved.descriptionSource).toBeUndefined();
+  });
+
+  it("üretilmiş açıklama elle düzenlenirse kaynak manual'e döner", () => {
+    resetDB();
+    const company = createCompany(draft(""), admin);
+    const generated = applyCompanyContent(
+      company.id,
+      "Motor tarafından üretilmiş açıklama metni burada yer alıyor.",
+      admin,
+    );
+    expect(generated.descriptionSource).toBe("generated");
+
+    const edited = updateCompany(
+      company.id,
+      { description: "Yönetici metni elle düzenledi." },
+      admin,
+    );
+    expect(edited.description).toBe("Yönetici metni elle düzenledi.");
+    expect(edited.descriptionSource).toBeUndefined();
+    expect(edited.descriptionGeneratedAt).toBeUndefined();
+  });
+
+  it("temsilci içerik uygulayamaz (yönetici yetkisi korunur)", () => {
+    resetDB();
+    const company = createCompany(draft(""), admin);
+    expect(() =>
+      applyCompanyContent(company.id, "Yetkisiz uygulama denemesi metni.", rep),
+    ).toThrow();
+  });
+
+  it("hizmet etiketleri normalize edilerek kaydedilir", () => {
+    resetDB();
+    const company = createCompany(
+      { ...draft(""), services: ["Yağ değişimi", " yağ değişimi ", "Fren balatası"] },
+      admin,
+    );
+    expect(company.services).toEqual(["Yağ değişimi", "Fren balatası"]);
   });
 });

@@ -185,6 +185,58 @@ describe("buildFirmDetailSeo", () => {
     expect(seo.canonicalPath).toBeUndefined();
     expect(seo.jsonLd).toEqual([]);
   });
+
+  /* Faz C — WhatsApp/sosyal paylaşım etiketleri. */
+  it("og:title 'Ad – İlçe', og:description kısa açıklama (Rehberix'te görsel tanımsız)", () => {
+    const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
+    expect(seo.ogTitle).toBe("Örnek Firma – Merkez");
+    expect(seo.ogDescription).toBe("Test açıklaması");
+    expect(seo.ogImage).toBeUndefined();
+  });
+
+  it("Rehbermax: mutlak HTTPS, 1200×630 marka görseli ve alt metin", () => {
+    const seo = buildFirmDetailSeo("https://rehbermax.net", { company: base, category, city });
+    expect(seo.ogImage).toEqual({
+      url: "https://rehbermax.net/og/rehbermax-og.jpg",
+      width: 1200,
+      height: 630,
+      alt: "Rehbermax — yakınındaki firmayı tek dokunuşta bul",
+      type: "image/jpeg",
+    });
+    expect(seo.ogImage?.url.startsWith("https://")).toBe(true);
+  });
+
+  it("açıklama boşsa og:description meta açıklamasına düşer (boş önizleme olmaz)", () => {
+    const seo = buildFirmDetailSeo(SITE, {
+      company: { ...base, description: "" },
+      category,
+      city,
+    });
+    expect(seo.ogDescription).toBe(
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00",
+    );
+    expect(seo.ogTitle).toBe("Örnek Firma – Merkez");
+  });
+
+  it("uzun açıklama 160 karaktere kısaltılır ve zaman iddiası taşımaz", () => {
+    const long = `${"A".repeat(120)} ${"B".repeat(120)}`;
+    const seo = buildFirmDetailSeo(SITE, {
+      company: { ...base, description: long },
+      category,
+      city,
+    });
+    expect(seo.ogDescription!.length).toBeLessThanOrEqual(160);
+    expect(seo.ogDescription).not.toMatch(/Şu an açık|Şu an kapalı/);
+  });
+
+  it("ana sayfa/liste sayfaları da markanın paylaşım görselini taşır", () => {
+    expect(buildHomeSeo("https://rehbermax.net").ogImage?.url).toBe(
+      "https://rehbermax.net/og/rehbermax-og.jpg",
+    );
+    expect(
+      buildListPageSeo("https://rehbermax.net", { kind: "firmalar" }, 3).ogImage?.width,
+    ).toBe(1200);
+  });
 });
 
 describe("buildStaticPageSeo", () => {

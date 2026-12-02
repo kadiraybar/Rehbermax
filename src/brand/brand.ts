@@ -21,6 +21,18 @@ export type Brand = {
   homeTitle: string;
   homeDescription: string;
   /**
+   * Paylaşım (OpenGraph) görseli. WhatsApp/X önizlemeleri JavaScript
+   * çalıştırmadığı için etiketler build sırasında statik HTML'e yazılır.
+   * `path` public/ altından servis edilir; URL mutlak HTTPS'e çevrilir.
+   */
+  ogImage?: {
+    path: string;
+    width: number;
+    height: number;
+    alt: string;
+    type?: string;
+  };
+  /**
    * Ortak navigasyonun markaya özel yüzü. Yapı ve yerleşim iki markada aynı
    * kalır; yalnızca renkler ve logo işareti buradan değişir.
    */
@@ -122,6 +134,14 @@ const BRANDS: Record<BrandId, Brand> = {
     homeTitle: "Rehbermax — Yakınındaki firmayı tek dokunuşta bul",
     homeDescription:
       "Rehbermax ile şehrinizdeki yerel firmaları kategori ve ilçeye göre bulun; telefon, adres ve çalışma saatlerine tek dokunuşta ulaşın.",
+    // Bütün firma sayfaları aynı marka görselini paylaşır (Faz C).
+    ogImage: {
+      path: "/og/rehbermax-og.jpg",
+      width: 1200,
+      height: 630,
+      alt: "Rehbermax — yakınındaki firmayı tek dokunuşta bul",
+      type: "image/jpeg",
+    },
     theme: {
       // Koyu cam kapsül: siyah tuvalin üstünde kesintisiz durur, aksan mavi kalır.
       accent: "#60a5fa",

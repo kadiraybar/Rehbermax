@@ -265,7 +265,7 @@ export default function AdminReports() {
   return (
     <div className="panel-content">
       <PanelHead
-        title="Analiz"
+        title="Raporlar"
         desc="Dönem seçin; göstergeler, eğilimler ve dağılımlar tek ekranda."
       />
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRight, BadgeCheck, Building2, Check, CreditCard, Loader2, Target } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
+import { FirmTabs } from "./PageTabs";
 import { CompanyForm } from "./Companies";
 import { Badge, EmptyState, ErrorBanner } from "../components/ui";
 import { FirmIdentity } from "../components/FirmList";
@@ -89,9 +90,10 @@ export default function CompanyWorkflow() {
   return (
     <div className="panel-content">
       <PanelHead
-        title="Firma Hattı"
+        title="Firma Akışı"
         desc="Temsilci adayını inceleyin, satış ve ödemeyi tamamlayın, firmayı aynı ekrandan yayına alın."
       />
+      <FirmTabs />
       {error && <ErrorBanner message={error} />}
       {message && <div className="adm-workflow__notice" role="status">{message}</div>}
       <div className="adm-workflow__steps" aria-label="Firma kayıt adımları">

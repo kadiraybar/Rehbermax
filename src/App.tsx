@@ -46,9 +46,11 @@ const AdminLayout = lazy(() =>
 const AdminDashboard = lazy(() => import("./admin/Dashboard"));
 const AdminCompanyWorkflow = lazy(() => import("./admin/CompanyWorkflow"));
 const AdminCompanies = lazy(() => import("./admin/Companies"));
+const AdminContentStudio = lazy(() => import("./admin/ContentStudio"));
 const AdminCategories = lazy(() => import("./admin/Categories"));
 const AdminCities = lazy(() => import("./admin/Cities"));
 const AdminReps = lazy(() => import("./admin/Reps"));
+const AdminNewStaff = lazy(() => import("./admin/NewStaff"));
 const AdminTeams = lazy(() => import("./admin/Teams"));
 const AdminTeamDetail = lazy(() => import("./admin/TeamDetail"));
 const AdminApplications = lazy(() => import("./admin/Applications"));
@@ -186,6 +188,7 @@ export default function App() {
                 <Route index element={<AdminDashboard />} />
                 <Route path="firma-akisi" element={<AdminCompanyWorkflow />} />
                 <Route path="firmalar" element={<AdminCompanies />} />
+                <Route path="icerik" element={<AdminContentStudio />} />
                 <Route path="kategoriler" element={<AdminCategories />} />
                 <Route path="sehirler" element={<AdminCities />} />
                 <Route path="ice-aktar" element={<AdminImport />} />
@@ -193,6 +196,7 @@ export default function App() {
                 <Route path="ekipler" element={<AdminTeams />} />
                 <Route path="ekipler/:teamId" element={<AdminTeamDetail />} />
                 <Route path="basvurular" element={<AdminApplications />} />
+                <Route path="personel-ekle" element={<AdminNewStaff />} />
                 <Route path="adaylar" element={<AdminLeads />} />
                 <Route path="satislar" element={<AdminSales />} />
                 <Route path="odemeler" element={<AdminPayments />} />

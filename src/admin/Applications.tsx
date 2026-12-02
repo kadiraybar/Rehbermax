@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { PanelHead } from "./AdminLayout";
+import { StaffTabs } from "./PageTabs";
 import { Badge, ErrorBanner, Field } from "../components/ui";
 import { useActor } from "../lib/auth";
 import { formatDate } from "../lib/format";
 import {
   approveRepApplication,
+  getSettings,
   listRepApplications,
   listReps,
   listTeams,
@@ -45,6 +48,7 @@ export default function AdminApplications() {
   const apps = listRepApplications(actor);
   const reps = listReps(actor);
   const teams = listTeams(actor);
+  const capacity = getSettings().teamCapacity;
 
   const visible = apps.filter((a) =>
     filter === "hepsi"
@@ -98,6 +102,7 @@ export default function AdminApplications() {
         title="Başvurular"
         desc="Referans bağlantısıyla gelen başvurular. Onayda referans personeli, ekip ve kapasite sunucuda yeniden doğrulanır; hesap yalnızca yönetici onayıyla oluşur. Reddedilen kayıtlar denetim için saklanır."
       />
+      <StaffTabs />
       {error && <ErrorBanner message={error} />}
 
       <div className="card card__pad">
@@ -133,6 +138,11 @@ export default function AdminApplications() {
               {visible.map((a) => {
                 const refRep = reps.find((r) => r.id === a.referralRepId);
                 const team = a.teamId ? teams.find((t) => t.id === a.teamId) : undefined;
+                const memberCount = team
+                  ? reps.filter((r) => r.teamId === team.id).length
+                  : 0;
+                // Kapasite doluysa onaylanamaz; sunucu ayrıca yeniden doğrular.
+                const full = !!team && memberCount + 1 > capacity;
                 return (
                   <tr key={a.id}>
                     <td data-label="Başvuran">
@@ -146,9 +156,27 @@ export default function AdminApplications() {
                       <span className="text-muted small">{a.email}</span>
                     </td>
                     <td data-label="Referans personel">
-                      {refRep ? `${refRep.name} (${refRep.code})` : "—"}
+                      {refRep ? (
+                        <Link to="/yonetim/temsilciler" title="Temsilciler ekranında aç">
+                          {refRep.name} ({refRep.code})
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
                     </td>
-                    <td data-label="Ekip">{team?.name ?? "Ekipte değil"}</td>
+                    <td data-label="Ekip">
+                      {team ? (
+                        <Link to={`/yonetim/ekipler/${team.id}`}>{team.name}</Link>
+                      ) : (
+                        "Ekipte değil"
+                      )}
+                      {team && (
+                        <div className="text-muted small">
+                          {memberCount} / {capacity} kişi
+                          {full && <span className="badge-warn"> · kapasite dolu</span>}
+                        </div>
+                      )}
+                    </td>
                     <td data-label="Başvuru tarihi">{formatDate(a.createdAt)}</td>
                     <td data-label="Durum">
                       <StatusBadge status={a.status} />
@@ -156,8 +184,7 @@ export default function AdminApplications() {
                     <td data-label="İşlem">
                       {a.status !== "beklemede" ? (
                         <span className="text-muted small">—</span>
-                      ) : approveId === a.id ? (
-                        <form
+                      ) : approveId === a.id ? (                        <form
                           onSubmit={(e) => handleApprove(e, a)}
                           style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 200 }}
                         >
@@ -191,7 +218,12 @@ export default function AdminApplications() {
                           <button
                             className="btn btn--sm btn--primary"
                             type="button"
-                            disabled={busyId === a.id}
+                            disabled={busyId === a.id || full}
+                            title={
+                              full
+                                ? `Kapasite dolu: ${memberCount}/${capacity} kişi — onaylanamaz`
+                                : undefined
+                            }
                             onClick={() => {
                               setError(null);
                               setApproveId(a.id);
@@ -208,6 +240,11 @@ export default function AdminApplications() {
                           >
                             {busyId === a.id ? "…" : "Reddet"}
                           </button>
+                          {full && (
+                            <span className="badge-warn" role="status">
+                              Kapasite dolu ({memberCount}/{capacity})
+                            </span>
+                          )}
                         </span>
                       )}
                     </td>

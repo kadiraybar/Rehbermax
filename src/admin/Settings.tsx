@@ -357,14 +357,14 @@ function EngagementSection() {
               <tbody>
                 {counterRows.map(({ company, counters }) => (
                   <tr key={company.id}>
-                    <td>
+                    <td data-label="Firma">
                       <strong>{company.name}</strong>
                       {!company.published && <span className="text-muted small"> · yayında değil</span>}
                     </td>
                     {ENGAGEMENT_KINDS.map((kind) => {
                       const count = counters.find((counter) => counter.kind === kind)?.count ?? 0;
                       return (
-                        <td key={kind} style={{ fontVariantNumeric: "tabular-nums" }}>
+                        <td key={kind} data-label={kindShort[kind]} style={{ fontVariantNumeric: "tabular-nums" }}>
                           {formatNumber(count)}
                         </td>
                       );
@@ -401,21 +401,21 @@ function EngagementSection() {
               <tbody>
                 {notifications.map((notification) => (
                   <tr key={notification.id}>
-                    <td>
+                    <td data-label="Firma">
                       <strong>{companyName(notification.companyId)}</strong>
                     </td>
-                    <td>{ENGAGEMENT_LABELS[notification.kind]}</td>
-                    <td style={{ fontVariantNumeric: "tabular-nums" }}>
+                    <td data-label="Etkileşim">{ENGAGEMENT_LABELS[notification.kind]}</td>
+                    <td data-label="Sayaç" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {formatNumber(notification.count)}
                     </td>
-                    <td>
+                    <td data-label="Kademe">
                       {notification.tier === 2
                         ? notification.tier1Also
                           ? "Katlanan + sabit aralık"
                           : "Katlanan eşik"
                         : "Sabit aralık"}
                     </td>
-                    <td>{formatDateTime(notification.createdAt)}</td>
+                    <td data-label="Tarih">{formatDateTime(notification.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

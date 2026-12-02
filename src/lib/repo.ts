@@ -36,6 +36,7 @@ import { scheduleSeoRebuild, companySeoSnapshot, seoRelevantChange } from "./seo
 import { normalizeCoordinates } from "./coordinates";
 import { isValidPackageAmount, packageAmount } from "./packages";
 import { ENGAGEMENT_DEFAULTS, applyEngagementToDB } from "./engagement";
+import { normalizeServices } from "./companyContent";
 
 /**
  * VERİ KAYNAĞI KATMANI
@@ -257,6 +258,8 @@ export interface CompanyDraft {
   website?: string;
   socials?: Company["socials"];
   description: string;
+  /** Doğrulanmış hizmet etiketleri (0022) — içerik motoru yalnız bunları kullanır. */
+  services?: string[];
   hours?: Company["hours"];
   featured?: boolean;
   published?: boolean;
@@ -326,6 +329,9 @@ function buildCompany(draft: CompanyDraft, actor: Actor, internalId: string | un
     website: draft.website?.trim() || undefined,
     socials: draft.socials ?? {},
     description: draft.description.trim(),
+    // Açıklama formdan geldiyse kaynağı elle yazımdır (alan boş = manual);
+    // motor önerisi yalnız applyCompanyContent() ile 'generated' işaretlenir.
+    services: normalizeServices(draft.services),
     // Fotoğraf sistemi kaldırıldı; kolon geriye dönük uyumluluk için boş kalsın
     images: [],
     hours: draft.hours ?? { weekday: "09:00 - 18:00", saturday: "09:00 - 16:00", sunday: "Kapalı" },
@@ -396,6 +402,9 @@ export function updateCompany(id: string, patch: Partial<CompanyDraft>, actor: A
   // SEO tetikleme (4F): değişiklik öncesi/sonrası snapshot — yalnız SEO
   // çıktısını etkileyen alan farkında build tetiklenir.
   const seoBefore = companySeoSnapshot(company);
+  const prevDescription = company.description;
+  const nextServices =
+    patch.services !== undefined ? normalizeServices(patch.services) : undefined;
   const coords = normalizedDraftCoordinates(patch);
   // İşaret yamalaması engeli: genel düzenleme kaynağı değiştiremez.
   if (patch.socials?.source !== undefined) {
@@ -410,6 +419,13 @@ export function updateCompany(id: string, patch: Partial<CompanyDraft>, actor: A
     // Ad değişse de slug korunur (bağlantı istikrarı); yalnızca ilk oluşturmada üretilir.
     company.name = patch.name.trim();
   }
+  if (nextServices !== undefined) company.services = nextServices;
+  // Kaynak izi (0022): açıklama metni gerçekten değiştiyse artık elle yazımdır.
+  // Form, üretilmiş metni olduğu gibi geri gönderdiğinde işaret KORUNUR.
+  if (patch.description !== undefined && patch.description.trim() !== prevDescription.trim()) {
+    delete company.descriptionSource;
+    delete company.descriptionGeneratedAt;
+  }
   const seoAffects = seoRelevantChange(seoBefore, companySeoSnapshot(company));
   log(db, actor, "firma_guncellendi", `Firma güncellendi: ${company.name}`, {
     companyId: id,
@@ -418,9 +434,62 @@ export function updateCompany(id: string, patch: Partial<CompanyDraft>, actor: A
   });
   persist();
   // Yayın dışı firmada SEO alanı değişikliği sitemap'i değiştirmez (filter içinde).
-  if (seoAffects) scheduleSeoRebuild();
+    if (seoAffects) scheduleSeoRebuild();
   return company;
 }
+
+/**
+ * İçerik motoru önerisini firma açıklamasına uygular — TEK onay yoludur.
+ *
+ * Kurallar:
+ *  - Yalnız yönetici; motor metni hiçbir zaman kendiliğinden yazılmaz.
+ *  - Açıklama `generated` olarak işaretlenir ve üretim zamanı saklanır (0022).
+ *  - Elle yazılmış bir açıklamanın üzerine yazmak da yöneticinin bu açık
+ *    çağrısıyla olur; arayüz bunu onay metniyle sorar.
+ *  - Değişiklik SEO çıktısını (JSON-LD/OG açıklaması) etkilediği için yayındaki
+ *    firmada build tetiklenir.
+ */
+export function applyCompanyContent(id: string, text: string, actor: Actor): Company {
+  requireAdmin(actor);
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === id);
+  if (!company) throw new Error("Firma bulunamadı.");
+
+  const clean = text
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (clean.length < 60) {
+    throw new Error("Açıklama çok kısa; en az 60 karakter olmalı.");
+  }
+  if (clean.length > 4000) {
+    throw new Error("Açıklama çok uzun; en fazla 4000 karakter olabilir.");
+  }
+  // Aynı metin yeniden uygulanıyorsa yazma/audit/build tetiklenmez.
+  if (clean === company.description.trim() && company.descriptionSource === "generated") {
+    return company;
+  }
+
+  const before = {
+    description: company.description,
+    descriptionSource: company.descriptionSource ?? "manual",
+  };
+  const stamp = nowISO();
+  company.description = clean;
+  company.descriptionSource = "generated";
+  company.descriptionGeneratedAt = stamp;
+  company.updatedAt = stamp;
+  log(db, actor, "firma_icerigi_uygulandi", `İçerik önerisi açıklamaya uygulandı: ${company.name}`, {
+    companyId: id,
+    before,
+    source: "generated",
+    generatedAt: stamp,
+  });
+  persist();
+  if (company.published) scheduleSeoRebuild();
+  return company;
+}
+
 
 /* ============ FİRMA YAYINI (TEK GÜVENLİ YOL) ============ */
 
@@ -2274,6 +2343,36 @@ export async function createTeam(name: string, actor: Actor): Promise<Team> {
   const team = getDB().teams.find((t) => t.leaderRepId === actor.repId);
   if (!team) throw new Error("Ekip kaydı okunamadı.");
   return team;
+}
+
+/** Ekip adını düzenler (YALNIZ admin). Canlıda 0011 "admin full teams" policy yeter. */
+export async function renameTeam(teamId: string, name: string, actor: Actor): Promise<void> {
+  assertAdminActor(actor);
+  const trimmed = assertTeamName(name);
+
+  if (!isSupabaseConfigured) {
+    const db = getDB();
+    const team = db.teams.find((t) => t.id === teamId);
+    if (!team) throw new Error("Ekip bulunamadı.");
+    if (team.name !== trimmed) {
+      const oldName = team.name;
+      team.name = trimmed;
+      log(db, actor, "ekip_adi", `Ekip adı değiştirildi: ${oldName} → ${trimmed}`, { teamId });
+      persist();
+    }
+    return;
+  }
+
+  await flushPending("Ekip adı güncellenmeden");
+  const { data, error } = await supabase!
+    .from("teams")
+    .update({ name: trimmed })
+    .eq("id", teamId)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(`Ekip adı güncellenemedi: ${error.message}`);
+  if (!data) throw new Error("Ekip bulunamadı.");
+  await refreshFromServer();
 }
 
 /**

@@ -32,6 +32,11 @@ import "./admin.css";
 interface SectionTab {
   to: string;
   label: string;
+  /**
+   * Menüden gizli, rota ve sayfa kodu yerinde duruyor. Yeniden açmak için
+   * bu bayrağı kaldırın (Şehir ve İlçeler, Referanslar, Üyelik Yenileme).
+   */
+  hidden?: boolean;
 }
 
 interface NavSection {
@@ -46,8 +51,11 @@ interface NavSection {
 }
 
 /**
- * Yönetim bilgi mimarisi — istenen hiyerarşi.
- * Alt sayfalar yeni rota uydurmadan, mevcut rotalar korunarak bağlanır.
+ * Yönetim bilgi mimarisi — sadeleştirilmiş.
+ * Grup satırları yalnız açar/kapar (tek alt sayfa linkiyle çakışmaz); sayfa
+ * bağlantıları alt satırlardadır. Menüden gizli kalemler `hidden` ile
+ * işaretlidir: rota ve sayfa kodu yerinde durur, bayrak kaldırılınca menüye
+ * döner.
  */
 const MAIN_SECTIONS: NavSection[] = [
   {
@@ -59,21 +67,24 @@ const MAIN_SECTIONS: NavSection[] = [
     children: [],
   },
   {
-    id: "company",
+    // Adaylar, Firmalar ve Firma Akışı tek düzen altında (sayfalar aynı sekmeler).
+    id: "firms",
     label: "Firma Yönetimi",
-    to: "/yonetim/adaylar",
+    to: "/yonetim/firmalar",
     icon: Workflow,
     paths: [
       "/yonetim/adaylar",
       "/yonetim/firmalar",
       "/yonetim/firma-akisi",
+      "/yonetim/icerik",
       "/yonetim/ice-aktar",
     ],
     children: [
       { to: "/yonetim/adaylar", label: "Adaylar" },
       { to: "/yonetim/firmalar", label: "Firmalar" },
       { to: "/yonetim/firma-akisi", label: "Firma Akışı" },
-      { to: "/yonetim/ice-aktar", label: "İçe Aktarma" },
+      { to: "/yonetim/icerik", label: "İçerik Stüdyosu" },
+      { to: "/yonetim/ice-aktar", label: "İçe Aktarma", hidden: true },
     ],
   },
   {
@@ -103,24 +114,26 @@ const MAIN_SECTIONS: NavSection[] = [
       "/yonetim/temsilciler",
       "/yonetim/ekipler",
       "/yonetim/basvurular",
+      "/yonetim/personel-ekle",
       "/yonetim/referanslar",
     ],
     children: [
       { to: "/yonetim/temsilciler", label: "Temsilciler" },
       { to: "/yonetim/ekipler", label: "Ekipler" },
       { to: "/yonetim/basvurular", label: "Başvurular" },
-      { to: "/yonetim/referanslar", label: "Referanslar" },
+      { to: "/yonetim/personel-ekle", label: "Personel Ekle" },
+      { to: "/yonetim/referanslar", label: "Referanslar", hidden: true },
     ],
   },
   {
-    id: "analysis",
+    // "Raporlar" grubu kaldırıldı; tek "Analiz ve Raporlar" bağlantısı kaldı.
+    id: "reports",
     label: "Analiz ve Raporlar",
     to: "/yonetim/raporlar",
     icon: ChartLine,
     paths: ["/yonetim/raporlar", "/yonetim/etkilesimler"],
     children: [
-      { to: "/yonetim/raporlar", label: "Raporlar" },
-      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler" },
+      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler", hidden: true },
     ],
   },
   {
@@ -129,10 +142,7 @@ const MAIN_SECTIONS: NavSection[] = [
     to: "/yonetim/kategoriler",
     icon: FolderTree,
     paths: ["/yonetim/kategoriler", "/yonetim/sehirler"],
-    children: [
-      { to: "/yonetim/kategoriler", label: "Kategoriler" },
-      { to: "/yonetim/sehirler", label: "Şehir ve İlçeler" },
-    ],
+    children: [{ to: "/yonetim/sehirler", label: "Şehir ve İlçeler", hidden: true }],
   },
 ];
 
@@ -219,7 +229,8 @@ export function AdminLayout() {
 
   const section = activeSection(pathname);
   const tab = activeTab(section, pathname);
-  const subPage = section && tab && tab.to !== section.to ? tab : undefined;
+  // Grup satırı artık yalnız açar/kapar; kırıntıda grup adı + sayfa adı.
+  const subPage = section && tab && tab.label !== section.label ? tab : undefined;
 
   // Rota değişince mobil çekmece kapanır.
   useEffect(() => {
@@ -321,7 +332,14 @@ export function AdminLayout() {
   const renderSection = (item: NavSection) => {
     const Icon = item.icon;
     const isActive = section?.id === item.id;
-    const hasChildren = item.children.length > 0;
+    const children = item.children.filter((child) => !child.hidden);
+    const hasChildren = children.length > 0;
+    /**
+     * Grup satırı navigasyon değil, aç/kapa düğmesidir — böylece "Personel"
+     * ve "Temsilciler" gibi iki ayrı bağlantı aynı sayfaya gitmez. Ray
+     * modunda alt menü gizli olduğundan ikon bölümün varsayılan sayfasına gider.
+     */
+    const asLink = !hasChildren || rail;
     const isOpen = hasChildren && openGroup === item.id;
     return (
       <li
@@ -329,31 +347,29 @@ export function AdminLayout() {
         className={`adm-navgroup ${isActive ? "is-active" : ""} ${isOpen ? "is-open" : ""}`}
       >
         <div className="adm-navgroup__row">
-          <Link
-            to={item.to}
-            title={item.label}
-            className="adm-navlink"
-            aria-current={pathname === item.to ? "page" : undefined}
-            onClick={() => setDrawer(false)}
-          >
-            <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
-            <span className="adm-navlink__label">{item.label}</span>
-          </Link>
-          {hasChildren && (
+          {asLink ? (
+            <Link
+              to={item.to}
+              title={item.label}
+              className="adm-navlink"
+              aria-current={pathname === item.to ? "page" : undefined}
+              onClick={() => setDrawer(false)}
+            >
+              <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
+              <span className="adm-navlink__label">{item.label}</span>
+            </Link>
+          ) : (
             <button
               type="button"
-              className="adm-navgroup__toggle"
+              className="adm-navlink adm-navlink--group"
+              title={item.label}
               aria-expanded={isOpen}
               aria-controls={`adm-nav-${item.id}`}
-              aria-label={
-                isOpen
-                  ? `${item.label} alt sayfalarını kapat`
-                  : `${item.label} alt sayfalarını aç`
-              }
-              title={isOpen ? "Alt sayfaları kapat" : "Alt sayfaları aç"}
               onClick={() => toggleGroup(item.id)}
             >
-              <ChevronDown size={15} strokeWidth={2.1} aria-hidden="true" />
+              <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
+              <span className="adm-navlink__label">{item.label}</span>
+              <ChevronDown className="adm-navlink__caret" size={15} strokeWidth={2.1} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -364,7 +380,7 @@ export function AdminLayout() {
             inert={!isOpen}
           >
             <ul className="adm-navgroup__children">
-              {item.children.map((child) => {
+              {children.map((child) => {
                 const childActive = matchesPath(pathname, child.to);
                 return (
                   <li key={child.to}>
