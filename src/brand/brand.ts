@@ -72,6 +72,13 @@ export type Brand = {
     logo?: {
       lockup: string;
       mark: string;
+      /**
+       * Koyu yüzeyler için ters sürümler: koyu temada kelime markası açık
+       * renge döner (işaretin limonu aynı kalır). Tanımsızsa `lockup` /
+       * `mark` kullanılır.
+       */
+      lockupDark?: string;
+      markDark?: string;
       favicon?: string;
       aspect: number;
     };
@@ -160,12 +167,15 @@ const BRANDS: Record<BrandId, Brand> = {
       markFrom: "#60a5fa",
       markTo: "#1d4ed8",
       glyph: "compass",
-      // Şeffaf zeminli dosyalar: koyu yüzeyde tam kilit, açık yüzeyde işaret.
+      // Lacivert kelime markası + sayfa limonu işaret; şeffaf zeminli dosyalar.
+      // Koyu yüzeyde kelime markası açık tona döner (bkz. -lockup-v3-dark).
       logo: {
-        lockup: "/brand/rehbermax-logo-v2.webp",
-        mark: "/brand/rehbermax-mark-light.png",
-        favicon: "/favicon-rehbermax-v2.png",
-        aspect: 5.837,
+        lockup: "/brand/rehbermax-lockup-v3-light.webp",
+        lockupDark: "/brand/rehbermax-lockup-v3-dark.webp",
+        mark: "/brand/rehbermax-mark-v3-light.png",
+        markDark: "/brand/rehbermax-mark-v3-dark.png",
+        favicon: "/favicon-rehbermax-v3.png",
+        aspect: 5.862,
       },
     },
   },

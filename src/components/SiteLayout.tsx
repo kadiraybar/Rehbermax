@@ -4,6 +4,8 @@ import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Compass, MapPin, Menu, Search, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useBrand } from "../brand/useBrand";
+import { useTheme } from "../brand/useTheme";
+import { ThemeToggle } from "./ThemeToggle";
 import { listCities } from "../lib/repo";
 
 /** Menüdeki iki bağlantı: kategoriler ana sayfada keşfedilir. */
@@ -14,21 +16,23 @@ const NAV_ITEMS = [
 
 export function SiteLayout() {
   const brand = useBrand();
+  const { theme } = useTheme();
 
   /*
-   * Koyu tema yalnızca halka açık kabuk monte ediliyken etkin. Yönetim,
+   * Tema katmanı yalnızca halka açık kabuk monte ediliyken etkin. Yönetim,
    * temsilci ve giriş rotaları bu bileşeni çizmediği için tema onlara
    * sızmaz; sayfa değişiminde temizlenir. useLayoutEffect: ilk boyamadan
-   * önce uygulanır, açık renk parlaması olmaz.
+   * önce uygulanır, renk parlaması olmaz. data-surface seçili temayı taşır
+   * (açık/koyu); data-theme ise kullanıcının kalıcı tercihidir.
    */
   useLayoutEffect(() => {
     if (brand.id !== "rehbermax") return;
     const root = document.documentElement;
-    root.dataset.surface = "dark";
+    root.dataset.surface = theme;
     return () => {
       delete root.dataset.surface;
     };
-  }, [brand.id]);
+  }, [brand.id, theme]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -64,8 +68,10 @@ function BrandMark() {
 function SiteHeader() {
   const { user } = useAuth();
   const brand = useBrand();
+  const { theme } = useTheme();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const isRehbermax = brand.id === "rehbermax";
 
   // Rota değişince mobil panel kapanır; klavye ile de Esc yakalar.
   useEffect(() => {
@@ -81,23 +87,30 @@ function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  const brandStyle = {
-    "--hx-accent": brand.theme.accent,
-    "--hx-surface": brand.theme.surface,
-    "--hx-border": brand.theme.border,
-    "--hx-gloss": brand.theme.gloss,
-    "--hx-ink": brand.theme.ink,
-    "--hx-ink-2": brand.theme.inkSoft,
-    "--hx-hover": brand.theme.hoverBg,
-    "--hx-active-bg": brand.theme.activeBg,
-    "--hx-sheet": brand.theme.sheet,
-    "--hx-sheet-border": brand.theme.sheetBorder,
-    "--hx-cta-bg": brand.theme.ctaBg,
-    "--hx-cta-hover": brand.theme.ctaHoverBg,
-    "--hx-cta-ink": brand.theme.ctaInk,
-    "--hx-mark-from": brand.theme.markFrom,
-    "--hx-mark-to": brand.theme.markTo,
-  } as CSSProperties;
+  /*
+   * Rehbermax başlığı renklerini CSS token'larından alır (theme-rehbermax.css),
+   * çünkü aynı bileşen iki temada iki farklı yüz kullanır. Diğer markalarda
+   * marka sabitleri satır içi değişken olarak yazılmaya devam eder.
+   */
+  const brandStyle = isRehbermax
+    ? undefined
+    : ({
+        "--hx-accent": brand.theme.accent,
+        "--hx-surface": brand.theme.surface,
+        "--hx-border": brand.theme.border,
+        "--hx-gloss": brand.theme.gloss,
+        "--hx-ink": brand.theme.ink,
+        "--hx-ink-2": brand.theme.inkSoft,
+        "--hx-hover": brand.theme.hoverBg,
+        "--hx-active-bg": brand.theme.activeBg,
+        "--hx-sheet": brand.theme.sheet,
+        "--hx-sheet-border": brand.theme.sheetBorder,
+        "--hx-cta-bg": brand.theme.ctaBg,
+        "--hx-cta-hover": brand.theme.ctaHoverBg,
+        "--hx-cta-ink": brand.theme.ctaInk,
+        "--hx-mark-from": brand.theme.markFrom,
+        "--hx-mark-to": brand.theme.markTo,
+      } as CSSProperties);
 
   const authLabel = user ? "Paneller" : "Giriş Yap";
 
@@ -106,12 +119,18 @@ function SiteHeader() {
       <div className="site-header__shell">
         <Link className="site-header__brand" to={brand.homePath} aria-label={`${brand.name} ana sayfa`}>
           {brand.theme.logo ? (
+            /* Tek kilit: lacivert yazı açık yüzeyde, açık ton koyu yüzeyde;
+               işaretin limonu iki temada da aynı kalır. */
             <img
               className="site-header__logo"
-              src={brand.theme.logo.lockup}
+              src={
+                isRehbermax && theme === "dark"
+                  ? brand.theme.logo.lockupDark ?? brand.theme.logo.lockup
+                  : brand.theme.logo.lockup
+              }
               alt=""
-              width={Math.round(32 * brand.theme.logo.aspect)}
-              height={32}
+              width={Math.round(30 * brand.theme.logo.aspect)}
+              height={30}
             />
           ) : (
             <>
@@ -147,6 +166,8 @@ function SiteHeader() {
             <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
           </Link>
         </div>
+
+        <ThemeToggle className="site-header__theme" />
 
         <button
           type="button"
@@ -198,15 +219,24 @@ function SiteFooter() {
   // Site geneli iç bağlantı: kayıtlı şehir sayfaları alt bilgiden taranır.
   // Şehir genişledikçe yeni sayfalar otomatik olarak buraya girer.
   const brand = useBrand();
+  const { theme } = useTheme();
   const logo = brand.theme.logo;
+  const footerLogo =
+    brand.id === "rehbermax" && theme === "dark" ? logo?.lockupDark ?? logo?.lockup : logo?.lockup;
   const cities = listCities().slice(0, 8);
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
         <div className="site-footer__brand">
           <div className="brand brand--static">
-            {logo ? (
-              <img className="brand__logo" src={logo.lockup} alt={brand.name} width={Math.round(28 * logo.aspect)} height={28} />
+            {logo && footerLogo ? (
+              <img
+                className="brand__logo"
+                src={footerLogo}
+                alt={brand.name}
+                width={Math.round(28 * logo.aspect)}
+                height={28}
+              />
             ) : (
               <>
                 <BrandMark />

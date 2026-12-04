@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { SEO } from "../components/SEO";
 import { CategoryGlyph } from "../components/CategoryGlyph";
+import { CategoryMarquee } from "../components/CategoryMarquee";
 import { useBrand } from "../brand/useBrand";
 import { buildWebsiteJsonLd } from "../lib/seo";
 import { formatPhone } from "../lib/format";
@@ -215,6 +216,17 @@ export default function RehbermaxHomePage() {
     return {
       tiles,
       cards,
+      /* Hero altı şerit: yalnız içinde yayında firma bulunan kategoriler. */
+      marquee: categories
+        .map((category) => ({
+          id: category.id,
+          slug: category.slug,
+          name: category.name,
+          count: categoryCounts.get(category.id) ?? 0,
+        }))
+        .filter((category) => category.count > 0)
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "tr"))
+        .map(({ id, slug, name }) => ({ id, slug, name })),
       spotlight: cards.slice(0, SPOTLIGHT_LIMIT),
       quick: tiles.slice(0, QUICK_LINKS),
       cityOptions,
@@ -399,6 +411,11 @@ export default function RehbermaxHomePage() {
             </aside>
           </div>
         </section>
+
+        {/* ================= KAYAN KATEGORİ ŞERİDİ =================
+           Çerçevesiz: zemin/çizgi yok, yalnız metin akar. Kategoriler
+           aşağıdaki listede de okunur. */}
+        <CategoryMarquee items={data.marquee} />
 
         {/* ================= KATEGORİLER ================= */}
         <section className="mx-sec container" aria-labelledby="mx-kategoriler">
@@ -587,7 +604,6 @@ export default function RehbermaxHomePage() {
               </Link>
             </div>
           </div>
-          <p className="mx-cta__note">Kayıt ücretsiz · Onay sonrası yayında · Taahhüt yok</p>
         </section>
       </div>
     </SEO>

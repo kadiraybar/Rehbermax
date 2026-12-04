@@ -9,6 +9,23 @@
       name="description"
       content="Afyonkarahisar ve çevresindeki güvenilir firmaları kolayca bulun. Yeme & içecek, kuyumculuk, otomotiv, sağlık ve daha fazlası tek rehberde."
     />
+    <!--
+      Tema, ilk boyamadan ÖNCE yazılır: kalıcı seçim varsa o, yoksa açık tema.
+      Böylece açık temadan koyuya geçişte beyaz parlama olmaz. Site sistem
+      tercihine göre değil, standart olarak açık tonla açılır.
+      Gerçek marka çözümü src/main.tsx içinde yine yapılır.
+    -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("rehbermax-theme");
+          var theme = stored === "light" || stored === "dark" ? stored : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (error) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
     <!-- Nötr varsayılan: gerçek başlığı SEO bileşeni host'a göre yazar. -->
     <title>Türkiye'nin Yerel Firma Rehberi</title>
   </head>

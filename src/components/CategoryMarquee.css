@@ -1,0 +1,100 @@
+/* ---- Kayan kategori şeridi (paylaşılan) ----
+   Kenarlar maskeyle söndürülür: metin ekran kenarında eriyerek çıkar.
+   Varsayılan çerçevesizdir (ana sayfa); `.cat-marquee--framed` ile
+   zemin + ince çizgi alır (iletişim sayfası). */
+.cat-marquee {
+  padding: 14px 0 6px;
+}
+
+.cat-marquee--framed {
+  background: var(--surface-2);
+  border-block: 1px solid var(--border);
+  padding: 15px 0;
+}
+
+.cat-marquee__viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.cat-marquee__track {
+  display: flex;
+  width: max-content;
+  animation-name: cat-marquee-slide;
+  animation-duration: 90s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Üzerine gelince ya da klavye odağı şeritteyken durur: hareketli hedefe
+   tıklamak/tab ile odaklanmak zorlaşmasın. */
+.cat-marquee:hover .cat-marquee__track,
+.cat-marquee:focus-within .cat-marquee__track {
+  animation-play-state: paused;
+}
+
+.cat-marquee__group {
+  display: flex;
+  flex: none;
+}
+
+.cat-marquee__item {
+  padding: 0 34px;
+  font-family: var(
+    --font-mono,
+    "Geist Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+
+.cat-marquee__item:hover,
+.cat-marquee__item:focus-visible {
+  color: var(--text);
+}
+
+.cat-marquee__item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+@keyframes cat-marquee-slide {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-marquee__track {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .cat-marquee {
+    padding: 10px 0 2px;
+  }
+
+  .cat-marquee--framed {
+    padding: 16px 0;
+  }
+
+  .cat-marquee__item {
+    padding: 0 22px;
+    font-size: 12px;
+  }
+}

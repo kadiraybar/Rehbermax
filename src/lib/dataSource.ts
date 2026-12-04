@@ -738,9 +738,19 @@ interface QueryOut {
   table: string;
 }
 
+/**
+ * Tek sorgunun azami bekleme süresi. Zaman aşımı PostgREST hatasına
+ * çevrilir → `loadSnapshot` kendi hatasını üretir. Böylece takılan bir
+ * sorgu sonsuz "Veri bağlantısı kuruluyor…" ekranı üretmez.
+ */
+export const QUERY_TIMEOUT_MS = 10_000;
+
 async function selectAll(table: string): Promise<QueryOut> {
   if (!supabase) return { rows: [], error: "Supabase istemcisi yapılandırılmadı.", table };
-  const { data, error } = await supabase.from(table).select("*");
+  const { data, error } = await supabase
+    .from(table)
+    .select("*")
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
   if (error) return { rows: [], error: `${table}: ${error.message}`, table };
   return { rows: (data ?? []) as Record<string, unknown>[], error: null, table };
 }
@@ -760,7 +770,8 @@ async function selectAudit(limit = AUDIT_READ_LIMIT): Promise<Record<string, unk
     .from("audit_log")
     .select("*")
     .order("at", { ascending: false })
-    .limit(limit);
+    .limit(limit)
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
   if (error) throw new Error(`audit_log: ${error.message}`);
   return (data ?? []) as Record<string, unknown>[];
 }
@@ -784,10 +795,37 @@ export type SnapshotOptions = {
    * Yönetici olmayan (anon) görüntüde `false` verilir — bkz. ENGAGEMENT_TABLES.
    */
   includeEngagement?: boolean;
+  /**
+   * Kimin görüntüsü. `"anon"` yalnız kamu sayfalarının çizdiği tabloları
+   * sorgular ve tek tablo hatası görüntüyü düşürmez; `"session"` (varsayılan)
+   * oturum sahibinin tam görüntüsüdür ve eskisi gibi kritik hata fırlatır —
+   * BootGate'in "Yeniden dene" akışı korunur.
+   */
+  scope?: SnapshotScope;
 };
 
-/** Okunacak tablo listesi — sayaç tabloları yalnız yönetici görüntüsünde eklenir. */
-export function snapshotTables(includeEngagement: boolean): string[] {
+/**
+ * Anon (kamu) görüntüsü — Halka açık sayfaların ihtiyaç duyduğu TEK veri.
+ *
+ * Satış, ödeme, komisyon, personel, üyelik, başvuru, denetim, profil ve
+ * ekip tabloları anon'a sorgulanmaz: hem gereksiz yük (21 tablo → 5) hem de
+ * RLS dışı sızıntı riski. `teams_overview` anon'a 0023'te kapatıldı
+ * (0015'teki revoke canlıda etkisizdi) — bu listeye hiç girmez.
+ */
+export const ANON_PUBLIC_TABLES = [
+  "categories",
+  "cities",
+  "city_districts",
+  "companies",
+  "app_settings", // iletişim/üyelik paketi fiyatları kamu sayfasında kullanılır
+] as const;
+
+/** Boot kapsamı: anon = kamu sayfaları, session = panel (oturum sahibi). */
+export type SnapshotScope = "anon" | "session";
+
+/** Okunacak tablo listesi — kapsam ve sayaç tablolarına göre belirlenir. */
+export function snapshotTables(includeEngagement: boolean, scope: SnapshotScope = "session"): string[] {
+  if (scope === "anon") return [...ANON_PUBLIC_TABLES];
   const tables: string[] = [
     "categories",
     "cities",
@@ -822,22 +860,39 @@ export function snapshotTables(includeEngagement: boolean): string[] {
   return includeEngagement ? [...tables, ...ENGAGEMENT_TABLES] : tables;
 }
 
-/** Oturumun RLS yetkisine göre görünen tüm tabloları okur. */
+/** Oturumun RLS yetkisine göre görünen tabloları okur. */
 export async function loadSnapshot(options: SnapshotOptions = {}): Promise<SnapshotResult> {
   if (!isSupabaseConfigured) throw new Error("Supabase yapılandırılmadı; hydrate yalnız üretim modunda çalışır.");
 
-  const tables = snapshotTables(options.includeEngagement !== false);
+  const scope: SnapshotScope = options.scope ?? "session";
+  const tables = snapshotTables(options.includeEngagement !== false, scope);
   /**
    * Denetim okuması kritik `Promise.all` zincirinin DIŞINDA ve kendi
    * catch'iyle: tablo/RLS/ağ hatası yönetim panelinin açılmasını engellemez,
    * boş audit ile devam edilir. Sorgu yine tablolarla PARALEL başlar.
+   * Anon kapsamda denetim hiç sorulmaz (panel verisi).
    */
-  const auditPromise = selectAudit()
-    .then((rows) => rows.map(auditFromRow).slice(0, AUDIT_READ_LIMIT))
-    .catch(() => [] as DB["audit"]);
+  const auditPromise: Promise<DB["audit"]> =
+    scope === "session"
+      ? selectAudit()
+          .then((rows) => rows.map(auditFromRow).slice(0, AUDIT_READ_LIMIT))
+          .catch(() => [] as DB["audit"])
+      : Promise.resolve([] as DB["audit"]);
   const outs = await Promise.all(tables.map((t) => selectAll(t)));
   const failure = outs.find((o) => o.error);
-  if (failure) throw new Error(`Supabase verisi okunamadı → ${failure.error}`);
+  if (failure) {
+    const failed = outs.filter((o) => o.error).length;
+    /*
+     * Kamu (anon) görüntüde TEK tablo hatası tüm kamu sitesini düşürmez:
+     * gelen kısım kullanılır, eksik tablo boş kalır. Ancak hiçbir tablo
+     * okunamadıysa bağlantı kritikdir → BootGate "Yeniden dene" ekranı.
+     * Panel (session) görüntüsü eskisi gibi her hatada fırlatır.
+     */
+    if (scope === "session" || failed === tables.length) {
+      throw new Error(`Supabase verisi okunamadı → ${failure.error}`);
+    }
+    console.warn(`[kamu görüntüsü] ${failed}/${tables.length} tablo okunamadı → ${failure.error}`);
+  }
   const audit = await auditPromise;
 
   // Tablo adına göre eşleme: sayaç tabloları anon görüntüsünde hiç

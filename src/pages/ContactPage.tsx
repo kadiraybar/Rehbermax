@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CategoryMarquee } from "../components/CategoryMarquee";
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -42,9 +44,50 @@ const CONTACT_PHONE_DISPLAY = "0551 975 98 98";
 const CONTACT_PHONE_HREF = "tel:+905519759898";
 const CONTACT_ADDRESS = ["Afyon Reklam", "Kurtuluş Caddesi No:45/3", "Merkez / Afyon"];
 
-/* Sosyal kanıt daireleri — rehberdeki ilk firmaların baş harfleri (dekoratif). */
-const AVATAR_COLORS = ["#2563eb", "#16a34a", "#f97316", "#8b5cf6", "#db2777"];
+/*
+ * Hero başlığında sırayla dönen tamlamalar; sabit satır "tek linkte."
+ * Sıra sabittir ve ilk kelime ilk karede görünür. Döngü yalnızca `useEffect`
+ * içinde başladığı için ön-render edilen HTML de başlığı ilk kelimeyle,
+ * anlamlı biçimde taşır (SEO + ilk boyama).
+ */
+const CT_HERO_WORDS = [
+  "Dijital vitrinin",
+  "Google'daki görünürlüğün",
+  "Web siten",
+  "Telefonun",
+  "Konumun",
+  "Sosyal medyan",
+  "WhatsApp bağlantın",
+  "Hizmetlerin",
+] as const;
 
+const CT_HERO_WORD_MS = 2600;
+
+/*
+ * Kelime boyu: her tamlama sütuna sığdığı kadar büyür, en fazla başlık
+ * boyuna (1em) çıkar. `--ct-fit`, ilk boyama için yaklaşık genişliktir (em,
+ * karakter başına ~0.52em); ilk ölçümden sonra boyut gerçek genişlikten
+ * hesaplanır. Böylece kısa tamlamalar başlık boyunda kalır, en uzun tamlama
+ * taşmadan küçülür; pencere yüksekliği değişmediği için yerleşim kaymaz.
+ */
+const CT_FIT_PER_CHAR = 0.52;
+
+/** Hareket azaltma tercihi: döngü durur, ilk kelime sabit kalır. */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  return reduced;
+}
+
+/* Sosyal kanıt daireleri — rehberdeki ilk firmaların baş harfleri (dekoratif). */
 function firmInitials(name: string): string {
   const words = name.trim().split(/\s+/);
   const letters = words.length > 1 ? words.slice(0, 2).map((w) => w[0]) : [name.trim().slice(0, 2)];
@@ -86,6 +129,21 @@ export function ContactPage() {
   const packages = membershipPackages(getSettings());
   const proofFirms = companies.slice(0, 5);
   const districtCount = new Set(cities.flatMap((city) => city.districts)).size;
+  /* Hero altı şerit: yalnız firması olan kategoriler, en kalabalıktan başlar. */
+  const marqueeCategories = (() => {
+    const counts = new Map<string, number>();
+    for (const company of companies) {
+      counts.set(company.categoryId, (counts.get(company.categoryId) ?? 0) + 1);
+    }
+    return [...categories]
+      .filter((category) => (counts.get(category.id) ?? 0) > 0)
+      .sort(
+        (a, b) =>
+          (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name, "tr"),
+      )
+      .slice(0, 26)
+      .map(({ id, slug, name }) => ({ id, slug, name }));
+  })();
 
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -101,6 +159,59 @@ export function ContactPage() {
   // Honeypot: bot doldurulursa kayıt YAPILMAZ ama başarı gibi görünür.
   const [honeypot, setHoneypot] = useState("");
 
+  /*
+   * Dönen kelime durumu: `current` görünen, `prev` bir önceki kelimedir.
+   * `prev` yalnızca yukarı doğru kayarak çıkan kelimeye animasyon vermek
+   * için tutulur; iki kelime aynı anda aynı yerde durmaz.
+   */
+  const [rotor, setRotor] = useState({ current: 0, prev: -1 });
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const timer = window.setInterval(() => {
+      setRotor((state) => ({
+        current: (state.current + 1) % CT_HERO_WORDS.length,
+        prev: state.current,
+      }));
+    }, CT_HERO_WORD_MS);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion]);
+
+  /*
+   * Rotor kelimelerini sütuna sığdır: doğal genişlik 1em'de ölçülür; sığan
+   * kelime başlık boyunda kalır, sığmayan yalnız sığdığı kadar küçülür.
+   * Font yüklendiğinde ve sütun genişliği değiştiğinde yeniden ölçülür.
+   */
+  const rotorRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const rotor = rotorRef.current;
+    if (!rotor) return;
+
+    const fit = () => {
+      const avail = rotor.clientWidth;
+      if (!avail) return;
+      // Pencere kenarına değmemesi için %3 pay bırakılır.
+      const target = avail * 0.97;
+      rotor.querySelectorAll<HTMLElement>(".ct-h1__word").forEach((word) => {
+        // Genişlik, max-width sınırı olmadan ve 1em boyutta ölçülür.
+        word.style.maxWidth = "none";
+        word.style.fontSize = "100%";
+        const natural = word.getBoundingClientRect().width;
+        word.style.maxWidth = "";
+        word.style.fontSize =
+          natural > target ? `${Math.min(100, (target * 100) / natural)}%` : "100%";
+      });
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(rotor);
+    document.fonts?.ready.then(fit).catch(() => undefined);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <SEO
       title={`İletişim | ${brand.name}`}
@@ -115,9 +226,28 @@ export function ContactPage() {
                 Google, Harita, Yapay Zeka Sonuçlarında Görünür Ol
               </span>
               <h1 className="ct-h1">
-                Bir Yere Kayıt Ol,
-                <br />
-                <span className="ct-h1__accent">Her Yerde Ol.</span>
+                {/* Görsel başlık: maskeli kelime rotoru + sabit son satır. */}
+                <span className="ct-h1__rotor" aria-hidden="true" ref={rotorRef}>
+                  {CT_HERO_WORDS.map((word, i) => (
+                    <span
+                      key={word}
+                      style={{ "--ct-fit": word.length * CT_FIT_PER_CHAR } as CSSProperties}
+                      className={
+                        i === rotor.current
+                          ? "ct-h1__word is-current"
+                          : i === rotor.prev
+                            ? "ct-h1__word is-prev"
+                            : "ct-h1__word"
+                      }
+                    >
+                      {word}
+                    </span>
+                  ))}
+                </span>
+                <span className="ct-h1__static">tek linkte.</span>
+
+                {/* Ekran okuyucu ve arama motoru için tek, sabit ve anlamlı başlık. */}
+                <span className="sr-only">{CT_HERO_WORDS[0]} tek linkte.</span>
               </h1>
               <p className="ct-lead">
                 İşletmenizin dijital dünyadaki yerini güçlendirin. Google'da, haritalarda ve yapay
@@ -138,10 +268,8 @@ export function ContactPage() {
               {/* Sosyal kanıt — üst üste gelen daireler + rehberdeki gerçek firma sayısı */}
               <div className="ct-proof">
                 <div className="ct-proof__avatars" aria-hidden="true">
-                  {proofFirms.map((firm, i) => (
-                    <span key={firm.id} style={{ background: AVATAR_COLORS[i % AVATAR_COLORS.length] }}>
-                      {firmInitials(firm.name)}
-                    </span>
+                  {proofFirms.map((firm) => (
+                    <span key={firm.id}>{firmInitials(firm.name)}</span>
                   ))}
                 </div>
                 <div className="ct-proof__count">
@@ -212,6 +340,9 @@ export function ContactPage() {
             </div>
           </div>
         </section>
+
+        {/* ——— Hero altı kayan kategori şeridi ——— */}
+        <CategoryMarquee items={marqueeCategories} framed />
 
         {/* ——— 2) KİMİ İLGİLENDİRİR ——— */}
         <section className="ct-section ct-section--soft" id="konular">

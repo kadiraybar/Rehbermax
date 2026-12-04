@@ -10,6 +10,7 @@ import joinSql from "../../supabase/migrations/0015_team_join_applications.sql?r
 import teamsScopeSql from "../../supabase/migrations/0017_teams_read_scope.sql?raw";
 import archiveSql from "../../supabase/migrations/0020_company_archive_delete.sql?raw";
 import deletePolicySql from "../../supabase/migrations/0021_company_delete_engagement_policy.sql?raw";
+import revokeTeamsViewSql from "../../supabase/migrations/0023_teams_overview_revoke_anon.sql?raw";
 
 /**
  * Migration güvenlik regresyon testleri (statik).
@@ -548,6 +549,31 @@ describe("0015 ekip katılım başvurusu güvenlik invariantları", () => {
     expect(exec).not.toMatch(/set_company_archived/);
     expect(exec).not.toMatch(/delete_company_permanently\(/);
     expect(exec).not.toMatch(/drop column|alter table/i);
+    expect(exec).toMatch(/(^|\n)begin;\s*\n/);
+    expect(exec).toMatch(/(^|\n)commit;\s*\n/);
+  });
+});
+
+describe("0023 teams_overview anon okumasının kapatılması", () => {
+  const exec = revokeTeamsViewSql.replace(/--.*/g, "");
+
+  it("anon/PUBLIC yetkisini kapatır, authenticated SELECT'i aynen korur", () => {
+    expect(exec).toMatch(/revoke all on public\.teams_overview from anon, public;/);
+    expect(exec).toMatch(/grant select on public\.teams_overview to authenticated;/);
+    // Kapanışta kendi kendini doğrulayan blok: hatalı durumda transaction geri alınır.
+    expect(exec).toMatch(
+      /has_table_privilege\('anon', 'public\.teams_overview', 'SELECT'\)/,
+    );
+    expect(exec).toMatch(
+      /has_table_privilege\('authenticated', 'public\.teams_overview', 'SELECT'\)/,
+    );
+    expect(exec).toMatch(/raise exception 'anon için teams_overview SELECT yetkisi hâlâ açık/);
+  });
+
+  it("görünüm tanımı ve RLS politikalarına dokunmaz (0015/0017 aynen kalır)", () => {
+    expect(exec).not.toMatch(/create (or replace )?view/);
+    expect(exec).not.toMatch(/create policy|drop policy/);
+    expect(exec).not.toMatch(/create table|alter table|drop /i);
     expect(exec).toMatch(/(^|\n)begin;\s*\n/);
     expect(exec).toMatch(/(^|\n)commit;\s*\n/);
   });

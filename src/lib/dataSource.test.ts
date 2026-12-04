@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ANON_PUBLIC_TABLES,
   ENGAGEMENT_TABLES,
   categoryFromRow,
   categoryToRow,
@@ -46,6 +47,36 @@ describe("loadSnapshot tablo listesi — 0018 yetki sınırı", () => {
   it("her tablo listede en fazla bir kez yer alır", () => {
     const tables = snapshotTables(true);
     expect(new Set(tables).size).toBe(tables.length);
+  });
+
+  it("anon kapsamı yalnız kamu tablolarını sorgular", () => {
+    const tables = snapshotTables(true, "anon");
+    expect(tables).toEqual([...ANON_PUBLIC_TABLES]);
+    // Kişisel/parasal veriler anon'a asla sorgulanmaz.
+    for (const table of [
+      "sales",
+      "payments",
+      "commissions",
+      "commission_payouts",
+      "memberships",
+      "sales_reps",
+      "teams",
+      "teams_overview",
+      "leads",
+      "rep_applications",
+      "team_join_applications",
+      "audit_log",
+    ]) {
+      expect(tables).not.toContain(table);
+    }
+    expect(tables).toContain("companies");
+  });
+
+  it("anon kapsamı panel kapsamının alt kümesidir", () => {
+    const anon = snapshotTables(true, "anon");
+    const session = snapshotTables(true, "session");
+    expect(anon.length).toBeLessThan(session.length);
+    for (const table of anon) expect(session).toContain(table);
   });
 });
 

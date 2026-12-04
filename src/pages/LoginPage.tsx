@@ -43,11 +43,12 @@ export function LoginPage() {
         <header className="lg-top">
           <Link className="lg-brandmark" to="/" aria-label={`${brand.name} ana sayfa`}>
             {brand.theme.logo ? (
+              /* Site başlığıyla aynı kilit: işaret + kelime markası tek dosyada. */
               <img
                 className="lg-brandmark__logo"
-                src={brand.theme.logo.mark}
-                alt=""
-                width={33}
+                src={brand.theme.logo.lockup}
+                alt={brand.name}
+                width={Math.round(30 * brand.theme.logo.aspect)}
                 height={30}
               />
             ) : (
@@ -59,8 +60,6 @@ export function LoginPage() {
                 )}
               </span>
             )}
-            {/* Logo küçük harfli; başlık da markanın kendi yazımıyla görünür. */}
-            <span className="lg-brandmark__name">{brand.name.toLowerCase()}</span>
           </Link>
           <Link className="lg-top__back" to="/">
             Siteye dön

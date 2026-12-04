@@ -97,12 +97,65 @@ function PageFallback() {
   );
 }
 
+/** Yetkili olmayan/partial açılışta çizilen yerel iskelet (panel verisi beklenmez). */
+function PublicSkeleton() {
+  return (
+    <div className="boot-skeleton" role="status" aria-live="polite">
+      <span className="sr-only">İçerik yükleniyor…</span>
+      <div className="boot-skeleton__line boot-skeleton__line--title" />
+      <div className="boot-skeleton__line" />
+      <div className="boot-skeleton__line boot-skeleton__line--short" />
+      <div className="boot-skeleton__grid" aria-hidden="true">
+        <div className="boot-skeleton__card" />
+        <div className="boot-skeleton__card" />
+        <div className="boot-skeleton__card" />
+      </div>
+    </div>
+  );
+}
+
+/** Kritik bağlantı hatası: yeniden dene kartı (kamu ve paneller ortak). */
+function BootErrorCard({ message }: { message: string | null }) {
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "var(--space-5, 24px)" }}>
+      <div className="auth-card" style={{ maxWidth: 520 }}>
+        <h1>Veri bağlantısı kurulamadı</h1>
+        <p className="mb-14">
+          Uygulama canlı veritabanına bağlanamadı. Migration'ların uygulandığından ve
+          bağlantı bilgilerinin doğru olduğundan emin olun; internet bağlantınızı kontrol edin.
+        </p>
+        <ErrorBanner message={message ?? "Bilinmeyen hata"} />
+        <button
+          type="button"
+          className="btn btn--primary btn--block"
+          onClick={() => window.location.reload()}
+        >
+          Yeniden dene
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Supabase modunda açılış kapısı: oturum + anlık görüntü yüklemesi bitmeden
- * hiçbir rota çizilmez (boş liste parlaması / kısmi veri önlenir).
- * Demo modda phase zaten "ready" olduğundan kapı etkisizdir.
+ * Kamu sayfası kapısı: yalnız KAMU (anon) görüntüsünü bekler — 5 tablo.
+ * Panel verisi (satış/ödeme/komisyon/personel) burada BEKLENMEZ. Kamu
+ * görüntüsü hiç gelmezse (ağ yok) "Yeniden dene" kartı görünür; sonsuz
+ * bekleme ekranı olmaz.
  */
-function BootGate({ children }: { children: ReactNode }) {
+function PublicBoot({ children }: { children: ReactNode }) {
+  const { publicReady, phase, bootError } = useAuth();
+  if (publicReady) return <>{children}</>;
+  if (phase === "error") return <BootErrorCard message={bootError} />;
+  return <PublicSkeleton />;
+}
+
+/**
+ * Supabase modunda panel açılış kapısı: oturum + panel anlık görüntüsü
+ * bitmeden yönetim/temsilci rotaları çizilmez (boş liste parlaması / kısmi
+ * veri önlenir). Demo modda phase zaten "ready" olduğundan kapı etkisizdir.
+ */
+function PanelBoot({ children }: { children: ReactNode }) {
   const { phase, bootError } = useAuth();
   if (phase === "booting") {
     return (
@@ -118,27 +171,7 @@ function BootGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (phase === "error") {
-    return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "var(--space-5, 24px)" }}>
-        <div className="auth-card" style={{ maxWidth: 520 }}>
-          <h1>Veri bağlantısı kurulamadı</h1>
-          <p className="mb-14">
-            Uygulama canlı veritabanına bağlanamadı. Migration'ların uygulandığından ve
-            bağlantı bilgilerinin doğru olduğundan emin olun; internet bağlantınızı kontrol edin.
-          </p>
-          <ErrorBanner message={bootError ?? "Bilinmeyen hata"} />
-          <button
-            type="button"
-            className="btn btn--primary btn--block"
-            onClick={() => window.location.reload()}
-          >
-            Yeniden dene
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (phase === "error") return <BootErrorCard message={bootError} />;
   return <>{children}</>;
 }
 
@@ -161,11 +194,10 @@ export default function App() {
         {/* Hata sınırı Suspense'i dışında olmalı: chunk çözümlemesi sırasında
             firlayan hata Suspense'ten yukarı akar ve burada yakalanır. */}
         <ErrorBoundary>
-          <BootGate>
             <Suspense fallback={<PageFallback />}>
             <Routes>
-              {/* ===== Halke açık site ===== */}
-              <Route element={<SiteLayout />}>
+              {/* ===== Halke açık site (yalnız kamu görüntüsünü bekler) ===== */}
+              <Route element={<PublicBoot><SiteLayout /></PublicBoot>}>
                 <Route index element={<HomeRoute />} />
                 <Route path="firmalar" element={<FirmsPage />} />
                 <Route path="firma/:slug" element={<FirmDetailPage />} />
@@ -180,11 +212,11 @@ export default function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
 
-              {/* ===== Ortak giriş ===== */}
+              {/* ===== Ortak giriş — snapshot'sız açılır ===== */}
               <Route path="giris" element={<LoginPage />} />
 
               {/* ===== Yönetim paneli (yalnızca admin rolü) ===== */}
-              <Route path="yonetim" element={<RequireRole role="admin"><AdminLayout /></RequireRole>}>
+              <Route path="yonetim" element={<PanelBoot><RequireRole role="admin"><AdminLayout /></RequireRole></PanelBoot>}>
                 <Route index element={<AdminDashboard />} />
                 <Route path="firma-akisi" element={<AdminCompanyWorkflow />} />
                 <Route path="firmalar" element={<AdminCompanies />} />
@@ -210,7 +242,7 @@ export default function App() {
               </Route>
 
               {/* ===== Satış temsilcisi paneli (yalnızca temsilci rolü) ===== */}
-              <Route path="temsilci" element={<RequireRole role="temsilci"><RepLayout /></RequireRole>}>
+              <Route path="temsilci" element={<PanelBoot><RequireRole role="temsilci"><RepLayout /></RequireRole></PanelBoot>}>
                 <Route index element={<RepDashboard />} />
                 <Route path="yeni" element={<RepNewCompany />} />
                 <Route path="taslaklar" element={<RepDrafts />} />
@@ -229,7 +261,6 @@ export default function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
-          </BootGate>
         </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>

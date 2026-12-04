@@ -18,6 +18,14 @@
   --ct-navy: #1e3a8a;
   --ct-green: #16a34a;
   --ct-amber: #f59e0b;
+  /* Hero rotorundaki aktif kelime izi; marka katmanı kendi rengine bağlar. */
+  --ct-mark: color-mix(in srgb, var(--ct-blue) 18%, transparent);
+  /* Avatar daireleri: marka katmanı bu beş tonu kendi paletine çeker. */
+  --ct-avatar-1: #1d4ed8;
+  --ct-avatar-2: #15803d;
+  --ct-avatar-3: #b45309;
+  --ct-avatar-4: #6d28d9;
+  --ct-avatar-5: #be185d;
   color: var(--ct-ink);
   background: #fff;
 }
@@ -92,6 +100,9 @@
 }
 
 .ct-h1 {
+  /* Rotor kelime boyu sütun genişliğine göre sınırlandığı için başlık
+     kendi kapsayıcısıdır (cqw). */
+  container-type: inline-size;
   font-family: var(--ct-display);
   font-size: clamp(34px, 4.6vw, 56px);
   line-height: 1.08;
@@ -103,6 +114,75 @@
 
 .ct-h1__accent {
   color: var(--ct-blue);
+}
+
+/* ---- Hero başlığı: maskeli kelime rotoru ----
+   Rotor tek satırlık sabit yükseklikte bir pencere: kelimeler bu pencerede
+   aşağıdan girip yukarıdan çıkar; yükseklik değişmediği için başlık
+   dönerken sayfa yerleşimi kaymaz. Pencere en büyük kelime boyuna göre
+   (1em = başlık boyu) ayrılır. */
+.ct-h1__rotor {
+  position: relative;
+  display: block;
+  /* Pencere, ğ/y/ş gibi alt uzantıları kesmeyecek kadar yüksek tutulur;
+     başlığın satır aralığı negatif marjla korunur (ana sayfa ile aynı). */
+  height: 1.48em;
+  margin-block: -0.13em;
+  overflow: clip;
+  white-space: nowrap;
+  font-size: 1em;
+  line-height: 1.48;
+}
+
+.ct-h1__word {
+  position: absolute;
+  /* Metin tam sola yaslanır: dolgu çizgi için ayrıldığından sol kenar
+     dolgu kadar dışarı taşınır. */
+  left: -0.04em;
+  right: 0;
+  top: 50%;
+  width: fit-content;
+  max-width: 100%;
+  display: block;
+  padding-inline: 0.04em;
+  /* Uzun tamlamalar pencereyi taşırmasın: kelime kendi genişliğine göre
+     (--ct-fit, em) küçülür; kısa olanlar başlık boyunda (1em) kalır. */
+  font-size: min(1em, calc(100cqw / var(--ct-fit, 13)));
+  font-weight: 800;
+  line-height: 1.48;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  /* Ana sayfa hero'suyla aynı: kelime başlık renginde, iz harflerin altında. */
+  color: var(--ct-ink);
+
+  opacity: 0;
+  transform: translateY(calc(-50% + 0.4em));
+  will-change: transform, opacity;
+  transition:
+    opacity 320ms ease,
+    transform 560ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Aktif kelime: harflerin altında düz fosforlu iz (--ct-mark). */
+.ct-h1__word.is-current {
+  opacity: 1;
+  transform: translateY(-50%);
+  background-image: linear-gradient(
+    180deg,
+    transparent 1.22em,
+    var(--ct-mark) 1.22em,
+    var(--ct-mark) 1.36em,
+    transparent 1.36em
+  );
+}
+
+.ct-h1__word.is-prev {
+  opacity: 0;
+  transform: translateY(calc(-50% - 0.4em));
+}
+
+.ct-h1__static {
+  display: block;
 }
 
 .ct-h2 {
@@ -264,6 +344,26 @@
 
 .ct-proof__avatars span:first-child {
   margin-left: 0;
+}
+
+.ct-proof__avatars span:nth-child(5n + 1) {
+  background: var(--ct-avatar-1);
+}
+
+.ct-proof__avatars span:nth-child(5n + 2) {
+  background: var(--ct-avatar-2);
+}
+
+.ct-proof__avatars span:nth-child(5n + 3) {
+  background: var(--ct-avatar-3);
+}
+
+.ct-proof__avatars span:nth-child(5n + 4) {
+  background: var(--ct-avatar-4);
+}
+
+.ct-proof__avatars span:nth-child(5n + 5) {
+  background: var(--ct-avatar-5);
 }
 
 .ct-proof__count strong {
@@ -1080,6 +1180,7 @@
   .ct-h1 {
     font-size: 33px;
   }
+
 
   .ct-hero__actions {
     flex-direction: column;
