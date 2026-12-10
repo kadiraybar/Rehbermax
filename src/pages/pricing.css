@@ -1,0 +1,854 @@
+/* =========================================================
+   FİYATLAR SAYFASI — Dijital Link tasarım dili
+   Sıcak kâğıt zemin, mürekkep tipografi, kireç vurgu,
+   mono etiketler ve geniş yarıçaplar (rehbermax.css ile aynı aile).
+   Tüm kurallar `.pr-page` kapsamındadır; global katmana dokunmaz.
+   Sıra: hero + görünürlük merdiveni → paketler → güvence → CTA
+   ========================================================= */
+
+.pr-page {
+  --pr-bg: var(--bg, #f2f2f0);
+  --pr-card: var(--surface, #fff);
+  --pr-card-2: var(--surface-2, #f7f7f4);
+  --pr-line: var(--border, #dadad4);
+  --pr-line-2: var(--border-strong, #cdcdc6);
+  --pr-fg: var(--text, #3a3a37);
+  --pr-fg-2: var(--text-2, #6c6c66);
+  --pr-ink-strong: var(--strong-2, var(--text, #22221f));
+  --pr-accent: var(--primary, #607600);
+  --pr-accent-2: var(--primary-700, var(--primary, #4c5e00));
+  /* Vurgu ailesi markaya bağlanır: Rehbermax kireç, diğer marka kendi
+     ana rengi. Kireç tanımlı değilse --primary'ye düşer. */
+  --pr-mark: var(--lime, var(--primary-soft, #eaf1fe));
+  --pr-lime: var(--lime, var(--primary, #2563eb));
+  --pr-lime-bright: var(--lime-bright, var(--primary-700, #1d4ed8));
+  --pr-lime-ink: var(--lime-ink, #fff);
+  /* Mürekkep panel üstündeki vurgu metni — koyu zeminde okunur ton. */
+  --pr-panel-accent: var(--lime, color-mix(in srgb, var(--primary, #2563eb) 58%, #fff));
+  --pr-panel: var(--ink-panel, var(--text, #22221f));
+  --pr-panel-fg: var(--ink-panel-ink, #f2f2f0);
+  --pr-panel-muted: var(--ink-panel-soft, rgba(242, 242, 240, 0.74));
+  --pr-tile: var(--tile-bg, var(--surface-2, #ebffa4));
+  --pr-tile-ink: var(--tile-ink, var(--primary, #4c5e00));
+
+  --pr-sans: var(--font-brand, var(--font, inherit));
+  --pr-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+
+  position: relative;
+  overflow: clip;
+  background: var(--pr-bg);
+  color: var(--pr-fg);
+  font-family: var(--pr-sans);
+  padding-bottom: clamp(48px, 6vw, 84px);
+}
+
+.pr-page .container {
+  max-width: 1160px;
+}
+
+.pr-page :focus-visible {
+  outline: 3px solid var(--ring, rgba(96, 118, 0, 0.35));
+  outline-offset: 3px;
+}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+
+.pr-hero {
+  position: relative;
+  padding: clamp(36px, 4.6vw, 64px) 0 clamp(34px, 4vw, 54px);
+  overflow: hidden;
+}
+
+/* İnce teknik ızgara (rengi temadan gelir, iki temada da okunur). */
+.pr-hero__mesh {
+  position: absolute;
+  inset: 0;
+  color: var(--pr-line);
+  background-image:
+    linear-gradient(currentColor 1px, transparent 1px),
+    linear-gradient(90deg, currentColor 1px, transparent 1px);
+  background-size: 84px 84px;
+  opacity: 0.75;
+  mask-image: radial-gradient(ellipse 70% 66% at 66% 10%, #000 6%, transparent 74%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 66% at 66% 10%, #000 6%, transparent 74%);
+  pointer-events: none;
+}
+
+.pr-hero__aura {
+  position: absolute;
+  right: -220px;
+  top: -300px;
+  width: 620px;
+  height: 620px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pr-lime) 30%, transparent),
+    transparent 68%
+  );
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.pr-hero__inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 40px;
+  align-items: center;
+}
+
+@media (min-width: 980px) {
+  .pr-hero__inner {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 56px;
+  }
+}
+
+.pr-hero__copy {
+  min-width: 0;
+  max-width: 660px;
+}
+
+.pr-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 8px 15px 8px 12px;
+  border: 1px solid var(--pr-line-2);
+  border-radius: 99px;
+  background: var(--pr-card);
+  color: var(--pr-fg-2);
+  font-family: var(--pr-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.pr-eyebrow__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pr-lime);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pr-lime) 24%, transparent);
+}
+
+.pr-title {
+  margin: 22px 0 0;
+  font-size: clamp(2.35rem, 5.6vw, 3.95rem);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+
+/* Fosforlu kalem izi: metnin altında, iki temada da aynı kireç çizgi. */
+.pr-mark {
+  position: relative;
+  white-space: nowrap;
+  background-image: linear-gradient(
+    180deg,
+    transparent 68%,
+    var(--pr-mark) 68%,
+    var(--pr-mark) 88%,
+    transparent 88%
+  );
+  padding-inline: 0.04em;
+}
+
+.pr-lede {
+  margin: 22px 0 0;
+  max-width: 50ch;
+  color: var(--pr-fg-2);
+  font-size: clamp(0.95rem, 1.1vw, 1.02rem);
+  line-height: 1.66;
+}
+
+.pr-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 24px 0 0;
+}
+
+.pr-proof span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--pr-fg-2);
+}
+
+.pr-proof svg {
+  flex: none;
+  color: var(--pr-accent);
+}
+
+.pr-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+/* =========================================================
+   BUTONLAR
+   ========================================================= */
+
+.pr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast, 0.15s ease),
+    border-color var(--t-fast, 0.15s ease),
+    color var(--t-fast, 0.15s ease),
+    box-shadow var(--t-fast, 0.15s ease),
+    transform var(--t-fast, 0.15s ease);
+}
+
+.pr-btn:active {
+  transform: translateY(1px);
+}
+
+.pr-btn:focus-visible {
+  outline-color: var(--pr-accent);
+}
+
+.pr-btn--ink {
+  background: var(--pr-fg);
+  border-color: var(--pr-fg);
+  color: var(--pr-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 26px -20px rgba(34, 34, 31, 0.9);
+}
+
+.pr-btn--ink:hover {
+  background: var(--pr-ink-strong);
+  border-color: var(--pr-ink-strong);
+  color: var(--pr-bg);
+}
+
+.pr-btn--ghost {
+  background: transparent;
+  border-color: var(--pr-line-2);
+  color: var(--pr-fg);
+}
+
+.pr-btn--ghost:hover {
+  background: var(--pr-card-2);
+  border-color: var(--hover-border, var(--pr-fg-2));
+  color: var(--pr-fg);
+}
+
+.pr-btn--lime {
+  background: var(--pr-lime);
+  border-color: var(--pr-lime);
+  color: var(--pr-lime-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.pr-btn--lime:hover {
+  background: var(--pr-lime-bright);
+  border-color: var(--pr-lime-bright);
+  color: var(--pr-lime-ink);
+}
+
+.pr-btn--outline {
+  background: var(--pr-card);
+  border-color: var(--pr-line-2);
+  color: var(--pr-fg);
+}
+
+.pr-btn--outline:hover {
+  background: var(--pr-card-2);
+  border-color: var(--pr-accent);
+  color: var(--pr-fg);
+}
+
+.pr-btn--panel-ghost {
+  background: transparent;
+  border-color: rgba(242, 242, 240, 0.34);
+  color: var(--pr-panel-fg);
+}
+
+.pr-btn--panel-ghost:hover {
+  background: rgba(242, 242, 240, 0.12);
+  border-color: rgba(242, 242, 240, 0.66);
+  color: var(--pr-panel-fg);
+}
+
+/* =========================================================
+   GÖRÜNÜRLÜK MERDİVENİ (hero sağı)
+   ========================================================= */
+
+.pr-ladder {
+  min-width: 0;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--pr-line);
+  border-radius: 28px;
+  background: var(--pr-card);
+  box-shadow: var(--shadow-sm, 0 18px 40px -30px rgba(58, 58, 55, 0.5));
+}
+
+.pr-ladder__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pr-line);
+  font-family: var(--pr-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pr-fg-2);
+}
+
+.pr-ladder__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pr-accent);
+}
+
+.pr-ladder__hint::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pr-lime);
+}
+
+.pr-ladder__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+}
+
+.pr-ladder__list li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 15px 0 0;
+}
+
+.pr-ladder__no {
+  grid-row: span 2;
+  padding-top: 3px;
+  font-family: var(--pr-mono);
+  font-size: 0.68rem;
+  color: var(--pr-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-ladder__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+}
+
+.pr-ladder__bar {
+  display: block;
+  height: 7px;
+  margin-top: 2px;
+  border-radius: 99px;
+  background: var(--pr-card-2);
+  border: 1px solid var(--pr-line);
+  overflow: hidden;
+}
+
+.pr-ladder__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--pr-accent) 42%, transparent);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pr-ladder__list li.is-top .pr-ladder__bar i {
+  background: var(--pr-lime);
+}
+
+.pr-ladder__list li.is-top .pr-ladder__label {
+  color: var(--pr-accent-2);
+}
+
+.pr-ladder__note {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--pr-line);
+  font-family: var(--pr-mono);
+  font-size: 0.67rem;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: var(--pr-fg-2);
+}
+
+/* =========================================================
+   PAKETLER
+   ========================================================= */
+
+.pr-plans {
+  padding: clamp(20px, 3vw, 34px) 0 clamp(8px, 2vw, 18px);
+}
+
+.pr-sec-head {
+  margin-bottom: clamp(22px, 3vw, 32px);
+}
+
+.pr-sec-eyebrow {
+  margin: 0;
+  font-family: var(--pr-mono);
+  font-size: 0.67rem;
+  font-weight: 500;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--pr-accent);
+}
+
+.pr-sec-title {
+  margin: 10px 0 0;
+  font-size: clamp(1.5rem, 2.7vw, 2.05rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.032em;
+}
+
+.pr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+@media (min-width: 900px) {
+  .pr-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pr-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 26px;
+  border: 1px solid var(--pr-line);
+  border-radius: 26px;
+  background: var(--pr-card);
+  color: var(--pr-fg);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(58, 58, 55, 0.05));
+  transition:
+    transform var(--t-base, 0.2s ease),
+    border-color var(--t-base, 0.2s ease),
+    box-shadow var(--t-base, 0.2s ease);
+}
+
+.pr-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--pr-line-2);
+  box-shadow: var(--shadow-sm, 0 18px 40px -30px rgba(58, 58, 55, 0.5));
+}
+
+/* Öne çıkan paket: mürekkep panel + kireç vurgu. */
+.pr-card.is-featured {
+  border-color: transparent;
+  background: var(--pr-panel);
+  color: var(--pr-panel-fg);
+  box-shadow: var(--shadow, 0 28px 60px -40px rgba(58, 58, 55, 0.45));
+}
+
+.pr-card.is-featured:hover {
+  border-color: color-mix(in srgb, var(--pr-lime) 46%, transparent);
+}
+
+.pr-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pr-card__ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--pr-tile);
+  color: var(--pr-tile-ink);
+}
+
+.pr-card.is-featured .pr-card__ico {
+  background: var(--pr-lime);
+  color: var(--pr-lime-ink);
+}
+
+.pr-card__index {
+  font-family: var(--pr-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.13em;
+  color: var(--pr-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-card.is-featured .pr-card__index {
+  color: var(--pr-panel-muted);
+}
+
+.pr-card__name {
+  margin: 18px 0 0;
+  font-size: 1.22rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.pr-tag {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: var(--pr-tile);
+  color: var(--pr-tile-ink);
+  font-family: var(--pr-mono);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pr-card.is-featured .pr-tag {
+  background: color-mix(in srgb, var(--pr-panel-accent) 20%, transparent);
+  color: var(--pr-panel-accent);
+}
+
+.pr-card__fit {
+  margin: 9px 0 0;
+  max-width: 34ch;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--pr-fg-2);
+}
+
+.pr-card.is-featured .pr-card__fit {
+  color: var(--pr-panel-muted);
+}
+
+.pr-card__price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--pr-line);
+}
+
+.pr-card.is-featured .pr-card__price {
+  border-top-color: rgba(242, 242, 240, 0.18);
+}
+
+.pr-card__amount {
+  font-family: var(--pr-mono);
+  font-size: clamp(1.9rem, 3vw, 2.3rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-card__per {
+  font-size: 0.8rem;
+  color: var(--pr-fg-2);
+}
+
+.pr-card.is-featured .pr-card__per {
+  color: var(--pr-panel-muted);
+}
+
+.pr-card__billing {
+  margin: 9px 0 0;
+  font-family: var(--pr-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pr-fg-2);
+}
+
+.pr-card.is-featured .pr-card__billing {
+  color: var(--pr-panel-muted);
+}
+
+.pr-card__feats {
+  list-style: none;
+  margin: 20px 0 22px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  flex: 1 1 auto;
+}
+
+.pr-card__feats li {
+  display: flex;
+  gap: 9px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--pr-fg-2);
+}
+
+.pr-card.is-featured .pr-card__feats li {
+  color: var(--pr-panel-muted);
+}
+
+.pr-card__feats svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pr-accent);
+}
+
+.pr-card.is-featured .pr-card__feats svg {
+  color: var(--pr-panel-accent);
+}
+
+/* Tüm kartlarda başvuru butonu aynı çizgide: kart flex sütun,
+   buton margin-top:auto ile zemine yaslanır. */
+.pr-card__cta {
+  width: 100%;
+  margin-top: auto;
+}
+
+.pr-plans__note {
+  margin: 22px auto 0;
+  max-width: 72ch;
+  text-align: center;
+  font-family: var(--pr-mono);
+  font-size: 0.67rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  color: var(--pr-fg-2);
+}
+
+/* =========================================================
+   GÜVENCE ŞERİDİ
+   ========================================================= */
+
+.pr-assure {
+  padding: clamp(24px, 3.4vw, 40px) 0;
+}
+
+.pr-assure__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--pr-line);
+  border-bottom: 1px solid var(--pr-line);
+}
+
+@media (min-width: 820px) {
+  .pr-assure__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pr-assure__item {
+  display: flex;
+  gap: 14px;
+  padding: 22px 0;
+}
+
+@media (min-width: 820px) {
+  .pr-assure__item {
+    padding: 28px 26px;
+  }
+
+  .pr-assure__item:first-child {
+    padding-left: 0;
+  }
+
+  .pr-assure__item + .pr-assure__item {
+    border-left: 1px solid var(--pr-line);
+  }
+
+  .pr-assure__item:last-child {
+    padding-right: 0;
+  }
+}
+
+.pr-assure__ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--pr-tile);
+  color: var(--pr-tile-ink);
+}
+
+.pr-assure__item h3 {
+  margin: 6px 0 0;
+  font-size: 0.97rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pr-assure__item p {
+  margin: 7px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--pr-fg-2);
+}
+
+/* =========================================================
+   CTA
+   ========================================================= */
+
+.pr-cta-wrap {
+  padding-top: clamp(20px, 3vw, 34px);
+}
+
+.pr-cta {
+  display: grid;
+  gap: 26px;
+  padding: clamp(26px, 4.2vw, 48px);
+  border-radius: 32px;
+  background:
+    radial-gradient(
+      120% 160% at 100% 0%,
+      color-mix(in srgb, var(--pr-lime) 20%, transparent),
+      transparent 60%
+    ),
+    var(--pr-panel);
+  color: var(--pr-panel-fg);
+  overflow: hidden;
+}
+
+@media (min-width: 880px) {
+  .pr-cta {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 40px;
+  }
+}
+
+.pr-cta__eyebrow {
+  margin: 0;
+  font-family: var(--pr-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--pr-panel-accent);
+}
+
+.pr-cta h2 {
+  margin: 14px 0 0;
+  max-width: 20ch;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  color: var(--pr-panel-fg);
+}
+
+.pr-cta p {
+  margin: 12px 0 0;
+  max-width: 50ch;
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: var(--pr-panel-muted);
+}
+
+.pr-cta__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .pr-cta__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================================
+   MOBİL
+   ========================================================= */
+
+@media (max-width: 979px) {
+  .pr-hero__copy {
+    max-width: none;
+  }
+
+  .pr-ladder {
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 559px) {
+  .pr-page .container {
+    padding-inline: 18px;
+  }
+
+  .pr-title {
+    font-size: 2.15rem;
+  }
+
+  .pr-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pr-hero__actions .pr-btn {
+    width: 100%;
+  }
+
+  .pr-card {
+    padding: 22px;
+  }
+
+  .pr-cta {
+    border-radius: 24px;
+  }
+
+  .pr-cta__actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-card,
+  .pr-btn,
+  .pr-ladder__bar i {
+    transition: none;
+  }
+
+  .pr-card:hover,
+  .pr-btn:active {
+    transform: none;
+  }
+}

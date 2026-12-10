@@ -132,7 +132,9 @@ describe("buildFirmDetailSeo", () => {
   it("başlık/açıklama/canonical FirmDetailPage kalıbıyla aynı", () => {
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
     expect(seo.title).toBe("Örnek Firma | Rehberix");
-    expect(seo.description).toBe("Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00");
+    expect(seo.description).toBe(
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Test açıklaması Telefon: 0272 000 00 00",
+    );
     expect(seo.canonicalPath).toBe("/firma/ornek-firma/");
     expect(seo.noindex).toBeUndefined();
   });
@@ -141,9 +143,7 @@ describe("buildFirmDetailSeo", () => {
     // weekday "08:00 - 19:00" — canlı sayfa 'Şu an açık' gösterebilir;
     // build-time açıklama asla zaman iddiası taşımamalı.
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
-    expect(seo.description).not.toContain("Şu an açık");
-    expect(seo.description).not.toContain("Şu an kapalı");
-    expect(seo.description).not.toMatch(/açık|kapalı/);
+    expect(seo.description).not.toMatch(/Şu an (?:açık|kapalı)/);
   });
 
   it("telefon yoksa telefon cümlesi de yok", () => {
@@ -152,7 +152,9 @@ describe("buildFirmDetailSeo", () => {
       category,
       city,
     });
-    expect(seo.description).toBe("Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez.");
+    expect(seo.description).toBe(
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Test açıklaması",
+    );
   });
 
   it("şehir yoksa konum yalnız ilçe (FirmDetailPage locationText kalıbı)", () => {
@@ -197,10 +199,10 @@ describe("buildFirmDetailSeo", () => {
   it("Rehbermax: mutlak HTTPS, 1200×630 marka görseli ve alt metin", () => {
     const seo = buildFirmDetailSeo("https://rehbermax.net", { company: base, category, city });
     expect(seo.ogImage).toEqual({
-      url: "https://rehbermax.net/og/rehbermax-og.jpg",
+      url: "https://rehbermax.net/og/rehbermax-og-v2.jpg",
       width: 1200,
       height: 630,
-      alt: "Rehbermax — yakınındaki firmayı tek dokunuşta bul",
+      alt: "Rehbermax — yerel firmaları keşfet, telefon ve yol tarifiyle ulaş",
       type: "image/jpeg",
     });
     expect(seo.ogImage?.url.startsWith("https://")).toBe(true);
@@ -231,7 +233,7 @@ describe("buildFirmDetailSeo", () => {
 
   it("ana sayfa/liste sayfaları da markanın paylaşım görselini taşır", () => {
     expect(buildHomeSeo("https://rehbermax.net").ogImage?.url).toBe(
-      "https://rehbermax.net/og/rehbermax-og.jpg",
+      "https://rehbermax.net/og/rehbermax-og-v2.jpg",
     );
     expect(
       buildListPageSeo("https://rehbermax.net", { kind: "firmalar" }, 3).ogImage?.width,
@@ -262,6 +264,14 @@ describe("buildStaticPageSeo", () => {
       canonicalPath: "/kullanim-kosullari/",
       jsonLd: [],
     });
+    // /fiyatlar — Fiyatlar sayfası da statik SEO katmanında (indexable, noindex değil)
+    expect(buildStaticPageSeo("/fiyatlar")).toEqual({
+      title: "Fiyatlar | Rehberix",
+      description:
+        "Üyelik paketleri ve fiyatları: Normal Paket, Öne Çıkan Paket ve işletmenize özel web sitesi içeren Web Sitesi Paketi.",
+      canonicalPath: "/fiyatlar/",
+      jsonLd: [],
+    });
   });
 
   it("bilinmeyen yol (noindex utility sayfaları dahil) null döner", () => {
@@ -276,7 +286,7 @@ describe("buildHomeSeo", () => {
     const seo = buildHomeSeo(SITE);
     expect(seo.title).toBe("Rehberix — Türkiye'nin Yerel Firma Rehberi");
     expect(seo.description).toBe(
-      "Türkiye genelindeki yerel firmaları kategori, şehir ve ilçe filtreleriyle keşfedin; telefon, adres ve çalışma saatlerine ulaşın.",
+      "Türkiye genelindeki firmaları Rehberix’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
     );
     expect(seo.canonicalPath).toBe("/");
     expect(seo.noindex).toBeUndefined();
@@ -303,6 +313,9 @@ describe("marka kaynağı (site adresinin host'u)", () => {
     expect(buildStaticPageSeo("/hakkimizda", MAX)?.title).toBe("Hakkımızda | Rehbermax");
     const home = buildHomeSeo(MAX);
     expect(home.title).toBe("Rehbermax — Yakınındaki firmayı tek dokunuşta bul");
+    expect(home.description).toBe(
+      "Türkiye genelindeki firmaları Rehbermax’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
+    );
     expect((home.jsonLd[0] as { name: string }).name).toBe("Rehbermax");
   });
 });

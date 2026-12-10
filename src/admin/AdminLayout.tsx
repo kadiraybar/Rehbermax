@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
   ChartLine,
@@ -14,7 +14,9 @@ import {
   MapPin,
   Menu,
   PanelLeftClose,
+  Radar,
   PanelLeftOpen,
+  Search,
   Settings2,
   Users,
   Wallet,
@@ -24,10 +26,13 @@ import {
 import { useAuth } from "../lib/auth";
 import { RoleError } from "../App";
 import { SyncBanner } from "../components/SyncBanner";
+import { RouteDataGate } from "../components/RouteDataGate";
 import { useAdminLiveUpdates } from "./useAdminLiveUpdates";
 import { useBrand } from "../brand/useBrand";
 import { useMediaQuery } from "../lib/useMediaQuery";
+import { AdminCommandPalette, type PaletteItem } from "./AdminCommandPalette";
 import "./admin.css";
+import "./admin-next.css";
 
 interface SectionTab {
   to: string;
@@ -84,8 +89,18 @@ const MAIN_SECTIONS: NavSection[] = [
       { to: "/yonetim/firmalar", label: "Firmalar" },
       { to: "/yonetim/firma-akisi", label: "Firma Akışı" },
       { to: "/yonetim/icerik", label: "İçerik Stüdyosu" },
-      { to: "/yonetim/ice-aktar", label: "İçe Aktarma", hidden: true },
+      { to: "/yonetim/ice-aktar", label: "İçe Aktarma" },
     ],
+  },
+  {
+    // Türkiye geneli toplu tarama — mevcut Scraper panelinden bağımsız ikinci
+    // modül; kendi kuyruğu ve kendi ilerleme ekranı vardır.
+    id: "bulk",
+    label: "Toplu Tarama",
+    to: "/yonetim/toplu-tarama",
+    icon: Radar,
+    paths: ["/yonetim/toplu-tarama"],
+    children: [],
   },
   {
     id: "finance",
@@ -122,7 +137,7 @@ const MAIN_SECTIONS: NavSection[] = [
       { to: "/yonetim/ekipler", label: "Ekipler" },
       { to: "/yonetim/basvurular", label: "Başvurular" },
       { to: "/yonetim/personel-ekle", label: "Personel Ekle" },
-      { to: "/yonetim/referanslar", label: "Referanslar", hidden: true },
+      { to: "/yonetim/referanslar", label: "Referanslar" },
     ],
   },
   {
@@ -133,7 +148,7 @@ const MAIN_SECTIONS: NavSection[] = [
     icon: ChartLine,
     paths: ["/yonetim/raporlar", "/yonetim/etkilesimler"],
     children: [
-      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler", hidden: true },
+      { to: "/yonetim/etkilesimler", label: "Ziyaret ve Etkileşimler" },
     ],
   },
   {
@@ -142,7 +157,7 @@ const MAIN_SECTIONS: NavSection[] = [
     to: "/yonetim/kategoriler",
     icon: FolderTree,
     paths: ["/yonetim/kategoriler", "/yonetim/sehirler"],
-    children: [{ to: "/yonetim/sehirler", label: "Şehir ve İlçeler", hidden: true }],
+    children: [{ to: "/yonetim/sehirler", label: "Şehir ve İlçeler" }],
   },
 ];
 
@@ -167,6 +182,23 @@ const SYSTEM_SECTIONS: NavSection[] = [
 ];
 
 const ALL_SECTIONS: NavSection[] = [...MAIN_SECTIONS, ...SYSTEM_SECTIONS];
+
+/**
+ * Komut paletinin tek kaynağı: menüdeki her bölüm ve alt sayfa. Aynı yol
+ * iki kez eklenmez (bölümün varsayılan sayfası alt sayfa olarak da varsa
+ * alt sayfa etiketi kazanır).
+ */
+const PALETTE_ITEMS: PaletteItem[] = (() => {
+  const map = new Map<string, PaletteItem>();
+  for (const section of ALL_SECTIONS) {
+    map.set(section.to, { to: section.to, label: section.label, section: "Genel" });
+    for (const child of section.children) {
+      if (child.hidden) continue;
+      map.set(child.to, { to: child.to, label: child.label, section: section.label });
+    }
+  }
+  return [...map.values()];
+})();
 
 const RAIL_KEY = "ff.admin.sidebarRail";
 
@@ -217,6 +249,7 @@ export function AdminLayout() {
   });
   const [drawer, setDrawer] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   // Mobil çekmece yalnız ≤960px'de bir modal gibi davranır. Kapalıyken
   // `inert` ile odak sırasından ve erişilebilirlik ağacından çıkarılır.
@@ -236,6 +269,18 @@ export function AdminLayout() {
   useEffect(() => {
     setDrawer(false);
   }, [pathname]);
+
+  // ⌘K / Ctrl+K: tüm panel sayfalarına tek aramayla erişim.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   // Çekmece açıkken arka plan kaydırması kilitlenir ve Esc ile kapanır.
   useEffect(() => {
@@ -404,8 +449,12 @@ export function AdminLayout() {
 
   return (
     <div
-      className={`adm-shell ${rail ? "is-rail" : ""} ${drawer ? "is-drawer-open" : ""}`}
+      className={`adm-shell adm-next ${rail ? "is-rail" : ""} ${drawer ? "is-drawer-open" : ""}`}
+      data-brand={brand.id}
     >
+      <a className="adm-skip" href="#adm-content">
+        İçeriğe geç
+      </a>
       <button
         type="button"
         className="adm-backdrop"
@@ -423,12 +472,30 @@ export function AdminLayout() {
         inert={isMobile && !drawer}
       >
         <div className="adm-brandrow">
-          <Link className="adm-brand" to="/yonetim">
+          <Link
+            className={`adm-brand${brand.theme.logo ? " adm-brand--logo" : ""}`}
+            to="/yonetim"
+            title={rail ? `${brand.name} yönetim paneli` : undefined}
+            aria-label={`${brand.name} yönetim paneli`}
+          >
             <span className="adm-brand__mark" aria-hidden="true">
-              <MapPin size={17} strokeWidth={2.1} />
+              {brand.theme.logo ? (
+                <img src={brand.theme.logo.mark} alt="" width={20} height={20} />
+              ) : (
+                <MapPin size={17} strokeWidth={2.1} />
+              )}
             </span>
             <span className="adm-brand__text">
-              <span className="adm-brand__title">{brand.name}</span>
+              {brand.theme.logo ? (
+                <img
+                  className="adm-brand__logo"
+                  src={brand.theme.logo.lockup}
+                  alt={brand.name}
+                  height={22}
+                />
+              ) : (
+                <span className="adm-brand__title">{brand.name}</span>
+              )}
               <span className="adm-brand__sub">Yönetim paneli</span>
             </span>
           </Link>
@@ -543,6 +610,16 @@ export function AdminLayout() {
           </div>
 
           <div className="adm-topbar__right">
+            <button
+              type="button"
+              className="adm-cmdbtn"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Panelde ara (komut paleti)"
+            >
+              <Search size={15} strokeWidth={2} aria-hidden="true" />
+              <span>Panelde ara</span>
+              <kbd>⌘K</kbd>
+            </button>
             {live.permission === "default" && (
               <button
                 type="button"
@@ -554,7 +631,13 @@ export function AdminLayout() {
                 <span>Bildirimleri aç</span>
               </button>
             )}
-            <Link className="adm-topbar__site" to="/" title="Siteyi görüntüle">
+            <Link
+              className="adm-topbar__site"
+              to="/"
+              title="Siteyi yeni sekmede görüntüle"
+              target="_blank"
+              rel="noreferrer"
+            >
               <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
               <span>Siteyi gör</span>
             </Link>
@@ -572,11 +655,17 @@ export function AdminLayout() {
           </div>
         )}
 
-        <main className="adm-content">
+        <main className="adm-content" id="adm-content" tabIndex={-1}>
           <SyncBanner />
-          <Outlet />
+          <RouteDataGate />
         </main>
       </div>
+
+      <AdminCommandPalette
+        open={paletteOpen}
+        items={PALETTE_ITEMS}
+        onClose={() => setPaletteOpen(false)}
+      />
     </div>
   );
 }

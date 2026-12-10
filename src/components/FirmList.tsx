@@ -227,6 +227,7 @@ export function FirmFilters({
   extra,
   label,
   twoUp,
+  hideFoot,
 }: {
   children: ReactNode;
   total: number;
@@ -238,25 +239,32 @@ export function FirmFilters({
   label?: string;
   /** Mobilde alanları iki kolona sığdır (kısa listeler). */
   twoUp?: boolean;
+  /**
+   * Alt satırı (sonuç sayısı + eylemler) gizle. Kapsam henüz tamamlanmadığı
+   * için liste açılmayan durumlarda "0 firma gösteriliyor" satırı yanıltıcı.
+   */
+  hideFoot?: boolean;
 }) {
   const filtered = shown !== total;
   return (
     <section className="fl-filters" aria-label={label ?? "Liste filtreleri"}>
       <div className={`fl-filters__grid${twoUp ? " fl-filters__grid--two" : ""}`}>{children}</div>
-      <div className="fl-filters__foot">
-        <span className="fl-filters__count" aria-live="polite">
-          <strong>{shown}</strong> {unit} gösteriliyor{filtered ? ` · toplam ${total}` : ""}
-        </span>
-        <div className="fl-filters__actions">
-          {extra}
-          {hasFilters && onClear && (
-            <button type="button" className="fl-filters__clear" onClick={onClear}>
-              <FilterX size={14} strokeWidth={1.9} aria-hidden="true" />
-              Filtreleri temizle
-            </button>
-          )}
+      {!hideFoot && (
+        <div className="fl-filters__foot">
+          <span className="fl-filters__count" aria-live="polite">
+            <strong>{shown}</strong> {unit} gösteriliyor{filtered ? ` · toplam ${total}` : ""}
+          </span>
+          <div className="fl-filters__actions">
+            {extra}
+            {hasFilters && onClear && (
+              <button type="button" className="fl-filters__clear" onClick={onClear}>
+                <FilterX size={14} strokeWidth={1.9} aria-hidden="true" />
+                Filtreleri temizle
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

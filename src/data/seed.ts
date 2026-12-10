@@ -27,6 +27,8 @@ export const DEMO_PASSWORD = DEMO_USER_PASSWORD;
 
 export const defaultSettings: Settings = {
   membershipPrice: 1000,
+  featuredPrice: 2000,
+  webPrice: 3000,
   /** Temsilci komisyon oranı (%) — tutar üzerinden yüzdesel hesaplanır. */
   repCommission: 50,
   referralReward: 100,

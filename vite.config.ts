@@ -299,6 +299,27 @@ export default defineConfig({
           });
         },
       },
+      // Yerel geliştirme: Türkiye geneli toplu tarama servisi (services/bulk-scan/main.py).
+      // Mevcut google-scraper servisinden bağımsızdır (kendi kuyruğu, kendi portu).
+      "/api/bulk-scan": {
+        target: "http://127.0.0.1:8789",
+        changeOrigin: false,
+        rewrite: (p) => p.replace(/^\/api\/bulk-scan/, ""),
+        configure: (proxy) => {
+          proxy.on("error", (_err, _req, res) => {
+            const r = res as import("node:http").ServerResponse | undefined;
+            if (r && typeof r.writeHead === "function" && !r.headersSent) {
+              r.writeHead(503, { "Content-Type": "application/json; charset=utf-8" });
+              r.end(
+                JSON.stringify({
+                  message:
+                    "Toplu tarama servisine ulaşılamadı (127.0.0.1:8789 kapalı). Yerel geliştirme: 'services/google-scraper/.venv/bin/python services/bulk-scan/main.py' komutunu çalıştırın.",
+                }),
+              );
+            }
+          });
+        },
+      },
       // Yerel geliştirme: Google Maps scraper servisi (services/google-scraper/server.py).
       "/api/google-scraper": {
         target: "http://127.0.0.1:8788",

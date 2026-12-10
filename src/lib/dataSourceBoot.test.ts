@@ -19,7 +19,18 @@ vi.mock("./supabase", () => ({
     from(table: string) {
       return {
         select() {
-          return {
+          type BootQuery = {
+            range: () => BootQuery;
+            abortSignal: (signal: AbortSignal) => Promise<{
+              data: Record<string, unknown>[] | null;
+              error: { message: string } | null;
+            }>;
+          };
+          const query: BootQuery = {
+            // selectAll artık Range ile sayfalar; tek sayfa yeten mock yeterli.
+            range() {
+              return query;
+            },
             abortSignal(signal: AbortSignal) {
               mock.signals.push(signal);
               if (mock.failing.has(table)) {
@@ -31,6 +42,7 @@ vi.mock("./supabase", () => ({
               return Promise.resolve({ data: [], error: null });
             },
           };
+          return query;
         },
       };
     },

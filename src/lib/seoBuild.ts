@@ -157,14 +157,18 @@ export function firmLocationText(
  * üretmek zorundadır. Zamana bağlı "şu an açık/kapalı" bilgisi BURAYA girmez.
  */
 export function firmMetaDescription(
-  company: Pick<Company, "name" | "phone" | "district">,
+  company: Pick<Company, "name" | "phone" | "district" | "description">,
   categoryName?: string,
   cityName?: string,
 ): string {
   const location = firmLocationText(company, cityName);
-  return `${company.name} — ${categoryName ?? ""}, ${location}.${
-    company.phone ? ` Telefon: ${company.phone}` : ""
-  }`;
+  const category = categoryName?.trim();
+  const place = [category, location].filter(Boolean).join(", ");
+  const ownDescription = company.description?.replace(/\s+/g, " ").trim();
+  const summary = `${company.name}${place ? ` — ${place}` : ""}.${
+    ownDescription ? ` ${ownDescription}` : ""
+  }${company.phone ? ` Telefon: ${company.phone}` : ""}`;
+  return clipText(summary, 160);
 }
 
 /** WhatsApp/OG başlığı: "Firma adı – İlçe" (ilçe yoksa il). */
@@ -315,6 +319,11 @@ const STATIC_PAGES: Record<string, { label: string; description?: string }> = {
   "/iletisim": {
     label: "İletişim",
     description: "Firmanızı rehbere ekletmek veya destek için bize ulaşın.",
+  },
+  "/fiyatlar": {
+    label: "Fiyatlar",
+    description:
+      "Üyelik paketleri ve fiyatları: Normal Paket, Öne Çıkan Paket ve işletmenize özel web sitesi içeren Web Sitesi Paketi.",
   },
   "/hakkimizda": { label: "Hakkımızda" },
   "/kvkk": { label: "KVKK Aydınlatma Metni" },

@@ -18,7 +18,8 @@ import { CategoryMarquee } from "../components/CategoryMarquee";
 import { useBrand } from "../brand/useBrand";
 import { buildWebsiteJsonLd } from "../lib/seo";
 import { formatPhone } from "../lib/format";
-import { listCategories, listCities, listCompanies } from "../lib/repo";
+import { listCategories, listCities } from "../lib/repo";
+import { useCatalogStats, useShowcaseCompanies } from "../lib/useCatalog";
 import { slugify } from "../lib/slug";
 import { TR_ILLER } from "../data/trCities";
 import "./rehbermax.css";
@@ -137,22 +138,25 @@ export default function RehbermaxHomePage() {
     return () => window.clearInterval(timer);
   }, [reducedMotion]);
 
+  /*
+   * Kamu verisi sunucudan dilimli: firma tablosu açılışta indirilmez.
+   * Sayaçlar `public_catalog_stats` (tek istek) üzerinden, vitrin kartları
+   * en fazla FEATURED_LIMIT satırlık sorgu ile gelir.
+   */
+  const categoriesData = useMemo(() => listCategories(), []);
+  const citiesData = useMemo(() => listCities(), []);
+  const { stats } = useCatalogStats();
+  const showcase = useShowcaseCompanies(FEATURED_LIMIT);
+
   const data = useMemo(() => {
-    const categories = listCategories();
-    const companies = listCompanies();
-    const cities = listCities();
+    const categories = categoriesData;
+    const cities = citiesData;
 
     const categoryById = new Map(categories.map((c) => [c.id, c]));
     const cityById = new Map(cities.map((c) => [c.id, c]));
 
-    const published = companies.filter((co) => co.published);
-
-    const categoryCounts = new Map<string, number>();
-    const cityCounts = new Map<string, number>();
-    for (const co of published) {
-      categoryCounts.set(co.categoryId, (categoryCounts.get(co.categoryId) ?? 0) + 1);
-      cityCounts.set(co.cityId, (cityCounts.get(co.cityId) ?? 0) + 1);
-    }
+    const categoryCounts = new Map<string, number>(Object.entries(stats?.byCategory ?? {}));
+    const cityCounts = new Map<string, number>(Object.entries(stats?.byCity ?? {}));
 
     const tiles: Tile[] = categories
       .map((category) => ({
@@ -169,12 +173,9 @@ export default function RehbermaxHomePage() {
      * firmalar tamamlar. Kategori/ad/slug eksik kayıt hiç listelenmez;
      * kartlarda uydurma firma veya sayı yoktur.
      */
-    const ordered = [...published].sort(
-      (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
-    );
     const seen = new Set<string>();
     const cards: Company[] = [];
-    for (const co of ordered) {
+    for (const co of showcase) {
       if (cards.length === FEATURED_LIMIT) break;
       if (!co.name.trim() || !co.slug) continue;
       const category = categoryById.get(co.categoryId);
@@ -231,11 +232,11 @@ export default function RehbermaxHomePage() {
       quick: tiles.slice(0, QUICK_LINKS),
       cityOptions,
       cityChips,
-      companyCount: published.length,
+      companyCount: stats?.total ?? 0,
       categoryCount: categories.length,
       cityCount: cities.length,
     };
-  }, []);
+  }, [categoriesData, citiesData, showcase, stats]);
 
   function submitSearch(e: FormEvent) {
     e.preventDefault();
@@ -249,7 +250,7 @@ export default function RehbermaxHomePage() {
   return (
     <SEO
       title={`${brand.name} — Yakınındaki firmayı tek dokunuşta bul`}
-      description={`${brand.name} ile şehrinizdeki yerel firmaları kategori ve ilçeye göre bulun; telefon, adres ve çalışma saatlerine tek dokunuşta ulaşın.`}
+      description={brand.homeDescription}
       canonicalPath={brand.homePath}
       jsonLd={jsonLd}
     >

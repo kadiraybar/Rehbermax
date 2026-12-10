@@ -2,8 +2,8 @@ import type { AuthChangeEvent } from "@supabase/supabase-js";
 import { DEMO_PASSWORD, demoUsers } from "../data/seed";
 import type { AppUser, Role } from "./types";
 import { isSupabaseConfigured, supabase } from "./supabase";
-import { loadSnapshot, flushNow } from "./dataSource";
-import { applySnapshot } from "./repo";
+import { loadSnapshot, flushNow, PANEL_CORE_TABLES, SESSION_CORE_TABLES } from "./dataSource";
+import { applySnapshot, applyCoreSnapshot, missingTables } from "./repo";
 
 /**
  * OTURUM AKIŞLARI — React dışı çekirdek (auth.tsx yalnızca bağlantı elemanı).
@@ -25,9 +25,8 @@ interface Session {
 }
 
 /**
- * Panel açılış fazı. Supabase modunda oturum + panel görüntüsü tamamlanana
- * kadar "booting"; yalnız paneller bu fazi bekler (kamu sayfaları
- * `publicReady`'ye bakar).
+ * Panel açılış fazı. Supabase modunda profil/rol doğrulanana kadar
+ * "booting"; sayfa verisini RouteDataGate ayrıca yükler.
  */
 export type AuthPhase = "booting" | "ready" | "error";
 
@@ -125,21 +124,39 @@ async function profileToUser(): Promise<AppUser | null> {
  * `loadSnapshot` yutar.
  */
 async function hydratePublic(): Promise<void> {
-  const { db } = await loadSnapshot({ scope: "anon" });
-  applySnapshot(db);
+  /*
+   * Kamu açılışı yalnız küçük tabloları (kategori/il/ilçe/ayar) okur.
+   * Firma tablosu artık indirilmez: kamu listesi, arama, detay ve ana sayfa
+   * vitrini `catalog.ts` üzerinden sunucu taraflı ve sayfalı çalışır.
+   * Böylece açılış maliyeti firma sayısından bağımsız kalır.
+   *
+   * `applySnapshot(db, tables)` cache'i TAMEN bu görüntüyle yeniden kurar:
+   * - ilk boot'ta cache henüz yoktur,
+   * - çıkışta panel tabloları (firma/aday/parasal) boşaltılır — eski oturum
+   *   verisi yeni oturumda görünmez.
+   * Yüklü küme yalnız bu tablolar; oturum çekirdeği eksiklerini tamamlar.
+   */
+  const { db, tables } = await loadSnapshot({ scope: "anon", includeCompanies: false });
+  applySnapshot(db, tables);
 }
 
 /**
- * Oturumun RLS yetkisine göre tüm tabloları okuyup repo'ya devreder.
+ * Oturum çekirdeğini login ve yetki değişiminde tazeler. İlk sayfa açılışı
+ * bu fonksiyonu beklemez; çekirdek + rota tablolarını RouteDataGate birlikte
+ * ister.
  *
- * 0018 sayaç tablolarına yalnız `authenticated` rolünün SELECT hakkı vardır
- * (anon/public tamamen revoke). Anon görüntüde bu iki tablo SORULMAZ; aksi
- * halde `permission denied for table company_engagement_counters` (42501)
- * tek hatası tüm görüntüyü düşürür ve kamu sitesi açılamaz.
+ * Rol duyarlı tablolar (`SESSION_CORE_TABLES`) HER ZAMAN tazelenir — girişte
+ * ve rol değişikliğinde RLS kapsamı değişmiştir. Katalog + ayarlar rol
+ * bağımsızdır: anon açılıştan gelir, yalnız eksikse (anon okuma hatası)
+ * tamamlanır — mükerrer indirme yoktur.
+ *
+ * Çekirdek dışı her şey `applyCoreSnapshot` ile boşaltılır: eski rolün RLS
+ * filtresiyle dolu satırlar yeni rolde taşınmaz (yetki/RLS değişmez).
  */
-async function hydrateFromSupabase(user: AppUser | null): Promise<void> {
-  const { db } = await loadSnapshot({ includeEngagement: user?.role === "admin" });
-  applySnapshot(db);
+async function hydrateFromSupabase(): Promise<void> {
+  const want = [...new Set([...missingTables(PANEL_CORE_TABLES), ...SESSION_CORE_TABLES])];
+  const { db, tables } = await loadSnapshot({ tables: want });
+  applyCoreSnapshot(db, tables);
 }
 
 /**
@@ -168,8 +185,9 @@ function defer(task: () => void): void {
  * Supabase modunda açılış:
  *  1. Kamu görüntüsü (5 tablo): kamu sayfaları yalnız bunu bekler.
  *     Kısmi hata yutulur, toplu hata fırlatılır → kritik: boot hatası.
- *  2. Oturum + panel görüntüsü: yalnız paneller `phase`'i bekler.
- *     Kritik hata → "Yeniden dene" ekranı (kamu sitesi etkilenmez).
+ *  2. Profil okununca panel kabuğu açılır. İlk rota kendi çekirdek ve ek
+ *     tablolarını RouteDataGate üzerinden TEK turda yükler; tüm panel
+ *     görüntüsünü kabuk açılmadan beklemeyiz.
  *
  * `isAlive`: provider unmount olduğunda geç yazım engellenir.
  */
@@ -189,7 +207,6 @@ export async function runBootstrap(sink: AuthSink, isAlive: () => boolean): Prom
 
   try {
     const u = await profileToUser();
-    if (u) await hydrateFromSupabase(u);
     if (!isAlive()) return;
     sink.setUser(u);
     sink.setPhase("ready");
@@ -251,7 +268,7 @@ export async function runLogin(
     const u = await profileToUser();
     if (!u) return { ok: false, error: "Oturum açıldı ancak profil bilgisi alınamadı." };
     await flushNow(); // giriş öncesi bekleyen yazım varsa önce sunucuya gitsin
-    await hydrateFromSupabase(u); // rolün RLS yetkisinde tam görüntü
+    await hydrateFromSupabase(); // rolün RLS yetkisinde çekirdek taze görüntü
     markSessionReady(sink, u); // R3: boot hatası sonrası giriş yenilemesiz açılır
     return { ok: true, role: u.role };
   } catch (e) {
@@ -322,7 +339,7 @@ async function refreshProfile(sink: AuthSink): Promise<void> {
       sink.setUser(u); // aynı rol: yalnız ad/rep gibi alanlar güncellenir
       return;
     }
-    await hydrateFromSupabase(u); // yeni yetki/ilk oturum: tam panel görüntüsü
+    await hydrateFromSupabase(); // yeni yetki/ilk oturum: çekirdek taze görüntü
     markSessionReady(sink, u); // kapılar yenilemesiz açılır (boot hatası kurtarımı)
   } catch {
     /* ertelenmiş görev: hata yutulur, mevcut kullanıcı ve görüntü korunur */

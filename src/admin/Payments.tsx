@@ -26,6 +26,7 @@ import {
   paymentMethodLabel,
   paymentStatusBadge,
 } from "../lib/saleState";
+import { PACKAGE_LABELS } from "../lib/packages";
 import type { Payment } from "../lib/types";
 
 /*
@@ -42,6 +43,7 @@ export default function AdminPayments() {
     b.createdAt.localeCompare(a.createdAt),
   );
   const sales = listSales(actor);
+  const salesById = new Map(sales.map((sale) => [sale.id, sale]));
 
   // Ödeme kayıtları filtreleri
   const [q, setQ] = useState("");
@@ -49,7 +51,7 @@ export default function AdminPayments() {
   const [statusFilter, setStatusFilter] = useState<"all" | Payment["status"]>("all");
 
   const filteredPayments = paymentList.filter((payment) => {
-    const sale = sales.find((row) => row.id === payment.saleId);
+    const sale = salesById.get(payment.saleId);
     const company = sale ? getCompanyById(sale.companyId) : undefined;
 
     if (statusFilter !== "all" && payment.status !== statusFilter) return false;
@@ -218,7 +220,7 @@ export default function AdminPayments() {
               </thead>
               <tbody>
                 {filteredPayments.map((p) => {
-                  const sale = sales.find((s) => s.id === p.saleId);
+                  const sale = salesById.get(p.saleId);
                   const company = sale ? getCompanyById(sale.companyId) : undefined;
                   const badge = paymentStatusBadge(p.status);
 
@@ -233,7 +235,12 @@ export default function AdminPayments() {
                           note={formatDateTime(p.createdAt)}
                         />
                       </td>
-                      <td data-label="Tutar">{formatTRY(p.amount)}</td>
+                      <td data-label="Tutar">
+                        {formatTRY(p.amount)}
+                        {sale?.packageKey && (
+                          <div className="text-muted small">{PACKAGE_LABELS[sale.packageKey]}</div>
+                        )}
+                      </td>
                       <td data-label="Yöntem" className="small">
                         {paymentMethodLabel(p)}
                       </td>

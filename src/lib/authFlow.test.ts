@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppUser } from "./types";
 import { createAuthEventHandler, runBootstrap, runLogin, runLogout } from "./authFlow";
 import type { AuthPhase, AuthSink } from "./authFlow";
+import { PANEL_CORE_TABLES } from "./dataSource";
 
 /**
  * OTURUM SENARYOLARI — R3 (boot hatasından sonra giriş) + R4 (auth olayları).
@@ -64,10 +65,23 @@ vi.mock("./supabase", () => ({
 }));
 
 vi.mock("./dataSource", () => ({
+  PANEL_CORE_TABLES: [
+    "categories",
+    "cities",
+    "city_districts",
+    "companies",
+    "leads",
+    "app_settings",
+    "sales_reps",
+  ],
+  SESSION_CORE_TABLES: ["companies", "leads", "sales_reps"],
   loadSnapshot: vi.fn(async (opts?: Record<string, unknown>) => {
     mock.snapshotCalls.push(opts ?? {});
     if (mock.snapshotError) throw new Error(mock.snapshotError);
-    return { db: { seq: mock.snapshotCalls.length }, warnings: [] };
+    return {
+      db: { seq: mock.snapshotCalls.length },
+      tables: (opts?.tables as string[] | undefined) ?? ["*"],
+    };
   }),
   flushNow: vi.fn(async () => {
     mock.flushCalls++;
@@ -77,6 +91,9 @@ vi.mock("./dataSource", () => ({
 
 vi.mock("./repo", () => ({
   applySnapshot: vi.fn(),
+  applyCoreSnapshot: vi.fn(),
+  // Hiçbir tablo yüklü değilmiş gibi davran: oturum çekirdeği her zaman sorulur.
+  missingTables: vi.fn((tables: readonly string[]) => [...tables]),
 }));
 
 const admin: AppUser = { id: "u-1", name: "Admin", email: "admin@x.com", role: "admin" };
@@ -131,14 +148,17 @@ beforeEach(() => {
 });
 
 describe("bootstrap (runBootstrap)", () => {
-  it("başarılı: anon görüntü → oturum → phase=ready", async () => {
+  it("başarılı: profil okununca panel kapısı açılır, rota verisi sonra gelir", async () => {
     const { state, sink } = makeSink();
     await runBootstrap(sink, () => true);
     expect(state.publicReady).toBe(true);
     expect(state.phase).toBe("ready");
     expect(state.user?.role).toBe("admin");
-    expect(mock.snapshotCalls[0]).toEqual({ scope: "anon" });
-    expect(mock.snapshotCalls[1]).toEqual({ includeEngagement: true }); // admin sayaçları
+    // Kamu açılışı firma tablosunu indirmez (katalog sunucu taraflı sayfalanır).
+    expect(mock.snapshotCalls[0]).toEqual({ scope: "anon", includeCompanies: false });
+    // Bootstrap panel tablolarını indirmeyi beklemez; RouteDataGate ilk
+    // panel rotasının çekirdek ve ek verilerini birlikte yükler.
+    expect(mock.snapshotCalls).toHaveLength(1);
   });
 
   it("kamu görüntüsü kritik hatası → phase=error, ikinci adım hiç başlamaz", async () => {
@@ -203,7 +223,7 @@ describe("çıkış (runLogout)", () => {
     expect(mock.flushCalls).toBe(1);
     expect(mock.signOutCalls).toBe(1);
     expect(state.user).toBeNull();
-    expect(mock.snapshotCalls.at(-1)).toEqual({ scope: "anon" });
+    expect(mock.snapshotCalls.at(-1)).toEqual({ scope: "anon", includeCompanies: false });
     expect(state.phase).toBe("ready"); // kamu sitesi etkilenmez
   });
 
@@ -229,7 +249,8 @@ describe("R4 — auth olayları", () => {
     expect(mock.snapshotCalls).toHaveLength(0);
 
     await tick();
-    expect(mock.snapshotCalls.at(-1)).toEqual({ scope: "anon" }); // panel verisi anon görüntüye
+    // panel verisi anon görüntüye (firma tablosu indirilmeden)
+    expect(mock.snapshotCalls.at(-1)).toEqual({ scope: "anon", includeCompanies: false });
   });
 
   it("TOKEN_REFRESHED + rol değişimi: profil okunur, tam görüntü yenilenir", async () => {
@@ -246,7 +267,7 @@ describe("R4 — auth olayları", () => {
     expect(state.user?.role).toBe("admin");
     expect(state.phase).toBe("ready");
     // rol değişti → sayaçlarla birlikte tam panel görüntüsü
-    expect(mock.snapshotCalls.at(-1)).toEqual({ includeEngagement: true });
+    expect(mock.snapshotCalls.at(-1)).toEqual({ tables: [...PANEL_CORE_TABLES] });
   });
 
   it("TOKEN_REFRESHED + aynı rol: yalnız profil tazelenir, hydrate yok", async () => {
@@ -269,7 +290,7 @@ describe("R4 — auth olayları", () => {
     await tick();
     expect(sink.getUser()?.role).toBe("admin"); // state.user daralmasından bağımsız okunur
     expect(state.publicReady).toBe(true);
-    expect(mock.snapshotCalls.at(-1)).toEqual({ includeEngagement: true });
+    expect(mock.snapshotCalls.at(-1)).toEqual({ tables: [...PANEL_CORE_TABLES] });
   });
 
   it("oturum yokken gelen olay (SIGNED_OUT sonrası) hiçbir şeyi değiştirmez", async () => {

@@ -5,7 +5,8 @@ import { SEO } from "../components/SEO";
 import { FirmGrid } from "../components/FirmCard";
 import { CategoryGlyph } from "../components/CategoryGlyph";
 import CategorySelect from "../components/CategorySelect";
-import { districtCountsByCity, listCategories, listCities, listCompanies } from "../lib/repo";
+import { listCategories, listCities } from "../lib/repo";
+import { useCatalogStats, useDistrictCounts, useShowcaseCompanies } from "../lib/useCatalog";
 import { formatPhone } from "../lib/format";
 import { slugify } from "../lib/slug";
 import { useBrand } from "../brand/useBrand";
@@ -179,7 +180,14 @@ type ShowcaseItem = {
 function HeroMap() {
   return (
     <div className="hm-map" aria-hidden="true">
-      <img className="hm-map__img" src="/map/hero-map.webp" alt="" decoding="async" />
+      <img
+        className="hm-map__img"
+        src="/map/hero-map.webp"
+        alt=""
+        loading="eager"
+        fetchPriority="high"
+        decoding="async"
+      />
       <img className="hm-map__img hm-map__img--blur" src="/map/hero-map.webp" alt="" />
       <span className="hm-map__fade" />
     </div>
@@ -279,30 +287,21 @@ export default function HomePage() {
    * listCompanies ×2 + kategori başına 2 sayaç + ilçe başına 1 sayaç yeniden
    * koşardı. Memo ile yalnızca ilk render'da hesaplanır.
    */
-  const data = useMemo(() => {
-    const categories = listCategories();
-    const companies = listCompanies();
-    const featured = listCompanies({ featuredOnly: true }).slice(0, 6);
-    const cities = listCities();
-    const city = cities[0];
-
-    // Kategori sayaçları — tüm sayılar tek O(n) geçişte çıkar
-    const categoryCounts = new Map<string, number>();
-    for (const co of companies) {
-      categoryCounts.set(co.categoryId, (categoryCounts.get(co.categoryId) ?? 0) + 1);
-    }
-
-    return {
-      categories,
-      companies,
-      featured,
-      cities,
-      city,
-      categoryCounts,
-    };
-  }, []);
-
-  const { categories, companies, featured, cities, city, categoryCounts } = data;
+  /*
+   * Kamu verisi sunucudan DİLİMLİ gelir: firma tablosu artık açılışta
+   * indirilmez. Ana sayfa yalnız (a) kategori/şehir sayaçlarını ve (b) en
+   * fazla 6 vitrin kartını ister; 50.000 firmada da maliyet aynıdır.
+   */
+  const categories = useMemo(() => listCategories(), []);
+  const cities = useMemo(() => listCities(), []);
+  const city = cities[0];
+  const { stats } = useCatalogStats();
+  const featured = useShowcaseCompanies(6);
+  const districtCountMap = useDistrictCounts(city?.id);
+  const categoryCounts = useMemo(
+    () => new Map<string, number>(Object.entries(stats?.byCategory ?? {})),
+    [stats],
+  );
 
   // Şehir seçimi: veritabanındaki kayıtlar + henüz firması olmayan iller.
   // Tüm Türkiye illeri listelenir; kayıtlı ilin kendi slug'ı kullanılır.
@@ -392,14 +391,9 @@ export default function HomePage() {
   // FirmGrid id listesi her keystroke'ta yeniden kurulmasın. Set ile
   // çift-key önlemi: featured < 3 olduğunda ilk 3 firma featured kaydı
   // tekrar içerebilir.
-  const featuredIds = useMemo(
-    () =>
-      [
-        ...new Set(
-          [...featured, ...(featured.length < 3 ? companies.slice(0, 3) : [])].map((c) => c.id),
-        ),
-      ],
-    [featured, companies],
+  const showcaseCompanies = useMemo(
+    () => featured.filter((company, index) => featured.findIndex((c) => c.id === company.id) === index),
+    [featured],
   );
 
   /*
@@ -418,10 +412,10 @@ export default function HomePage() {
   // İlçe rayı: gerçekten firması olan ilçeler (sıfırlar gösterilmez).
   const districts = useMemo(() => {
     if (!city) return [] as Array<[string, number]>;
-    return [...districtCountsByCity(city.id).entries()]
+    return Object.entries(districtCountMap)
       .filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
-  }, [city]);
+  }, [city, districtCountMap]);
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -586,7 +580,7 @@ export default function HomePage() {
                 </Link>
               </div>
               <div className="hm-band__grid" data-reveal>
-                <FirmGrid ids={featuredIds} variant="featured" />
+                <FirmGrid companies={showcaseCompanies} variant="featured" />
               </div>
             </section>
           </div>

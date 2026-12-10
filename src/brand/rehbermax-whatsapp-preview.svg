@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="70" y1="42" x2="1110" y2="615" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0B1C4B"/>
+      <stop offset=".55" stop-color="#0B1536"/>
+      <stop offset="1" stop-color="#080D20"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(475 282 -285 480 142 90)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2775F4" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#2775F4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="map" x1="745" y1="298" x2="1088" y2="491" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EAF2FF"/>
+      <stop offset="1" stop-color="#F4F7FC"/>
+    </linearGradient>
+    <filter id="shadow" x="654" y="89" width="520" height="505" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="14"/>
+      <feGaussianBlur stdDeviation="17"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix values="0 0 0 0 0 0 0 0 0 0.02 0 0 0 0 0.08 0 0 0 0.25 0"/>
+      <feBlend in2="BackgroundImageFix" result="effect1_dropShadow"/>
+      <feBlend in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+    </filter>
+    <clipPath id="mapClip"><rect x="728" y="255" width="372" height="191" rx="19"/></clipPath>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <circle cx="1081" cy="67" r="2" fill="#D7FA42" fill-opacity=".85"/>
+  <circle cx="1124" cy="106" r="1.5" fill="#fff" fill-opacity=".65"/>
+  <circle cx="1017" cy="88" r="1.5" fill="#fff" fill-opacity=".4"/>
+  <path d="M0 564C226 510 363 646 595 571" stroke="#91A7E8" stroke-opacity=".08" stroke-width="1.5"/>
+
+  <!-- Markayı elde taklit etme; projedeki onaylı koyu zemin logo kilidini kullan. -->
+  <image href="../../public/brand/rehbermax-lockup-v3-dark.webp" x="52" y="34" width="420" height="72" preserveAspectRatio="xMinYMid meet"/>
+
+  <rect x="77" y="162" width="280" height="32" rx="16" fill="#D7FA42" fill-opacity=".12" stroke="#D7FA42" stroke-opacity=".35"/>
+  <circle cx="96" cy="178" r="4" fill="#D7FA42"/>
+  <text x="109" y="183" fill="#D7FA42" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" letter-spacing="1">TÜRKİYE'NİN YEREL REHBERİ</text>
+
+  <text x="76" y="270" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-size="51" font-weight="700" letter-spacing="-1.8">Aradığın firma,</text>
+  <text x="76" y="330" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-size="51" font-weight="700" letter-spacing="-1.8">hemen yakınında.</text>
+  <text x="79" y="379" fill="#CBD5EC" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="400">Şehir, ilçe veya kategoriye göre keşfet;</text>
+  <text x="79" y="410" fill="#CBD5EC" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="400">işletmelere kolayca ulaş.</text>
+
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600">
+    <rect x="78" y="458" width="134" height="43" rx="21.5" fill="#FFFFFF" fill-opacity=".08" stroke="#FFFFFF" stroke-opacity=".16"/>
+    <circle cx="99" cy="479.5" r="8" fill="#D7FA42" fill-opacity=".18"/>
+    <path d="m96 479 2 2 4-4" stroke="#D7FA42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="115" y="485" fill="#F4F7FF">Telefon</text>
+    <rect x="222" y="458" width="121" height="43" rx="21.5" fill="#FFFFFF" fill-opacity=".08" stroke="#FFFFFF" stroke-opacity=".16"/>
+    <circle cx="243" cy="479.5" r="8" fill="#D7FA42" fill-opacity=".18"/>
+    <path d="m240 479 2 2 4-4" stroke="#D7FA42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="259" y="485" fill="#F4F7FF">Adres</text>
+    <rect x="353" y="458" width="151" height="43" rx="21.5" fill="#FFFFFF" fill-opacity=".08" stroke="#FFFFFF" stroke-opacity=".16"/>
+    <circle cx="374" cy="479.5" r="8" fill="#D7FA42" fill-opacity=".18"/>
+    <path d="m371 479 2 2 4-4" stroke="#D7FA42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="390" y="485" fill="#F4F7FF">Yol tarifi</text>
+  </g>
+
+  <!-- Arama ve harita kartı: Rehbermax deneyiminin görsel özeti -->
+  <g filter="url(#shadow)">
+    <rect x="688" y="123" width="452" height="438" rx="28" fill="#FFFFFF"/>
+    <text x="720" y="165" fill="#17213A" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600">Yakınındaki işletmeleri keşfet</text>
+    <rect x="720" y="184" width="388" height="50" rx="15" fill="#F4F6FA" stroke="#E5E9F1"/>
+    <circle cx="742" cy="207" r="7" stroke="#6B7892" stroke-width="2"/>
+    <path d="m747 212 5 5" stroke="#6B7892" stroke-width="2" stroke-linecap="round"/>
+    <text x="764" y="212" fill="#69758C" font-family="Arial, Helvetica, sans-serif" font-size="14">Firma, kategori veya ilçe ara</text>
+    <rect x="1062" y="191" width="42" height="36" rx="11" fill="#0C1D50"/>
+    <path d="m1074 209 5-5 5 5M1079 204v11" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g clip-path="url(#mapClip)">
+      <rect x="728" y="255" width="372" height="191" fill="url(#map)"/>
+      <path d="M707 343c81 27 130 7 191 37s119 23 227 9M713 458c85-31 128-9 185-37s119-30 231-8M822 284c-4 52 35 68 22 113s8 67 4 122M1017 282c-31 48-16 77-41 111s-11 74-18 124" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round"/>
+      <path d="M709 343c81 27 130 7 191 37s119 23 227 9M713 458c85-31 128-9 185-37s119-30 231-8" stroke="#DCE5F2" stroke-width="2" stroke-linecap="round"/>
+      <path d="M790 302 788 500M938 294l-24 208M1039 302l-18 208M730 397l367 4" stroke="#D5E0EF" stroke-width="2" stroke-linecap="round"/>
+      <path d="M743 473c55-53 94-18 131-48 40-32 82 6 122-23 34-25 56-23 94-10" stroke="#82B0F4" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 12"/>
+      <text x="752" y="326" fill="#7B8CA4" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="700" letter-spacing="1.1">MERKEZ</text>
+      <g>
+        <circle cx="858" cy="376" r="18" fill="#2563EB" fill-opacity=".13"/>
+        <circle cx="858" cy="376" r="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>
+        <circle cx="1002" cy="428" r="15" fill="#D7FA42" fill-opacity=".46"/>
+        <circle cx="1002" cy="428" r="7" fill="#0C1D50" stroke="#FFFFFF" stroke-width="3"/>
+      </g>
+    </g>
+
+    <rect x="746" y="456" width="336" height="80" rx="17" fill="#FFFFFF" stroke="#E7EBF2"/>
+    <rect x="762" y="474" width="43" height="43" rx="13" fill="#F0F6D6"/>
+    <path d="M783.5 483c-6 0-10.5 4.5-10.5 10.3 0 7.2 10.5 16.5 10.5 16.5s10.5-9.3 10.5-16.5c0-5.8-4.5-10.3-10.5-10.3Zm0 14a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z" fill="#17316E"/>
+    <text x="820" y="490" fill="#17213A" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700">Sana uygun firmayı bul</text>
+    <text x="820" y="509" fill="#78839A" font-family="Arial, Helvetica, sans-serif" font-size="11">Telefon · adres · çalışma saatleri</text>
+    <rect x="1007" y="479" width="58" height="34" rx="12" fill="#0C1D50"/>
+    <path d="M1025 496h20m-6-6 6 6-6 6" stroke="#D7FA42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="691" y="593" fill="#8290B0" font-family="Arial, Helvetica, sans-serif" font-size="14" letter-spacing=".4">rehbermax.net</text>
+  <circle cx="803" cy="588" r="2" fill="#D7FA42"/>
+  <text x="818" y="593" fill="#8290B0" font-family="Arial, Helvetica, sans-serif" font-size="14">Yerel işletmelere tek dokunuşta ulaş</text>
+</svg>

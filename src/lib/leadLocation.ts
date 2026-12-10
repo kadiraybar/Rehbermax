@@ -63,7 +63,11 @@ export function encodeLeadNote(note: string, location: LeadLocationPayload): str
     payload.latitude = coords.latitude;
     payload.longitude = coords.longitude;
   }
-  if (location.packageKey === "normal" || location.packageKey === "featured") {
+  if (
+    location.packageKey === "normal" ||
+    location.packageKey === "featured" ||
+    location.packageKey === "web"
+  ) {
     payload.packageKey = location.packageKey;
   }
   if (hours) payload.hours = hours;
@@ -91,7 +95,12 @@ export function parseLeadNote(note: string): ParsedLeadNote {
     toFiniteNumber(record.latitude),
     toFiniteNumber(record.longitude),
   );
-  const packageKey = record.packageKey === "normal" || record.packageKey === "featured" ? record.packageKey : undefined;
+  const packageKey =
+    record.packageKey === "normal" ||
+    record.packageKey === "featured" ||
+    record.packageKey === "web"
+      ? record.packageKey
+      : undefined;
 
   return {
     note: clean,

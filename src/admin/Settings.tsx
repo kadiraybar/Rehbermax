@@ -93,6 +93,8 @@ function SettingsForm({
 }: {
   onSubmit: (patch: {
     membershipPrice: number;
+    featuredPrice: number;
+    webPrice: number;
     repCommission: number;
     referralReward: number;
     renewalCommission: number;
@@ -100,11 +102,15 @@ function SettingsForm({
 }) {
   const s = getSettings();
   const [price, setPrice] = useState(s.membershipPrice);
+  const [featured, setFeatured] = useState(s.featuredPrice);
+  const [web, setWeb] = useState(s.webPrice);
   const [commission, setCommission] = useState(s.repCommission);
   const [reward, setReward] = useState(s.referralReward);
   const [renewal, setRenewal] = useState(s.renewalCommission);
 
   const priceN = Number(price) || 0;
+  const featuredN = Number(featured) || 0;
+  const webN = Number(web) || 0;
   const commissionN = Number(commission) || 0;
   const rewardN = Number(reward) || 0;
   const commissionMoney = Math.round((priceN * commissionN) / 100);
@@ -117,6 +123,8 @@ function SettingsForm({
           e.preventDefault();
           onSubmit({
             membershipPrice: priceN,
+            featuredPrice: featuredN,
+            webPrice: webN,
             repCommission: commissionN,
             referralReward: rewardN,
             renewalCommission: Number(renewal) || 0,
@@ -125,9 +133,24 @@ function SettingsForm({
       >
         <div className="form-grid">
           <label className="field">
-            <span className="field__label">Yıllık üyelik bedeli (TL)</span>
+            <span className="field__label">Normal Paket fiyatı (TL)</span>
             <input type="number" min={0} value={price} onChange={(e) => setPrice(Number(e.target.value))} />
-            <span className="field__hint">Örnek: 1.000 TL</span>
+            <span className="field__hint">Örnek: 1.000 TL — Fiyatlar sayfasında Normal paket olarak gösterilir</span>
+          </label>
+          <label className="field">
+            <span className="field__label">Öne Çıkan Paket fiyatı (TL)</span>
+            <input
+              type="number"
+              min={0}
+              value={featured}
+              onChange={(e) => setFeatured(Number(e.target.value))}
+            />
+            <span className="field__hint">Bağımsızdır; Normal Paket'in katı olarak sabitlenmez</span>
+          </label>
+          <label className="field">
+            <span className="field__label">Web Sitesi Paketi fiyatı (TL)</span>
+            <input type="number" min={0} value={web} onChange={(e) => setWeb(Number(e.target.value))} />
+            <span className="field__hint">Öne Çıkan'ın tüm özellikleri + işletmeye özel web sitesi</span>
           </label>
           <label className="field">
             <span className="field__label">Satış temsilcisi komisyon oranı (%)</span>

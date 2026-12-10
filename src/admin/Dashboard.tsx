@@ -25,12 +25,11 @@ import { isSupabaseConfigured } from "../lib/supabase";
 import {
   approveEftPayment,
   cancelSale,
-  companyHasConfirmedPayment,
   confirmRenewal,
   confirmSale,
   createPendingPayment,
   getCompanyById,
-  listCompanies,
+  companyIndex,
   listLeads,
   listPayments,
   listReps,
@@ -45,7 +44,7 @@ import {
   primaryPaymentForSale,
   saleStage,
 } from "../lib/saleState";
-import type { Payment, Sale } from "../lib/types";
+import type { Company, Payment, Sale } from "../lib/types";
 import DigitalVisibility from "./DigitalVisibility";
 import "./dashboard.css";
 
@@ -162,10 +161,13 @@ export default function AdminDashboard() {
   const busyRef = useRef(false);
   const [, setTick] = useState(0);
 
-  const companies = listCompanies({ includeUnpublished: true });
+  // Dashboard için tüm şirket nesnelerini adlarına göre sıralayıp kopyalamak
+  // gerekmiyor; indeks doğrudan okunur ve yalnız gerekli özetler çıkarılır.
+  const companiesById = companyIndex();
   const sales = listSales(actor);
   const payments = listPayments(actor);
   const reps = listReps(actor);
+  const repsById = new Map(reps.map((rep) => [rep.id, rep]));
   /**
    * Yönetici incelemesi bekleyen adaylar: temsilcinin «anlaşma bildir» dediği,
    * henüz firmaya dönüştürülmemiş kayıtlar — /yonetim/firma-akisi 1. adımı.
@@ -228,7 +230,7 @@ export default function AdminDashboard() {
       ageDays: daysSince(payment?.createdAt ?? sale.createdAt),
       repName:
         sale.channel === "temsilci"
-          ? (reps.find((rep) => rep.id === sale.repId)?.name ?? "temsilci")
+          ? (sale.repId ? repsById.get(sale.repId)?.name ?? "temsilci" : "temsilci")
           : undefined,
     });
   }
@@ -237,12 +239,27 @@ export default function AdminDashboard() {
   const confirmedCompanyIds = new Set(
     sales.filter((sale) => sale.status === "odendi").map((sale) => sale.companyId),
   );
-  const readyCompanies = companies.filter(
-    (company) =>
+  const approvedSaleIds = new Set(
+    payments.filter((payment) => payment.status === "onaylandi").map((payment) => payment.saleId),
+  );
+  const paidCompanyIds = new Set(
+    sales.filter((sale) => approvedSaleIds.has(sale.id)).map((sale) => sale.companyId),
+  );
+  let publishedCount = 0;
+  const readyCompanies: Company[] = [];
+  for (const company of companiesById.values()) {
+    if (company.published) publishedCount++;
+    if (
       !company.published &&
       !company.archivedAt &&
       confirmedCompanyIds.has(company.id) &&
-      companyHasConfirmedPayment(company.id),
+      paidCompanyIds.has(company.id)
+    ) {
+      readyCompanies.push(company);
+    }
+  }
+  readyCompanies.sort(
+    (a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name, "tr"),
   );
 
   const confirmedTotal = sales
@@ -268,9 +285,8 @@ export default function AdminDashboard() {
     year: "numeric",
   }).format(new Date());
 
-  const publishedCount = companies.filter((company) => company.published).length;
   const summary: Array<{ label: string; value: string; icon: LucideIcon; alert?: boolean }> = [
-    { label: "Toplam firma", value: String(companies.length), icon: Building2 },
+    { label: "Toplam firma", value: String(companiesById.size), icon: Building2 },
     { label: "Yayında firma", value: String(publishedCount), icon: BadgeCheck },
     { label: "Personel", value: String(reps.length), icon: Users },
     { label: "Tahsil edilen", value: formatTRY(confirmedTotal), icon: Banknote },
@@ -284,7 +300,7 @@ export default function AdminDashboard() {
         <div className="dq-head__text">
           <p className="dq-head__eyebrow">Yönetim paneli</p>
           <h1 id="dq-title" className="dq-head__title">
-            Hoşgeldin Patron :)
+            İşlem merkezi
           </h1>
         </div>
         <div className="dq-head__meta">
@@ -312,11 +328,14 @@ export default function AdminDashboard() {
           İş özeti
         </h2>
         <div className="dq-kpis__grid">
-          {summary.map(({ label, value, icon: Icon, alert }) => (
+          {summary.map(({ label, value, icon: Icon, alert }, index) => (
             <article key={label} className={`dq-kpi ${alert ? "dq-kpi--alert" : ""}`}>
+              <span className="dq-kpi__index" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
               <div className="dq-kpi__top">
                 <span className="dq-kpi__icon">
-                  <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+                  <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
                 </span>
                 <span className="dq-kpi__label">{label}</span>
               </div>
@@ -350,7 +369,8 @@ export default function AdminDashboard() {
                 {pendingLeads.map((lead) => {
                   const leadTo = `/yonetim/firma-akisi?lead=${encodeURIComponent(lead.id)}`;
                   const repName =
-                    reps.find((rep) => rep.id === lead.repId)?.name ?? "Temsilci atanmamış";
+                    (lead.repId ? repsById.get(lead.repId)?.name : undefined) ??
+                    "Temsilci atanmamış";
                   return (
                     <QueueRow
                       key={lead.id}
@@ -561,7 +581,7 @@ export default function AdminDashboard() {
                       titleTo="/yonetim/firmalar"
                       detail={`Satış kesinleşti ve ödeme onaylı · yayına alınmayı bekliyor${
                         confirmed?.channel === "temsilci"
-                          ? ` · ${reps.find((rep) => rep.id === confirmed.repId)?.name ?? "temsilci"}`
+                          ? ` · ${confirmed.repId ? repsById.get(confirmed.repId)?.name ?? "temsilci" : "temsilci"}`
                           : ""
                       }`}
                       ageDays={daysSince(confirmed?.confirmedAt ?? confirmed?.createdAt)}

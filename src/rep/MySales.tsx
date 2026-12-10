@@ -48,7 +48,7 @@ export default function RepMySales() {
 
   const confirmed = sales.filter((s) => s.status === "odendi");
   const confirmedTotal = confirmed.reduce((sum, s) => sum + s.amount, 0);
-  const pendingCommission = commissionSummary?.outstanding ?? 0;
+  const personalPendingCommission = commissionSummary?.outstanding ?? 0;
   const paidCommission = commissionSummary?.paid ?? 0;
 
   // Ekip liderliği komisyonu (0014) — yalnız ekip lideri görür; temsilci
@@ -56,6 +56,8 @@ export default function RepMySales() {
   const myTeam = getMyTeam(actor);
   const isTeamLeader = !!myTeam && myTeam.team.leaderRepId === actor.repId;
   const teamSummary = listTeamCommissionSummary(actor)[0];
+  const pendingCommission =
+    personalPendingCommission + (isTeamLeader ? (teamSummary?.outstanding ?? 0) : 0);
   const teamRows = listTeamCommissions(actor);
   const teamPayouts = listTeamCommissionPayouts(actor);
 
@@ -94,7 +96,11 @@ export default function RepMySales() {
           </span>
           <span className="rep-stat__label">Kalan komisyon</span>
           <span className="rep-stat__value">{formatTRY(pendingCommission)}</span>
-          <span className="rep-stat__hint">Henüz ödenmemiş tutar</span>
+          <span className="rep-stat__hint">
+            {isTeamLeader
+              ? "Ekip liderliği komisyonu dahil, henüz ödenmemiş tutar"
+              : "Henüz ödenmemiş tutar"}
+          </span>
         </div>
 
         <div className="rep-stat">

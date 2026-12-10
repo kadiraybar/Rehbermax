@@ -8,6 +8,9 @@
  *  - Yalnız anon anahtarla GET/SELECT. `companies` sorgusu
  *    `published=eq.true` ile sınırlıdır (RLS ayrıca published-only korur;
  *    çift filtre bilinçlidir). service_role KULLANILMAZ.
+ *  - Tablolar `Range` başlığıyla sayfalanır (PostgREST varsayılan 1000 satır
+ *    sınırı); tüm kayıtlar birleştirilir ve sayfalar arası yinelenen satırlar
+ *    tekilleştirilir. Son sayfanın eksik dolması normaldir.
  *  - Seed'e fallback YOK: erişim hatası, eksik ya da kırpılmış yanıt
  *    (content-range toplamı ile uyuşmayan kayıt sayısı) fırlatır ve build
  *    durur — yanlış/eksik içerik sessizce yayınlanmaz.
@@ -48,52 +51,93 @@ export type FetchSeoDataOptions = {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const REST_PREFIX = "/rest/v1/";
+/** PostgREST/Supabase varsayılan satır sınırı — güvenilir sayfa boyu. */
+const PAGE_SIZE = 1000;
 
 type Row = Record<string, unknown>;
 
-/** Bir tabloyu SELECT eder; satırları ve content-range toplamını döndürür. */
+/** Tekilleştirme anahtarı: id varsa id, yoksa satırın kendisi. */
+function rowKey(row: Row): string {
+  const id = row["id"];
+  return typeof id === "string" && id ? `id:${id}` : JSON.stringify(row);
+}
+
+/**
+ * Bir tabloyu `Range` başlığıyla sayfalayarak SELECT eder.
+ *
+ * Supabase/PostgREST tek istekte varsayılan 1000 satır döndürür; toplam
+ * (`content-range`) alınana kadar sayfalar istenir ve birleştirilir. Son sayfa
+ * eksik dolabilir (normal). Sayfalar arasında yinelenen satırlar tekilleştirilir;
+ * sonuç toplamla uyuşmazsa build durur (sessiz veri kaybı yok).
+ */
 async function selectRows(
   opts: FetchSeoDataOptions,
   path: string,
   label: string,
 ): Promise<{ rows: Row[]; total: number }> {
   const { baseUrl, anonKey, timeoutMs = REQUEST_TIMEOUT_MS, fetchImpl = fetch } = opts;
+  const rows: Row[] = [];
+  const seen = new Set<string>();
+  let total = NaN;
+  let offset = 0;
 
-  let res: Response;
-  try {
-    res = await fetchImpl(`${baseUrl}${REST_PREFIX}${path}`, {
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-        Accept: "application/json",
-        Prefer: "count=exact",
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (err) {
-    // Yalnız hata adı: mesaj/URL sızıntısı olmasın (timeout, dns, ...).
-    const name = err instanceof Error && err.name ? err.name : "bilinmeyen";
-    throw new Error(`[seo-fetch] ${label} isteği başarısız (${name})`);
+  while (true) {
+    let res: Response;
+    try {
+      res = await fetchImpl(`${baseUrl}${REST_PREFIX}${path}`, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          Accept: "application/json",
+          // count=exact → toplam content-range'de gelir.
+          Prefer: "count=exact",
+          Range: `${offset}-${offset + PAGE_SIZE - 1}`,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      // Yalnız hata adı: mesaj/URL sızıntısı olmasın (timeout, dns, ...).
+      const name = err instanceof Error && err.name ? err.name : "bilinmeyen";
+      throw new Error(`[seo-fetch] ${label} isteği başarısız (${name})`);
+    }
+
+    if (!res.ok) {
+      // Gövde okunmaz: hata metni URL/anahtar içerebilir.
+      throw new Error(`[seo-fetch] ${label}: HTTP ${res.status}`);
+    }
+
+    const page = (await res.json()) as Row[];
+    if (!Array.isArray(page)) {
+      throw new Error(`[seo-fetch] ${label}: beklenmeyen yanıt (dizi değil)`);
+    }
+
+    const range = res.headers.get("content-range");
+    const pageTotal = range ? Number(range.slice(range.indexOf("/") + 1)) : NaN;
+    if (!Number.isFinite(pageTotal)) {
+      throw new Error(`[seo-fetch] ${label}: content-range toplamı okunamadı`);
+    }
+    // Sayfalama sırasında toplam değişirse (eşzamanlı yazım) eksik veriyle
+    // devam etmeyelim: build durur.
+    if (!Number.isFinite(total)) total = pageTotal;
+    else if (pageTotal !== total) {
+      throw new Error(
+        `[seo-fetch] ${label}: sayfalama sırasında toplam değişti (${total} → ${pageTotal})`,
+      );
+    }
+
+    for (const row of page) {
+      const key = rowKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+
+    // Sunucu ilerleme döndürmediyse döngüyü bitir; eksik sayı aşağıda yakalanır.
+    if (page.length === 0) break;
+    offset += page.length;
+    if (offset >= total) break;
   }
 
-  if (!res.ok) {
-    // Gövde okunmaz: hata metni URL/anahtar içerebilir.
-    throw new Error(`[seo-fetch] ${label}: HTTP ${res.status}`);
-  }
-
-  const rows = (await res.json()) as Row[];
-  if (!Array.isArray(rows)) {
-    throw new Error(`[seo-fetch] ${label}: beklenmeyen yanıt (dizi değil)`);
-  }
-
-  // count=exact ile Prefer gönderildi: toplam content-range'de gelir.
-  // Gelmiyorsa ya da kayıt sayısı toplamla uyuşmuyorsa yanıt eksik/ kırpılmış
-  // olabilir → build durur (sessiz veri kaybı yok).
-  const range = res.headers.get("content-range");
-  const total = range ? Number(range.slice(range.indexOf("/") + 1)) : NaN;
-  if (!Number.isFinite(total)) {
-    throw new Error(`[seo-fetch] ${label}: content-range toplamı okunamadı`);
-  }
   if (rows.length !== total) {
     throw new Error(`[seo-fetch] ${label}: yanıt eksik/ kırpılmış (${rows.length}/${total})`);
   }
@@ -196,7 +240,7 @@ export function buildSitemapPages(
     },
   ];
 
-  for (const path of ["/iletisim", "/hakkimizda", "/kvkk", "/kullanim-kosullari"]) {
+  for (const path of ["/iletisim", "/fiyatlar", "/hakkimizda", "/kvkk", "/kullanim-kosullari"]) {
     const seo = buildStaticPageSeo(path, siteUrl);
     if (!seo) throw new Error(`[seo] statik sayfa SEO üreticisi yok: ${path}`);
     pages.push({ route: path, seo });

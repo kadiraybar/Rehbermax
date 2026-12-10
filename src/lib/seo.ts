@@ -23,7 +23,8 @@ const BUSINESS_TYPES: Record<string, string> = {
 }
 
 /** "09:00 - 14:00" biçimli saat metnini ISO saat aralığına çevirir; anlaşılmazsa null. */
-export function parseTimeRange(text: string): { opens: string; closes: string } | null {
+export function parseTimeRange(text?: string | null): { opens: string; closes: string } | null {
+  if (!text) return null;
   const m = text.match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/);
   if (!m) return null;
   const [, sh, sm, eh, em] = m;

@@ -7,11 +7,13 @@ import { FirmIdentity, FirmMenu, useFirmRowMenus } from "../components/FirmList"
 import { useActor } from "../lib/auth";
 import { useLiveDataRevision } from "../lib/liveData";
 import { formatTRY, formatDateTime } from "../lib/format";
+import { membershipPackages, PACKAGE_LABELS } from "../lib/packages";
 import {
   createPendingPayment,
   createSale,
   getCompanyById,
   getRepById,
+  getSettings,
   listCompanies,
   listPayments,
   listReps,
@@ -20,6 +22,7 @@ import {
   listTeams,
 } from "../lib/repo";
 import {
+  groupPaymentsBySale,
   paymentMethodLabel,
   paymentStatusBadge,
   primaryPaymentForSale,
@@ -54,6 +57,8 @@ export default function AdminSales() {
   const companies = listCompanies({ includeUnpublished: true });
   const reps = listReps(actor);
   const payments = listPayments(actor);
+  const paymentsBySale = groupPaymentsBySale(payments);
+  const repsById = new Map(reps.map((rep) => [rep.id, rep]));
   const teams = listTeams(actor);
   // Ekip başkanı kazancı — satış onayında üretilen ayrı defter (0014).
   const teamCommissions = listTeamCommissions(actor);
@@ -78,7 +83,7 @@ export default function AdminSales() {
   }
 
   function paymentForSale(saleId: string): Payment | undefined {
-    return primaryPaymentForSale(payments.filter((p) => p.saleId === saleId));
+    return primaryPaymentForSale(paymentsBySale.get(saleId) ?? []);
   }
 
   const min = minAmount.trim() === "" ? null : Number(minAmount);
@@ -86,7 +91,7 @@ export default function AdminSales() {
 
   const filteredSales = sales.filter((sale) => {
     const company = getCompanyById(sale.companyId);
-    const rep = reps.find((row) => row.id === sale.repId);
+    const rep = sale.repId ? repsById.get(sale.repId) : undefined;
     const payment = paymentForSale(sale.id);
 
     if (repFilter && sale.repId !== repFilter) return false;
@@ -180,6 +185,10 @@ export default function AdminSales() {
                 | "dogrudan";
               const repId = (form.elements.namedItem("repId") as HTMLSelectElement).value;
               const referralCode = (form.elements.namedItem("referralCode") as HTMLInputElement).value;
+              const packageKey = (form.elements.namedItem("packageKey") as HTMLSelectElement).value as
+                | "normal"
+                | "featured"
+                | "web";
               void run("create-sale", async () => {
                 createSale(
                   {
@@ -187,6 +196,8 @@ export default function AdminSales() {
                     channel,
                     repId: channel === "temsilci" ? repId || null : null,
                     referralCode: channel === "dogrudan" ? referralCode : undefined,
+                    // Tutar paket seçiminden türetilir; elle tutar girilmez.
+                    packageKey,
                   },
                   actor,
                 );
@@ -222,6 +233,15 @@ export default function AdminSales() {
             </Field>
             <Field label="Referans kodu" hint="Kanal 'dogrudan' ise">
               <input name="referralCode" placeholder="Örn: KADINANA-1001" />
+            </Field>
+            <Field label="Paket" hint="Tutar paket fiyatından otomatik türetilir">
+              <select name="packageKey" defaultValue="normal">
+                {membershipPackages(getSettings()).map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label} — {formatTRY(p.amount)}
+                  </option>
+                ))}
+              </select>
             </Field>
             <button
               className="btn btn--primary"
@@ -381,7 +401,9 @@ export default function AdminSales() {
               const rowKey = `sale-${sale.id}`;
               const rowBusy = busy === rowKey;
               const seller =
-                sale.channel === "temsilci" ? reps.find((r) => r.id === sale.repId) : undefined;
+                sale.channel === "temsilci" && sale.repId
+                  ? repsById.get(sale.repId)
+                  : undefined;
               const sellerTeam = seller?.teamId
                 ? teams.find((t) => t.id === seller.teamId)
                 : undefined;
@@ -405,7 +427,7 @@ export default function AdminSales() {
                   </td>
                   <td data-label="Kanal">
                     {sale.channel === "temsilci"
-                      ? reps.find((r) => r.id === sale.repId)?.name ?? "temsilci"
+                      ? (sale.repId ? repsById.get(sale.repId)?.name : undefined) ?? "temsilci"
                       : sale.referralCode
                         ? `Doğrudan (${sale.referralCode})`
                         : "Doğrudan"}
@@ -435,6 +457,9 @@ export default function AdminSales() {
                   </td>
                   <td data-label="Tutar" className="num">
                     {formatTRY(sale.amount)}
+                    {sale.packageKey && (
+                      <div className="text-muted small">{PACKAGE_LABELS[sale.packageKey]}</div>
+                    )}
                   </td>
                   <td data-label="Durum">
                     <Badge tone={paid ? "green" : sale.status === "potansiyel" ? "orange" : "red"}>

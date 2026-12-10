@@ -591,6 +591,63 @@
   gap: 18px;
 }
 
+/* Üç paket yan yana (Fiyatlar sayfası + İletişim paket kartları);
+   900px altında tek sütuna düşer — mobilde kartlar alt alta sıralanır. */
+.ct-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .ct-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Paket özellik listesi — fiyat kartlarında ve avantaj notlarında kullanılır */
+.ct-feats {
+  list-style: none;
+  margin: 4px 0 22px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ct-feats li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ct-ink-2);
+}
+
+.ct-feats li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ct-green);
+}
+
+.ct-feats__note {
+  margin: 14px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ct-muted);
+}
+
+.ct-card__title {
+  margin: 0;
+  font-size: 19px;
+}
+
+.ct-pricing__cta {
+  display: flex;
+  justify-content: center;
+  margin-top: 34px;
+}
+
 .ct-card {
   background: #fff;
   border: 1px solid var(--ct-line);
@@ -842,6 +899,12 @@
 .ct-card--featured {
   border-color: #bfdbfe;
   box-shadow: 0 22px 44px -30px rgba(37, 99, 235, 0.5);
+}
+
+/* Web Sitesi Paketi — işletme sahipliği vurgusu (yeşil kenar/gölge) */
+.ct-card--web {
+  border-color: #bbf7d0;
+  box-shadow: 0 22px 44px -30px rgba(22, 163, 74, 0.45);
 }
 
 /* ---- 6) SÜREÇ ---- */

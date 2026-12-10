@@ -8,7 +8,7 @@ import { useActor } from "../lib/auth";
 import { useLiveDataRevision } from "../lib/liveData";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { loadSnapshot } from "../lib/dataSource";
-import { applySnapshot, createRep, updateRep } from "../lib/repo";
+import { applySnapshotPartial, createRep, updateRep } from "../lib/repo";
 
 export default function AdminNewStaffPage() {
   return <AdminNewStaff />;
@@ -82,8 +82,10 @@ function AdminNewStaff() {
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(body.message || "Personel oluşturulamadı.");
-      const { db } = await loadSnapshot();
-      applySnapshot(db);
+      // Sunucu tarafında oluşan yeni personel satırı: yalnız temsilci
+      // tablosu tazelenir (Aşama 3 — tam görüntü indirilmez).
+      const { db, tables } = await loadSnapshot({ tables: ["sales_reps"] });
+      applySnapshotPartial(db, tables);
       clearNewStaff();
       setCreated(fullName);
     } catch (err) {

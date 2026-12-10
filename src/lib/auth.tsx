@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { demoUsers } from "../data/seed";
 import type { AppUser, Role } from "./types";
@@ -25,8 +25,8 @@ import type { AuthPhase, AuthSink } from "./authFlow";
  *
  * SUPABASE MOD (.env dolu): gerçek Auth — signInWithPassword + profiles
  * tablosundaki rol haritası (1-1 auth.users; admin biri tarafından SQL ile
- * yükseltilir). Oturum açılınca rolün RLS yetkisine göre tüm tablolar
- * yeniden okunur (hydrate) ve panel verisi tam görüntü olur.
+ * yükseltilir). Rol doğrulanınca panel kabuğu açılır; çekirdek ve sayfa
+ * verileri RouteDataGate tarafından birlikte alınır.
  *
  * GÜVENLİK NOTU: yetkilendirme sunucuda RLS ile tasdiklenir; istemcideki rol
  * yalnızca arayüz yönlendirmesi içindir. service_role anahtarı asla istemcide
@@ -93,10 +93,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       setPhase: (p) => {
         phaseRef.current = p;
-        setPhase(p);
+        if (p === "ready") startTransition(() => setPhase(p));
+        else setPhase(p);
       },
       setBootError,
-      setPublicReady,
+      setPublicReady: (ready) => {
+        if (ready) startTransition(() => setPublicReady(true));
+        else setPublicReady(false);
+      },
       getUser: () => userRef.current,
       getPhase: () => phaseRef.current,
     }),
@@ -107,8 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * Bootstrap — İKİ ADIM, ayrı kapılar (authFlow.runBootstrap):
    *  1. Kamu görüntüsü (5 tablo): kamu sayfaları yalnız bunu bekler.
    *     Panel verisi burada beklemez; kısmi hata yutulur, toplu hata fırlatılır.
-   *  2. Oturum + panel görüntüsü: yalnız paneller `phase`'i bekler.
-   *     Kritik hata → "Yeniden dene" ekranı (kamu sitesi etkilenmez).
+   *  2. Profil doğrulaması: paneller yalnız rol bilgisi gelene kadar
+   *     `phase`'i bekler; sayfa verisi RouteDataGate'de yüklenir.
    */
   useEffect(() => {
     if (!isSupabaseConfigured) return;

@@ -1,4 +1,5 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 
 export interface PageTab {
   to: string;
@@ -11,8 +12,19 @@ export interface PageTab {
  * Firma Akışı).
  */
 export function PageTabs({ label, items }: { label: string; items: readonly PageTab[] }) {
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // Dar ekranda sekme şeridi yatay kaydığı için aktif sekme görünür alana
+  // getirilir; "Personel Ekle" gibi son sekmeler ekran dışında başlamaz.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>(".staff-tabs__link.is-active")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
+
   return (
-    <nav className="staff-tabs" aria-label={label}>
+    <nav ref={navRef} className="staff-tabs" aria-label={label}>
       {items.map((item) => (
         <NavLink
           key={item.to}

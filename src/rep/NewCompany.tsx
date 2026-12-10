@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Info, Loader2, Plus, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, Plus } from "lucide-react";
 import { AddressFields, type AddressSelection } from "../admin/AddressFields";
 import CategorySelect from "../components/CategorySelect";
 import CompanyLocationMap from "../components/CompanyLocationMap";
@@ -46,7 +46,6 @@ export default function RepNewCompany() {
   /** Adres alanlarını aktarılan değerlerle yeniden kurmak için (bileşen kendi durumunu tutar). */
   const [addressVersion, setAddressVersion] = useState(0);
   const [hours, setHours] = useState<HoursDraft>(emptyHoursDraft);
-  const [note, setNote] = useState("");
 
   const [check, setCheck] = useState<CheckState>("idle");
   const [checkMatches, setCheckMatches] = useState<DuplicateMatch[]>([]);
@@ -123,7 +122,7 @@ export default function RepNewCompany() {
             ? { latitude: coords.latitude, longitude: coords.longitude }
             : {}),
           ...(savedHours ? { hours: savedHours } : {}),
-          note,
+          note: "",
         },
         actor,
       );
@@ -170,7 +169,7 @@ export default function RepNewCompany() {
             onBlur={() => {
               if (companyName.trim().length >= 3) void runCheck(companyName);
             }}
-            placeholder="Örn. Aybar Mimarlık"
+            placeholder="Rehbermax Reklam Hizmetleri"
             autoComplete="organization"
             required
           />
@@ -310,25 +309,6 @@ export default function RepNewCompany() {
           </div>
         )}
 
-        <div className="rep-field">
-          <label htmlFor="note">Not</label>
-          <textarea
-            id="note"
-            className="rep-textarea"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Yetkili kişi, görüşme notu veya diğer bilgiler"
-          />
-        </div>
-
-        <div className="rep-note">
-          <Info size={16} strokeWidth={1.9} aria-hidden="true" />
-          <span>
-            İletişim ve sosyal medya bilgileri taslakla birlikte saklanır; yönetici onayı sırasında
-            firma kaydına aktarılır. WhatsApp alanını boş bırakırsanız telefon numarası kullanılır.
-          </span>
-        </div>
-
         {error && (
           <div className="rep-note rep-note--danger" role="alert">
             <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
@@ -355,14 +335,6 @@ export default function RepNewCompany() {
           </button>
         </div>
 
-        <div className="rep-note rep-note--success">
-          <ShieldCheck size={16} strokeWidth={1.9} aria-hidden="true" />
-          <span>
-            Bu form rehberde arama yapmaz ve başka firmaların bilgilerini göstermez. Mükerrer
-            kontrol yalnız bilgilendirme amaçlıdır: benzer kayıt bulunsa bile taslak
-            kaydedilebilir; karar sizindir.
-          </span>
-        </div>
       </form>
     </div>
   );

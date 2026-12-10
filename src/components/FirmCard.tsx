@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, MapPin, Phone } from "lucide-react";
 import { companyIndex, getCityById, listCategories } from "../lib/repo";
+import type { Company } from "../lib/types";
 import { firmInitials, firmPhoto, formatPhone, telHref } from "../lib/format";
 import { formatDistanceKm } from "../lib/coordinates";
 import { isOpenNow } from "../lib/hours";
@@ -13,16 +14,29 @@ import { CategoryGlyph } from "./CategoryGlyph";
  */
 export function FirmCard({
   id,
+  company: provided,
   variant = "row",
   distanceKm,
+  maskPhone = false,
 }: {
-  id: string;
+  id?: string;
+  /**
+   * Sunucudan sayfalı gelen firma satırı. Verilmezse bellek indeksinden
+   * (`companyIndex`) okunur — panel listeleri bu yolu kullanmaya devam eder.
+   */
+  company?: Company;
   variant?: "row" | "featured";
   /** Ziyaretçi konumu seçildiğinde kartta gösterilen mesafe. */
   distanceKm?: number;
+  /**
+   * Numarayı liste üzerinde gizle: rakamlar yerine aynı genişlikte nokta
+   * dizisi çizilir (DOM'a gerçek numara yazılmaz), bulanık gösterilir ve
+   * tıklanabilir `tel:` bağlantısı kurulmaz. Numara firma profilinde açılır.
+   */
+  maskPhone?: boolean;
 }) {
   // O(1) indeks araması: 1000 firmada kart gridi O(n²) taramadan tek geçişi düşer.
-  const company = companyIndex().get(id);
+  const company = provided ?? (id ? companyIndex().get(id) : undefined);
   if (!company) return null;
   const category = listCategories().find((c) => c.id === company.categoryId);
   const city = getCityById(company.cityId);
@@ -109,23 +123,44 @@ export function FirmCard({
           )}
         </p>
         {/* Mobilde telefon adın altında görünür; geniş ekranda sağ sütuna taşınır */}
-        {phoneHref && (
-          <a className="firm-row__phone firm-row__phone--inline" href={phoneHref}>
-            <Phone size={13} strokeWidth={1.9} aria-hidden="true" />
-            {phoneLabel}
-          </a>
-        )}
+        {phoneHref &&
+          (maskPhone ? (
+            <span className="firm-row__phone firm-row__phone--inline firm-row__phone--masked">
+              <Phone size={13} strokeWidth={1.9} aria-hidden="true" />
+              <span className="firm-row__phone-digits" aria-hidden="true">
+                {phoneLabel.replace(/\d/g, "•")}
+              </span>
+              <span className="sr-only">Telefon numarası firma profilinde görünür</span>
+            </span>
+          ) : (
+            <a className="firm-row__phone firm-row__phone--inline" href={phoneHref}>
+              <Phone size={13} strokeWidth={1.9} aria-hidden="true" />
+              {phoneLabel}
+            </a>
+          ))}
         {distanceKm !== undefined && (
           <span className="firm-row__distance">{formatDistanceKm(distanceKm)}</span>
         )}
       </div>
       <div className="firm-row__meta">
-        {phoneHref && (
-          <a className="firm-row__phone firm-row__phone--meta" href={phoneHref}>
-            <Phone size={14} strokeWidth={1.9} aria-hidden="true" />
-            {phoneLabel}
-          </a>
-        )}
+        {phoneHref &&
+          (maskPhone ? (
+            <span
+              className="firm-row__phone firm-row__phone--meta firm-row__phone--masked"
+              title="Telefon numarası firma profilinde görünür"
+            >
+              <Phone size={14} strokeWidth={1.9} aria-hidden="true" />
+              <span className="firm-row__phone-digits" aria-hidden="true">
+                {phoneLabel.replace(/\d/g, "•")}
+              </span>
+              <span className="sr-only">Telefon numarası firma profilinde görünür</span>
+            </span>
+          ) : (
+            <a className="firm-row__phone firm-row__phone--meta" href={phoneHref}>
+              <Phone size={14} strokeWidth={1.9} aria-hidden="true" />
+              {phoneLabel}
+            </a>
+          ))}
         {hasHours && (
           <span className={`firm-status ${open ? "is-open" : "is-closed"}`}>
             <span className="firm-status__dot" aria-hidden="true" />
@@ -142,18 +177,37 @@ export function FirmCard({
 
 export function FirmGrid({
   ids,
+  companies,
   variant = "row",
   distances,
+  maskPhone,
 }: {
-  ids: string[];
+  /** Bellek indeksinden çizilecek kimlikler (panel/örnek veri yolu). */
+  ids?: string[];
+  /** Sunucudan gelen satırlar (kamu listeleri) — tam tablo indirilmez. */
+  companies?: Company[];
   variant?: "row" | "featured";
   /** id → km; yalnız konumu bilinen firmalar için dolu. */
   distances?: Record<string, number>;
+  /** Kartlarda telefonu gizle (bkz. FirmCard `maskPhone`). */
+  maskPhone?: boolean;
 }) {
+  const items: Array<{ id?: string; company?: Company }> = companies
+    ? companies.map((company) => ({ company }))
+    : (ids ?? []).map((id) => ({ id }));
   return (
     <div className={variant === "featured" ? "firm-grid" : "firm-list"}>
-      {ids.map((id) => (
-        <FirmCard key={id} id={id} variant={variant} distanceKm={distances?.[id]} />
+      {items.map((item, index) => (
+        <FirmCard
+          key={item.company?.id ?? item.id ?? index}
+          id={item.id}
+          company={item.company}
+          variant={variant}
+          maskPhone={maskPhone}
+          distanceKm={
+            distances?.[item.company?.id ?? item.id ?? ""] ?? undefined
+          }
+        />
       ))}
     </div>
   );

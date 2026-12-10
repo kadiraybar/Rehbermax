@@ -15,8 +15,16 @@ const SITE = "https://firma5.netlify.app";
 
 type MockRoute = { rows: unknown[]; total?: number; status?: number; noRange?: boolean };
 
-/** Her isteğin signal taşıdığını da doğrular (timeout zorunlu). */
-function makeFetch(routes: Record<string, MockRoute>, log: string[] = []): typeof fetch {
+/**
+ * Her isteğin signal taşıdığını doğrular (timeout zorunlu). `Range` başlığına
+ * göre sayfa dilimler; `ranges` verilirse istenen aralıkları "tablo:aralık"
+ * biçiminde kaydeder (paralel isteklerde tabloya göre filtrelenebilsin).
+ */
+function makeFetch(
+  routes: Record<string, MockRoute>,
+  log: string[] = [],
+  ranges: string[] = [],
+): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     log.push(url);
@@ -27,10 +35,19 @@ function makeFetch(routes: Record<string, MockRoute>, log: string[] = []): typeo
     const r = routes[key];
     if (r.status && r.status >= 400) return new Response("boom", { status: r.status });
     const total = r.total ?? r.rows.length;
-    const range = r.rows.length === 0 ? `*/${total}` : `0-${r.rows.length - 1}/${total}`;
+    // Not: new Headers(...) kullanılmaz — test anahtarındaki Türkçe karakterler
+    // Authorization başlığı doğrulamasına takılır. Range düz nesneden okunur.
+    const rawHeaders = (init?.headers ?? {}) as Record<string, string>;
+    const requested = rawHeaders["Range"] ?? rawHeaders["range"];
+    const [startRaw, endRaw] = (requested ?? "").split("-");
+    const start = Number(startRaw) || 0;
+    if (requested) ranges.push(`${key.split("?")[0]}:${requested}`);
+    const pageRows = requested ? r.rows.slice(start, Number(endRaw) + 1) : r.rows;
+    const range =
+      pageRows.length === 0 ? `*/${total}` : `${start}-${start + pageRows.length - 1}/${total}`;
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (!r.noRange) headers["content-range"] = range;
-    return new Response(JSON.stringify(r.rows), { status: 200, headers });
+    return new Response(JSON.stringify(pageRows), { status: 200, headers });
   }) as typeof fetch;
 }
 
@@ -61,6 +78,12 @@ function companyRow(over: Partial<Record<string, unknown>>): Record<string, unkn
     updated_at: "2026-01-02T00:00:00Z",
     ...over,
   };
+}
+
+function companyRows(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, i) =>
+    companyRow({ id: `c-${i + 1}`, slug: `firma-${i + 1}`, name: `Firma ${i + 1}` }),
+  );
 }
 
 function baseRoutes(over: Record<string, MockRoute> = {}): Record<string, MockRoute> {
@@ -178,15 +201,78 @@ describe("fetchSeoData (mock)", () => {
   });
 });
 
+describe("selectRows sayfalama (1000 satır sınırı)", () => {
+  async function fetchWithCount(count: number) {
+    const log: string[] = [];
+    const ranges: string[] = [];
+    const data = await fetchSeoData({
+      baseUrl: BASE,
+      anonKey: KEY,
+      fetchImpl: makeFetch(baseRoutes({ companies: { rows: companyRows(count) } }), log, ranges),
+    });
+    return { data, log, ranges: ranges.filter((r) => r.startsWith("companies:")) };
+  }
+
+  it("999 kayıt tek istekte gelir", async () => {
+    const { data, log } = await fetchWithCount(999);
+    expect(data.companies).toHaveLength(999);
+    expect(log.filter((u) => u.includes("companies?"))).toHaveLength(1);
+  });
+
+  it("tam 1000 kayıt tek istekte gelir (sınır dahil)", async () => {
+    const { data, log } = await fetchWithCount(1000);
+    expect(data.companies).toHaveLength(1000);
+    expect(log.filter((u) => u.includes("companies?"))).toHaveLength(1);
+  });
+
+  it("1001 kayıt iki sayfada eksiksiz birleşir", async () => {
+    const { data, ranges } = await fetchWithCount(1001);
+    expect(data.companies).toHaveLength(1001);
+    expect(new Set(data.companies.map((c) => c.id)).size).toBe(1001);
+    expect(ranges).toEqual(["companies:0-999", "companies:1000-1999"]);
+  });
+
+  it("1068 kayıtta son sayfa eksik dolar; tüm kayıtlar yinelenmeden gelir", async () => {
+    const { data, ranges } = await fetchWithCount(1068);
+    expect(data.companies).toHaveLength(1068);
+    expect(new Set(data.companies.map((c) => c.slug)).size).toBe(1068);
+    expect(ranges).toEqual(["companies:0-999", "companies:1000-1999"]);
+  });
+
+  it("sayfalar arasında yinelenen kayıtları tekilleştirir", async () => {
+    const rows = [
+      companyRow({ id: "c-1", slug: "a" }),
+      companyRow({ id: "c-2", slug: "b" }),
+      companyRow({ id: "c-3", slug: "c" }),
+    ];
+    let calls = 0;
+    const fallback = makeFetch(baseRoutes({ companies: { rows: [] } }));
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes("companies?")) return fallback(input, init);
+      if (init?.signal == null) throw new Error("istekte signal yok — timeout eklenmemiş");
+      // Sunucu sırası kayması: ikinci sayfa "b" satırını tekrar döndürür.
+      const pageRows = calls++ === 0 ? rows.slice(0, 2) : rows.slice(1);
+      return new Response(JSON.stringify(pageRows), {
+        status: 200,
+        headers: { "content-type": "application/json", "content-range": `*/${rows.length}` },
+      });
+    }) as typeof fetch;
+
+    const data = await fetchSeoData({ baseUrl: BASE, anonKey: KEY, fetchImpl });
+    expect(data.companies.map((c) => c.slug)).toEqual(["a", "b", "c"]);
+  });
+});
+
 describe("buildSitemapPages", () => {
   it("firma/kategori/şehir/ilçe rotalarını gerçek veriden üretir", () => {
     const pages = buildSitemapPages(SITE, makeData());
     const routes = pages.map((p) => p.route);
 
-    // 6 sabit rota
+    // 7 sabit rota
     expect(routes).toContain("/");
     expect(routes).toContain("/firmalar");
     expect(routes).toContain("/iletisim");
+    expect(routes).toContain("/fiyatlar");
     expect(routes).toContain("/hakkimizda");
     expect(routes).toContain("/kvkk");
     expect(routes).toContain("/kullanim-kosullari");
@@ -195,8 +281,8 @@ describe("buildSitemapPages", () => {
     expect(routes).toContain("/sehir/afyonkarahisar");
     expect(routes).toContain("/sehir/afyonkarahisar/emirdag");
     expect(routes).toContain("/firma/oz-miras-kuyumculuk");
-    // 6 + 1 kategori + 1 şehir + 1 ilçe + 1 firma
-    expect(routes).toHaveLength(10);
+    // 7 + 1 kategori + 1 şehir + 1 ilçe + 1 firma
+    expect(routes).toHaveLength(11);
     // Her rota site-içi ve benzersiz
     expect(new Set(routes).size).toBe(routes.length);
     expect(routes.every((r) => r.startsWith("/"))).toBe(true);
@@ -253,13 +339,14 @@ describe("buildSitemapPages", () => {
     expect(xml.endsWith("\n")).toBe(true);
   });
 
-  it("boş Supabase verisiyle yalnız 6 sabit rota üretilir", () => {
+  it("boş Supabase verisiyle yalnız 7 sabit rota üretilir", () => {
     const routes = buildSitemapPages(
       SITE,
       makeData({ companies: [], categories: [], cities: [], districts: [] }),
     ).map((p) => p.route);
-    expect(routes).toHaveLength(6);
+    expect(routes).toHaveLength(7);
     expect(routes).toContain("/");
+    expect(routes).toContain("/fiyatlar");
     expect(routes).not.toContain("/firma/oz-miras-kuyumculuk");
   });
 });

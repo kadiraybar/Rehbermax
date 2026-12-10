@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { useBrand } from "./brand/useBrand";
+import { useTheme } from "./brand/useTheme";
 import { SiteLayout } from "./components/SiteLayout";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -20,6 +21,7 @@ const RehbermaxHomePage = lazy(() => import("./pages/RehbermaxHomePage"));
 const FirmsPage = lazy(() => import("./pages/FirmsPage"));
 const FirmDetailPage = lazy(() => import("./pages/FirmDetailPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage").then((m) => ({ default: m.ContactPage })));
+const PricingPage = lazy(() => import("./pages/PricingPage").then((m) => ({ default: m.PricingPage })));
 const BasvuruPage = lazy(() =>
   import("./pages/StaticPages").then((m) => ({ default: m.BasvuruPage })),
 );
@@ -65,6 +67,7 @@ const AdminEngagement = lazy(() => import("./admin/Engagement"));
 const AdminSettings = lazy(() => import("./admin/Settings"));
 const AdminAudit = lazy(() => import("./admin/Audit"));
 const AdminImport = lazy(() => import("./admin/Import"));
+const AdminBulkScan = lazy(() => import("./admin/BulkScanPanel"));
 
 // --- Temsilci paneli (lazy — yalnızca temsilci rolü erişir) ---
 const RepLayout = lazy(() =>
@@ -90,25 +93,44 @@ function HomeRoute() {
 
 /** Lazy bölüm yüklenirken gösterilen ortak bekleme görünümü */
 function PageFallback() {
-  return (
-    <div style={{ minHeight: "60vh", display: "grid", placeItems: "center", color: "var(--text-2)" }}>
-      Yükleniyor…
-    </div>
-  );
+  return <BrandLoader />;
 }
 
-/** Yetkili olmayan/partial açılışta çizilen yerel iskelet (panel verisi beklenmez). */
-function PublicSkeleton() {
+/** Marka logosuyla sessiz, erişilebilir yükleme görünümü. */
+function BrandLoader() {
+  const brand = useBrand();
+  const { theme } = useTheme();
+  const logo = brand.theme.logo;
+  const darkBrandSurface = brand.id === "rehbermax" && theme === "dark";
+  const logoSrc = logo
+    ? darkBrandSurface
+      ? logo.lockupDark ?? logo.lockup
+      : logo.lockup
+    : null;
+
   return (
-    <div className="boot-skeleton" role="status" aria-live="polite">
-      <span className="sr-only">İçerik yükleniyor…</span>
-      <div className="boot-skeleton__line boot-skeleton__line--title" />
-      <div className="boot-skeleton__line" />
-      <div className="boot-skeleton__line boot-skeleton__line--short" />
-      <div className="boot-skeleton__grid" aria-hidden="true">
-        <div className="boot-skeleton__card" />
-        <div className="boot-skeleton__card" />
-        <div className="boot-skeleton__card" />
+    <div
+      className={`brand-loader brand-loader--${brand.id}${darkBrandSurface ? " is-dark" : ""}`}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="sr-only">Sayfa hazırlanıyor</span>
+      <div className="brand-loader__content" aria-hidden="true">
+        {logoSrc ? (
+          <img
+            className="brand-loader__logo"
+            src={logoSrc}
+            alt=""
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
+        ) : (
+          <span className="brand-loader__name">{brand.name}</span>
+        )}
+        <span className="brand-loader__track">
+          <span className="brand-loader__bar" />
+        </span>
       </div>
     </div>
   );
@@ -145,32 +167,19 @@ function BootErrorCard({ message }: { message: string | null }) {
  */
 function PublicBoot({ children }: { children: ReactNode }) {
   const { publicReady, phase, bootError } = useAuth();
-  if (publicReady) return <>{children}</>;
+  if (publicReady) return <div className="brand-page-reveal">{children}</div>;
   if (phase === "error") return <BootErrorCard message={bootError} />;
-  return <PublicSkeleton />;
+  return <BrandLoader />;
 }
 
 /**
- * Supabase modunda panel açılış kapısı: oturum + panel anlık görüntüsü
- * bitmeden yönetim/temsilci rotaları çizilmez (boş liste parlaması / kısmi
- * veri önlenir). Demo modda phase zaten "ready" olduğundan kapı etkisizdir.
+ * Supabase modunda panel açılış kapısı profil/rol doğrulamasını bekler.
+ * Panel kabuğu bundan sonra görünür; RouteDataGate sayfa içeriğini gerekli
+ * veriler gelene kadar kapalı tutar. Demo modda phase zaten "ready".
  */
 function PanelBoot({ children }: { children: ReactNode }) {
   const { phase, bootError } = useAuth();
-  if (phase === "booting") {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
-          color: "var(--text-2)",
-        }}
-      >
-        Veri bağlantısı kuruluyor…
-      </div>
-    );
-  }
+  if (phase === "booting") return <BrandLoader />;
   if (phase === "error") return <BootErrorCard message={bootError} />;
   return <>{children}</>;
 }
@@ -205,6 +214,7 @@ export default function App() {
                 <Route path="sehir/:citySlug" element={<FirmsPage />} />
                 <Route path="sehir/:citySlug/:district" element={<FirmsPage />} />
                 <Route path="iletisim" element={<ContactPage />} />
+                <Route path="fiyatlar" element={<PricingPage />} />
                 <Route path="hakkimizda" element={<HakkindaPage />} />
                 <Route path="kvkk" element={<KvkkPage />} />
                 <Route path="kullanim-kosullari" element={<TermsPage />} />
@@ -224,6 +234,7 @@ export default function App() {
                 <Route path="kategoriler" element={<AdminCategories />} />
                 <Route path="sehirler" element={<AdminCities />} />
                 <Route path="ice-aktar" element={<AdminImport />} />
+                <Route path="toplu-tarama" element={<AdminBulkScan />} />
                 <Route path="temsilciler" element={<AdminReps />} />
                 <Route path="ekipler" element={<AdminTeams />} />
                 <Route path="ekipler/:teamId" element={<AdminTeamDetail />} />

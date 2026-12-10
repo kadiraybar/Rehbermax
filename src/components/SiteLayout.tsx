@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import { ArrowUpRight, Compass, MapPin, Menu, Search, X } from "lucide-react";
+import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowUpRight, Compass, Eye, LogOut, MapPin, Menu, Search, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useBrand } from "../brand/useBrand";
 import { useTheme } from "../brand/useTheme";
 import { ThemeToggle } from "./ThemeToggle";
 import { listCities } from "../lib/repo";
 
-/** Menüdeki iki bağlantı: kategoriler ana sayfada keşfedilir. */
+/** Menüdeki bağlantılar: kategoriler ana sayfada keşfedilir. */
 const NAV_ITEMS = [
   { to: "/firmalar", label: "Firmalar", end: true },
+  { to: "/fiyatlar", label: "Fiyatlar", end: false },
   { to: "/iletisim", label: "Neden Buradayız?", end: false },
 ] as const;
 
@@ -65,11 +66,12 @@ function BrandMark() {
  * ve sticky olduğu akış alanı kadar yer kaplar (içeriğin üzerine binmez).
  * Renkler markadan gelir (bkz. brand.ts), bağlantılar ortaktır.
  */
-function SiteHeader() {
-  const { user } = useAuth();
+export function SiteHeader({ representative = false }: { representative?: boolean }) {
+  const { user, logout } = useAuth();
   const brand = useBrand();
   const { theme } = useTheme();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const isRehbermax = brand.id === "rehbermax";
 
@@ -112,12 +114,21 @@ function SiteHeader() {
         "--hx-mark-to": brand.theme.markTo,
       } as CSSProperties);
 
-  const authLabel = user ? "Paneller" : "Giriş Yap";
+  const authPath = user ? (user.role === "temsilci" ? "/temsilci" : "/yonetim") : "/giris";
+  const authLabel = user
+    ? user.role === "temsilci"
+      ? "Temsilci Paneli"
+      : "Yönetim Paneli"
+    : "Giriş Yap";
 
   return (
-    <header className="site-header" style={brandStyle}>
+    <header className={`site-header${representative ? " site-header--representative" : ""}`} style={brandStyle}>
       <div className="site-header__shell">
-        <Link className="site-header__brand" to={brand.homePath} aria-label={`${brand.name} ana sayfa`}>
+        <Link
+          className="site-header__brand"
+          to={representative ? "/temsilci" : brand.homePath}
+          aria-label={representative ? "Temsilci ana sayfa" : `${brand.name} ana sayfa`}
+        >
           {brand.theme.logo ? (
             /* Tek kilit: lacivert yazı açık yüzeyde, açık ton koyu yüzeyde;
                işaretin limonu iki temada da aynı kalır. */
@@ -146,45 +157,77 @@ function SiteHeader() {
           )}
         </Link>
 
-        <nav className="site-header__nav" aria-label="Ana menü">
-          {NAV_ITEMS.map((item) => (
-            <NavLink key={item.to} className="site-header__link" to={item.to} end={item.end}>
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+        {!representative && (
+          <>
+            <nav className="site-header__nav" aria-label="Ana menü">
+              {NAV_ITEMS.map((item) => (
+                <NavLink key={item.to} className="site-header__link" to={item.to} end={item.end}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
 
-        <div className="site-header__actions">
-          <Link className="site-header__icon" to="/firmalar" aria-label="Firma arama">
-            <Search size={17} strokeWidth={2} aria-hidden="true" />
-          </Link>
-          <Link className="site-header__signin" to="/giris">
-            {authLabel}
-          </Link>
-          <Link className="site-header__cta" to="/iletisim">
-            Firma Ekle
-            <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
-          </Link>
-        </div>
+            <div className="site-header__actions">
+              <Link className="site-header__icon" to="/firmalar" aria-label="Firma arama">
+                <Search size={17} strokeWidth={2} aria-hidden="true" />
+              </Link>
+              <Link className="site-header__signin" to={authPath}>
+                {authLabel}
+              </Link>
+              <Link className="site-header__cta" to="/iletisim">
+                Firma Ekle
+                <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
+              </Link>
+            </div>
+          </>
+        )}
 
         <ThemeToggle className="site-header__theme" />
 
-        <button
-          type="button"
-          className="site-header__toggle"
-          aria-expanded={menuOpen}
-          aria-controls="site-menu"
-          aria-label={menuOpen ? "Menüyü kapat" : "Menüyü aç"}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? (
-            <X size={20} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <Menu size={20} strokeWidth={2} aria-hidden="true" />
-          )}
-        </button>
+        {user?.role === "temsilci" && (
+          <button
+            type="button"
+            className="site-header__icon site-header__rep-action site-header__rep-logout"
+            aria-label="Çıkış yap"
+            title="Çıkış yap"
+            onClick={() => {
+              logout();
+              navigate("/", { replace: true });
+            }}
+          >
+            <LogOut size={17} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        )}
 
-        {menuOpen && (
+        {representative && (
+          <Link
+            className="site-header__icon site-header__rep-action site-header__rep-site"
+            to="/"
+            aria-label="Siteyi gör"
+            title="Siteyi gör"
+          >
+            <Eye size={18} strokeWidth={1.9} aria-hidden="true" />
+          </Link>
+        )}
+
+        {!representative && (
+          <button
+            type="button"
+            className="site-header__toggle"
+            aria-expanded={menuOpen}
+            aria-controls="site-menu"
+            aria-label={menuOpen ? "Menüyü kapat" : "Menüyü aç"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? (
+              <X size={20} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Menu size={20} strokeWidth={2} aria-hidden="true" />
+            )}
+          </button>
+        )}
+
+        {!representative && menuOpen && (
           <div className="site-header__sheet" id="site-menu">
             <nav className="site-header__sheet-nav" aria-label="Ana menü">
               {NAV_ITEMS.map((item) => (
@@ -200,7 +243,7 @@ function SiteHeader() {
               ))}
             </nav>
             <div className="site-header__sheet-actions">
-              <Link className="site-header__signin" to="/giris" onClick={() => setMenuOpen(false)}>
+              <Link className="site-header__signin" to={authPath} onClick={() => setMenuOpen(false)}>
                 {authLabel}
               </Link>
               <Link className="site-header__cta" to="/iletisim" onClick={() => setMenuOpen(false)}>
@@ -258,6 +301,7 @@ function SiteFooter() {
               </Link>
             ))}
             <Link to="/hakkimizda">Hakkımızda</Link>
+            <Link to="/fiyatlar">Fiyatlar</Link>
             <Link to="/iletisim">İletişim</Link>
           </div>
         </nav>

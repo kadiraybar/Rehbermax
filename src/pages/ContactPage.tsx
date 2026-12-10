@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  Globe2,
   Inbox,
   Layers,
   Mail,
@@ -28,13 +29,13 @@ import {
   getSettings,
   listCategories,
   listCities,
-  listCompanies,
 } from "../lib/repo";
 import { submitWebLead } from "../lib/dataSource";
 import { findCityByName } from "../lib/location";
 import { formatTRY } from "../lib/format";
 import { membershipPackages, type PackageKey } from "../lib/packages";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { useCatalogStats, useShowcaseCompanies } from "../lib/useCatalog";
 import { useBrand } from "../brand/useBrand";
 import "./contact.css";
 
@@ -109,7 +110,7 @@ const FAQS = [
   },
   {
     q: "Üyelik paketlerinin farkı ne?",
-    a: "Her iki pakette de firmanız rehberde listelenir. Öne Çıkan Paket ayrıca ana sayfadaki Öne Çıkanlar bölümünde gösterilir.",
+    a: "Tüm paketlerde firmanız rehberde listelenir. Öne Çıkan Paket ana sayfadaki Öne Çıkanlar bölümünde gösterilir; Web Sitesi Paketi buna ek olarak işletmenize özel bir web sitesi sunar.",
   },
   {
     q: "Formu doldurunca ödeme alınıyor mu?",
@@ -125,16 +126,18 @@ export function ContactPage() {
   const brand = useBrand();
   const categories = listCategories();
   const cities = listCities();
-  const companies = listCompanies();
+  /*
+   * Kamu verisi dilimli: tüm firma tablosu indirilmez. İstatistik (toplam ve
+   * kategori sayaçları) tek istek; vitrin için en fazla 5 firma satırı.
+   */
+  const { stats } = useCatalogStats();
+  const proofFirms = useShowcaseCompanies(5);
+  const companyTotal = stats?.total ?? 0;
   const packages = membershipPackages(getSettings());
-  const proofFirms = companies.slice(0, 5);
   const districtCount = new Set(cities.flatMap((city) => city.districts)).size;
   /* Hero altı şerit: yalnız firması olan kategoriler, en kalabalıktan başlar. */
   const marqueeCategories = (() => {
-    const counts = new Map<string, number>();
-    for (const company of companies) {
-      counts.set(company.categoryId, (counts.get(company.categoryId) ?? 0) + 1);
-    }
+    const counts = new Map<string, number>(Object.entries(stats?.byCategory ?? {}));
     return [...categories]
       .filter((category) => (counts.get(category.id) ?? 0) > 0)
       .sort(
@@ -273,7 +276,7 @@ export function ContactPage() {
                   ))}
                 </div>
                 <div className="ct-proof__count">
-                  <strong>{companies.length}+</strong>
+                  <strong>{companyTotal}+</strong>
                   <span>kayıtlı firma</span>
                 </div>
               </div>
@@ -304,7 +307,7 @@ export function ContactPage() {
                     <span className="ct-dash__stat-icon">
                       <CheckCircle2 size={16} strokeWidth={2.2} />
                     </span>
-                    <strong>{companies.length}</strong>
+                    <strong>{companyTotal}</strong>
                     <span className="ct-dash__stat-label">Kayıtlı Firma</span>
                   </div>
                   <div className="ct-dash__stat">
@@ -622,50 +625,55 @@ export function ContactPage() {
               <span className="ct-eyebrow">PAKETLER</span>
               <h2 className="ct-h2">Firma üyelik paketleri</h2>
               <p className="ct-sub">
-                Her iki pakette de firmanız rehberde listelenir. Öne Çıkan Paket ek görünürlük
-                sağlar.
+                Üç paketin tamamında firmanız rehberde listelenir. Öne Çıkan Paket ek
+                görünürlük, Web Sitesi Paketi işletmenize özel site sunar.
               </p>
             </div>
 
-            <div className="ct-grid-2">
-              <article className="ct-card ct-card--package">
-                <div className="ct-card__head">
-                  <span className="ct-icon ct-icon--blue">
-                    <Compass size={19} strokeWidth={1.9} aria-hidden="true" />
-                  </span>
-                  <h3>Normal Paket</h3>
-                </div>
-                <div className="ct-price">
-                  1.000 <span>TL</span>
-                </div>
-                <p>
-                  İşletmeniz {brand.name} rehberinde listelenir; ziyaretçiler firma profilinizi ve iletişim
-                  bilgilerinizi görüntüleyebilir.
-                </p>
-                <a className="ct-btn ct-btn--ghost ct-btn--block" href="#basvuru">
-                  Bu paketle başvur
-                </a>
-              </article>
-
-              <article className="ct-card ct-card--package ct-card--featured">
-                <div className="ct-card__head">
-                  <span className="ct-icon ct-icon--blue">
-                    <Sparkles size={19} strokeWidth={1.9} aria-hidden="true" />
-                  </span>
-                  <h3>Öne Çıkan Paket</h3>
-                  <span className="ct-tag">Öne çıkan</span>
-                </div>
-                <div className="ct-price">
-                  2.000 <span>TL</span>
-                </div>
-                <p>
-                  Normal Paket kapsamına ek olarak işletmeniz, ana sayfadaki Öne Çıkanlar
-                  bölümünde gösterilir.
-                </p>
-                <a className="ct-btn ct-btn--primary ct-btn--block" href="#basvuru">
-                  Bu paketle başvur
-                </a>
-              </article>
+            <div className="ct-grid-3">
+              {packages.map((p) => {
+                const Icon = p.key === "normal" ? Compass : p.key === "featured" ? Sparkles : Globe2;
+                return (
+                  <article
+                    key={p.key}
+                    className={[
+                      "ct-card",
+                      "ct-card--package",
+                      p.key === "featured" ? "ct-card--featured" : "",
+                      p.key === "web" ? "ct-card--web" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <div className="ct-card__head">
+                      <span className="ct-icon ct-icon--blue">
+                        <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
+                      </span>
+                      <h3>{p.label}</h3>
+                      {p.key === "featured" && <span className="ct-tag">Öne çıkan</span>}
+                      {p.key === "web" && <span className="ct-tag">Web sitesi dahil</span>}
+                    </div>
+                    <div className="ct-price">
+                      {formatTRY(p.amount)}
+                      <span> / yıl</span>
+                    </div>
+                    <ul className="ct-feats">
+                      {p.features.map((feature) => (
+                        <li key={feature}>
+                          <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <a
+                      className={`ct-btn ${p.key === "normal" ? "ct-btn--ghost" : "ct-btn--primary"} ct-btn--block`}
+                      href="#basvuru"
+                    >
+                      Bu paketle başvur
+                    </a>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -723,7 +731,7 @@ export function ContactPage() {
         <section className="ct-stats" aria-label="Rehberdeki güncel sayılar">
           <div className="ct-wrap ct-stats__grid">
             <div className="ct-stat">
-              <strong>{companies.length}</strong>
+              <strong>{companyTotal}</strong>
               <span>Rehberdeki firma</span>
             </div>
             <div className="ct-stat">

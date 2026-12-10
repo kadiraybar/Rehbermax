@@ -31,12 +31,13 @@ import { searchScore } from "./search";
 import { uid, nowISO, log } from "./engine";
 import * as engine from "./engine";
 import { isSupabaseConfigured, supabase } from "./supabase";
-import { bindSyncBridge, emptyDB, flushNow, loadSnapshot, scheduleSync } from "./dataSource";
+import { bindSyncBridge, companyFromRow, emptyDB, flushNow, leadFromRow, loadSnapshot, PANEL_CORE_TABLES, QUERY_TIMEOUT_MS, scheduleSync, snapshotTables } from "./dataSource";
 import { scheduleSeoRebuild, companySeoSnapshot, seoRelevantChange } from "./seoRebuild";
 import { normalizeCoordinates } from "./coordinates";
-import { isValidPackageAmount, packageAmount } from "./packages";
+import { isValidPackageAmount, packageAmount, type PackageKey } from "./packages";
 import { ENGAGEMENT_DEFAULTS, applyEngagementToDB } from "./engagement";
 import { normalizeServices } from "./companyContent";
+import { bindLocalCatalogProvider, invalidateCatalogCache } from "./catalog";
 
 /**
  * VERİ KAYNAĞI KATMANI
@@ -63,6 +64,25 @@ let storageAvailable = true;
    Fark (diff) tabanı: sunucuda son bilinen durum; hydrate sonrasında
    setBaseline ile güncellenir (auth/App akışları dataSource.setSnapshotThrough). */
 let lastSyncBaseline: DB | null = null;
+
+/*
+ * Aşama 3 — snapshot'ta TAM YÜKLÜ tablolar. Kısmi yükleme (`ensureTables`)
+ * yalnız eksik olanları getirir; flush farkı ve canlı güncelleme bu kümeyle
+ * tutarlı kaldığı için (cache ↔ baseline aynı tablolar) eksik tablo asla
+ * "hepsi silinmiş" gibi diff'lenemez. Demo modda hep tam yerel DB vardır.
+ */
+let loadedTables = new Set<string>();
+
+/*
+ * Kamu katalog katmanı, Supabase yokken (demo mod) aynı yerel veriden
+ * yanıt verir. Bağlantı burada kurulur; catalog modülü repo'yu import etmez.
+ * Fonksiyon bildirimleri hoisted olduğu için bu çağrı güvenlidir.
+ */
+bindLocalCatalogProvider({
+  listCompanies: (filter) => listCompanies(filter),
+  getCompanyBySlug: (slug) => getCompanyBySlug(slug),
+  districtCountsByCity: (cityId) => districtCountsByCity(cityId),
+});
 
 bindSyncBridge({
   isConfigured: () => isSupabaseConfigured,
@@ -109,6 +129,9 @@ export function getDB(): DB {
 
 export function persist(): void {
   repoVersion++;
+  // Kamu katalog önbelleği (liste/arama/detay/vitrin) yazımdan sonra bayat
+  // kalmasın: bir sonraki okuma sunucudan tazelenir.
+  invalidateCatalogCache();
   if (!cache) return;
   if (isSupabaseConfigured) {
     scheduleSync();
@@ -137,18 +160,167 @@ export function resetDB(): void {
 export function setDB(db: DB): void {
   cache = db;
   companyIndexCache = null;
+  invalidateCatalogCache();
 }
 
 /**
  * Supabase anlık görüntüsünü devreye alır (App/auth hydrate akışı kullanır):
  * cache'i değiştirir VE fark-senkronun taban (baseline) durumunu günceller —
  * aksi halde ilk flush tüm tabloları yeniden upsert etmeye kalkardı.
+ *
+ * `loaded` verilirse yüklü tablo kümesi O listedir (anon boot); verilmezse
+ * tam oturum görüntüsü varsayılır (refreshFromServer).
  */
-export function applySnapshot(db: DB): void {
+export function applySnapshot(db: DB, loaded?: readonly string[]): void {
   cache = db;
   companyIndexCache = null;
+  invalidateCatalogCache();
   lastSyncBaseline = JSON.parse(JSON.stringify(db)) as DB;
   lastSyncBaseline.audit = [];
+  loadedTables = new Set(
+    loaded ?? [...snapshotTables(true, "session"), "audit_log"],
+  );
+}
+
+/** Tablo adı → DB alanı (kısmi uygulama eşlemesi; loadSnapshot deseniyle aynı). */
+const TABLE_FIELD: Record<string, keyof DB> = {
+  categories: "categories",
+  cities: "cities",
+  city_districts: "cities", // ilçeler cities[].districts alanındadır
+  companies: "companies",
+  sales_reps: "reps",
+  teams: "teams",
+  leads: "leads",
+  lead_visits: "visits",
+  sales: "sales",
+  payments: "payments",
+  memberships: "memberships",
+  commissions: "commissions",
+  commission_payouts: "commissionPayouts",
+  referrals: "referrals",
+  app_settings: "settings",
+  rep_applications: "repApplications",
+  team_commissions: "teamCommissions",
+  team_commission_payouts: "teamCommissionPayouts",
+  team_join_applications: "teamJoinApplications",
+  teams_overview: "teamOverviews",
+  company_engagement_counters: "engagementCounters",
+  company_engagement_notifications: "engagementNotifications",
+  audit_log: "audit",
+};
+
+/** cities + city_districts TEK alan oluşturur: biri eksikse birlikte okunur. */
+const TABLE_SIBLINGS: Record<string, readonly string[]> = {
+  cities: ["cities", "city_districts"],
+  city_districts: ["cities", "city_districts"],
+};
+
+function afterPartialApply(): void {
+  repoVersion++;
+  companyIndexCache = null;
+  invalidateCatalogCache();
+}
+
+/**
+ * KISMİ uygulama (rota girişinde `ensureTables`): yalnız verilen tabloların
+ * alanları cache'e VE baseline'a yazılır — diğer tablolara dokunulmaz.
+ *
+ * cache ↔ baseline her tablo için birlikte güncellenir (flush farkı bu
+ * eşitliğe güvenir): bir tablo ya ikisinde de yüklüdür ya da ikisinde de
+ * boştur; aksi halde syncSnapshot eksik tabloyu "hepsi silinmiş" gibi
+ * yorumlayıp sunucuda veri silerdi.
+ */
+export function applySnapshotPartial(db: DB, tables: readonly string[]): void {
+  const target = cache ?? (cache = emptyDB());
+  if (!lastSyncBaseline) lastSyncBaseline = emptyDB();
+  /*
+   * baseline, cache'ten AYRI nesneler olmalıdır: aynı referans paylaşılırsa
+   * yerel bir mutasyon baseline'i de değiştirir ve fark (diff) sıfır
+   * görünür — değişiklik sunucuya hiç yazılmaz (sessiz veri kaybı).
+   */
+  const cloned = JSON.parse(JSON.stringify(db)) as DB;
+  for (const t of tables) {
+    const field = TABLE_FIELD[t];
+    if (!field) continue;
+    (target as unknown as Record<string, unknown>)[field] = (db as unknown as Record<string, unknown>)[field];
+    // Denetim istemciden yazılamaz (0002): baseline'da hep boş kalır.
+    (lastSyncBaseline as unknown as Record<string, unknown>)[field] =
+      field === "audit" ? [] : (cloned as unknown as Record<string, unknown>)[field];
+    loadedTables.add(t);
+  }
+  afterPartialApply();
+}
+
+/**
+ * Oturum/rol değişimi: cache'i PANEL ÇEKİRDEĞİyle yeniden kurar.
+ * Çekirdek dışı TÜM tablolar boşaltılır ve yüklü kümesinden düşer —
+ * eski rolün RLS filtresiyle dolu satırlar (ör. terfi sonrası bayat
+ * satış listesi) yeni rolde görünmez; rota girişinde yeniden okunur.
+ * Çekirdek katalog (rol bağımsız) varsa korunur; `fetched` alanlar tazedir.
+ */
+export function applyCoreSnapshot(db: DB, fetched: readonly string[]): void {
+  const prev = cache ?? emptyDB();
+  const next = emptyDB();
+  const loaded = new Set<string>();
+  for (const t of PANEL_CORE_TABLES) {
+    const field = TABLE_FIELD[t];
+    if (!field) continue;
+    if (fetched.includes(t)) {
+      (next as unknown as Record<string, unknown>)[field] = (db as unknown as Record<string, unknown>)[field];
+      loaded.add(t);
+    } else if (loadedTables.has(t)) {
+      (next as unknown as Record<string, unknown>)[field] = (prev as unknown as Record<string, unknown>)[field];
+      loaded.add(t);
+    }
+  }
+  cache = next;
+  loadedTables = loaded;
+  lastSyncBaseline = JSON.parse(JSON.stringify(next)) as DB;
+  lastSyncBaseline.audit = [];
+  afterPartialApply();
+}
+
+/**
+ * Verilen tabloların (birim kuralıyla) henüz yüklü olmayanları.
+ * Demo modda boş döner — yerel DB zaten tamdır.
+ */
+export function missingTables(tables: readonly string[]): string[] {
+  if (!isSupabaseConfigured) return [];
+  const missing = new Set<string>();
+  for (const t of tables) {
+    const unit = TABLE_SIBLINGS[t] ?? [t];
+    if (unit.some((s) => !loadedTables.has(s))) for (const s of unit) missing.add(s);
+  }
+  return [...missing];
+}
+
+/** Aynı tablo kümesi için eşzamanlı çağrılar tek turda birleşir. */
+const ensureInflight = new Map<string, Promise<void>>();
+
+/**
+ * Rota girişinde eksik tabloları getirir (Aşama 3).
+ *
+ * Sıra: önce bekleyen yerel yazım flush edilir — aksi halde çekilen sunucu
+ * gerçeği, henüz yazılmamış yerel satırı ezer ve o değişiklik hiçbir yere
+ * yazılmaz. Sonra yalnız eksik tablolar okunur ve kısmi uygulanır.
+ * Hata yukarı taşınır (rota kapısı "Tekrar dene" gösterir).
+ */
+export async function ensureTables(tables: readonly string[]): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const missing = missingTables(tables);
+  if (!missing.length) return;
+  const key = [...missing].sort().join(",");
+  const existing = ensureInflight.get(key);
+  if (existing) return existing;
+  const flight = (async () => {
+    await flushNow();
+    const { db, tables: got } = await loadSnapshot({ tables: missing });
+    applySnapshotPartial(db, got);
+  })().finally(() => {
+    ensureInflight.delete(key);
+  });
+  ensureInflight.set(key, flight);
+  return flight;
 }
 
 /* ============ YETKİ KONTROLLERİ ============ */
@@ -580,6 +752,212 @@ export async function setCompanyPublished(
 export async function refreshPublishSnapshot(): Promise<void> {
   if (!isSupabaseConfigured) return;
   await refreshFromServer();
+}
+
+/* ============ CANLI GÜNCELLEME — KISMI (INCREMENTAL) UYGULAMA ============ */
+
+/**
+ * Canlı güncelleme için KISMI uygulama: yalnız değişen/eklenen/silinen
+ * firma ve aday satırlarını belleğe işler.
+ *
+ * Neden `applySnapshot` değil: tam snapshot (~13 MB) + `JSON.parse(JSON.stringify)`
+ * klonu her değişiklikte paneli kilitleyordu. Bu yol toplam boyuttan bağımsız,
+ * yalnız değişen satırlar kadar iş yapar.
+ *
+ * GÜVENLİK: salt bellek içi güncellemedir — sunucuya yazım yapmaz, RLS'i
+ * bypass etmez; satırlar yine sunucudan (admin RLS kapsamı) okunur.
+ * `lastSyncBaseline` da aynı satırlarla güncellenir; aksi halde bir sonraki
+ * fark-yazımı (syncSnapshot) bu satırları gereksiz yeniden upsert ederdi.
+ */
+export function applyRemoteChanges(patch: {
+  companies?: { upsert?: Company[]; removeIds?: string[] };
+  leads?: { upsert?: Lead[]; removeIds?: string[] };
+}): void {
+  if (!cache) return;
+  let touched = false;
+
+  const merge = <T extends { id: string }>(
+    rows: T[],
+    upsert: T[] | undefined,
+    removeIds: string[] | undefined,
+  ): T[] => {
+    let next = rows;
+    if (removeIds?.length) {
+      const drop = new Set(removeIds);
+      next = next.filter((r) => !drop.has(r.id));
+    }
+    if (upsert?.length) {
+      const byId = new Map(next.map((r) => [r.id, r]));
+      for (const row of upsert) {
+        const existing = byId.get(row.id);
+        if (existing) Object.assign(existing, row);
+        else next = [...next, row];
+      }
+    }
+    return next;
+  };
+
+  if (patch.companies && (patch.companies.upsert?.length || patch.companies.removeIds?.length)) {
+    cache.companies = merge(cache.companies, patch.companies.upsert, patch.companies.removeIds);
+    if (lastSyncBaseline)
+      lastSyncBaseline.companies = merge(
+        lastSyncBaseline.companies,
+        patch.companies.upsert,
+        patch.companies.removeIds,
+      );
+    touched = true;
+  }
+  if (patch.leads && (patch.leads.upsert?.length || patch.leads.removeIds?.length)) {
+    cache.leads = merge(cache.leads, patch.leads.upsert, patch.leads.removeIds);
+    if (lastSyncBaseline)
+      lastSyncBaseline.leads = merge(
+        lastSyncBaseline.leads,
+        patch.leads.upsert,
+        patch.leads.removeIds,
+      );
+    touched = true;
+  }
+
+  if (!touched) return;
+  repoVersion++;
+  companyIndexCache = null;
+  invalidateCatalogCache();
+}
+
+/** Yerel `updated_at` maksimumu — ilk tarama bayat su damgasının başlangıcı. */
+export function localMaxUpdatedAt(table: "companies" | "leads"): string | null {
+  if (!cache) return null;
+  let max: string | null = null;
+  for (const row of table === "companies" ? cache.companies : cache.leads) {
+    const at = row.updatedAt;
+    if (at && (!max || at > max)) max = at;
+  }
+  return max;
+}
+
+/**
+ * Değişiklik taraması: `updated_at > son` olan satırlar (yeni + güncellenen).
+ * PostgREST 1.000 satır sınırına takılmamak için sayfalı.
+ */
+export async function fetchRowsSince(
+  table: "companies" | "leads",
+  since: string | null,
+): Promise<Record<string, unknown>[]> {
+  if (!supabase) return [];
+  const rows: Record<string, unknown>[] = [];
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    let query = supabase
+      .from(table)
+      .select("*")
+      .order("updated_at", { ascending: true })
+      .range(from, from + page - 1)
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+    if (since) query = query.gt("updated_at", since);
+    const { data, error } = await query;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...((data ?? []) as Record<string, unknown>[]));
+    if ((data ?? []).length < page) break;
+  }
+  return rows;
+}
+
+/** Silinen kayıt tespiti için sunucudaki tüm id'ler (sayfalı, yalnız id kolonu). */
+export async function fetchAllIds(table: "companies" | "leads"): Promise<Set<string>> {
+  if (!supabase) return new Set();
+  const ids = new Set<string>();
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("id")
+      .range(from, from + page - 1)
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+    if (error) throw new Error(`${table}: ${error.message}`);
+    for (const row of (data ?? []) as { id: string }[]) ids.add(row.id);
+    if ((data ?? []).length < page) break;
+  }
+  return ids;
+}
+
+/**
+ * Panel canlı yoklaması için ucuz imza: satır sayısı + en yeni `updated_at`.
+ * 13K+ firmayı indirmeyi gerektirmez ve PostgREST'in 1.000 satır sınırına
+ * takılmaz (yalnız özet sorulur). Değişiklik varsa tarama başlar.
+ */
+export async function fetchTableSignature(
+  table: "companies" | "leads",
+): Promise<{ count: number; maxUpdatedAt: string | null }> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const [countOut, maxOut] = await Promise.all([
+    supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS)),
+    supabase
+      .from(table)
+      .select("updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS)),
+  ]);
+  if (countOut.error) throw new Error(`${table}: ${countOut.error.message}`);
+  if (maxOut.error) throw new Error(`${table}: ${maxOut.error.message}`);
+  const top = (maxOut.data ?? [{ updated_at: null }])[0] as { updated_at: string | null };
+  return { count: countOut.count ?? 0, maxUpdatedAt: top.updated_at };
+}
+
+/**
+ * Değişiklikleri KISMEN uygular: yeni/güncellenen satırlar `updated_at`
+ * taramasıyla, silinenler yalnız sayı azaldığında id farkıyla bulunur.
+ * Tam snapshot indirilmez; değişiklik yoksa hiçbir şey yazılmaz.
+ *
+ * `since`: bir önceki turdan kalan bayat su damgası (sunucu saatiyle).
+ * Dönen değer bir sonraki turun damgasıdır. Saat kaymasına karşı ilk tur
+ * `localMaxUpdatedAt - SAFETY` ile başlar; damga her turda SUNUCUnun
+ * `max(updated_at)` değeriyle tazelenir (istemci saati kullanılmaz).
+ */
+export async function syncTableIncrementally(
+  table: "companies" | "leads",
+  since: string | null,
+): Promise<{ changed: boolean; watermark: string | null }> {
+  const db = getDB();
+  const changed = await fetchRowsSince(table, since);
+  const isCompany = table === "companies";
+
+  // Silme tespiti: yalnız imza (sayı) azaldıysa id farkı alınır —
+  // değişiklik yokken tam id listesi çekilmez.
+  let removeIds: string[] | undefined;
+  const sig = await fetchTableSignature(table);
+  const localCount = table === "companies" ? db.companies.length : db.leads.length;
+  if (sig.count < localCount) {
+    const serverIds = await fetchAllIds(table);
+    const localIds = (table === "companies" ? db.companies : db.leads).map((r) => r.id);
+    removeIds = localIds.filter((id) => !serverIds.has(id));
+  }
+
+  if (changed.length || removeIds?.length) {
+    if (isCompany) {
+      applyRemoteChanges({
+        companies: { upsert: changed.map(companyFromRow), removeIds },
+      });
+    } else {
+      applyRemoteChanges({ leads: { upsert: changed.map(leadFromRow), removeIds } });
+    }
+  }
+  return { changed: Boolean(changed.length || removeIds?.length), watermark: sig.maxUpdatedAt };
+}
+
+/** İlk tarama için yerel damganın geri çekilmesi (istemci/sunucu saati farkı payı). */
+export const WATERMARK_SAFETY_MS = 120_000;
+
+/** `localMaxUpdatedAt`'ı su damgasına çevirir (ilk tur). */
+export function initialWatermark(table: "companies" | "leads"): string | null {
+  const at = localMaxUpdatedAt(table);
+  if (!at) return null;
+  const t = Date.parse(at);
+  if (!Number.isNaN(t)) return new Date(t - WATERMARK_SAFETY_MS).toISOString();
+  return at;
 }
 
 /* ============ ARŞİVLEME / KALICI SİLME ============ */
@@ -1022,7 +1400,15 @@ export function listVisits(leadId: string): LeadVisit[] {
 export function createLead(
   data: Pick<
     Lead,
-    "companyName" | "categoryId" | "cityId" | "district" | "phone" | "email" | "socials" | "note"
+    | "companyName"
+    | "categoryId"
+    | "cityId"
+    | "district"
+    | "phone"
+    | "email"
+    | "socials"
+    | "note"
+    | "packageKey"
   > & { address?: string; latitude?: number; longitude?: number; hours?: Lead["hours"] },
   actor: Actor,
 ): Lead {
@@ -1057,6 +1443,7 @@ export function createLead(
     address: data.address?.trim() || undefined,
     ...(normalizedDraftCoordinates(data) ?? {}),
     ...(hasHours && hours ? { hours } : {}),
+    packageKey: data.packageKey,
     note: data.note.trim(),
     status: "yeni",
     visitCount: 0,
@@ -1084,7 +1471,7 @@ export function createPublicLead(
     district?: string;
     phone: string;
     note?: string;
-    packageKey?: "normal" | "featured";
+    packageKey?: PackageKey;
   },
 ): Lead {
   const companyName = data.companyName.trim();
@@ -1094,7 +1481,8 @@ export function createPublicLead(
   if (
     data.packageKey !== undefined &&
     data.packageKey !== "normal" &&
-    data.packageKey !== "featured"
+    data.packageKey !== "featured" &&
+    data.packageKey !== "web"
   ) {
     throw new Error("Geçersiz paket seçimi.");
   }
@@ -1329,7 +1717,7 @@ export interface LeadPatch {
   address?: string;
   latitude?: number;
   longitude?: number;
-  packageKey?: "normal" | "featured";
+  packageKey?: PackageKey;
   note?: string;
 }
 
@@ -1369,7 +1757,12 @@ export function updateLead(leadId: string, patch: LeadPatch, actor: Actor): Lead
   }
   if (patch.address !== undefined) lead.address = patch.address.trim() || undefined;
   if (patch.packageKey !== undefined) {
-    if (patch.packageKey !== "normal" && patch.packageKey !== "featured") throw new Error("Geçersiz paket seçimi.");
+    if (
+      patch.packageKey !== "normal" &&
+      patch.packageKey !== "featured" &&
+      patch.packageKey !== "web"
+    )
+      throw new Error("Geçersiz paket seçimi.");
     lead.packageKey = patch.packageKey;
   }
   if ("latitude" in patch || "longitude" in patch) {
@@ -1446,6 +1839,8 @@ export async function convertLead(
         repId: company.repId ?? null,
         // Paket seçimi satış tutarını belirler (temsilci fiyat giremez).
         ...(lead.packageKey ? { amount: packageAmount(db.settings, lead.packageKey) } : {}),
+        // Paket anahtarı satış kaydında da saklanır (0025).
+        ...(lead.packageKey ? { packageKey: lead.packageKey } : {}),
       },
       actor,
       saleId,
@@ -1788,6 +2183,7 @@ export function createSale(
     repId?: string | null;
     referralCode?: string;
     amount?: number;
+    packageKey?: PackageKey;
     renewalForMembershipId?: string;
   },
   actor: Actor,
@@ -1814,6 +2210,20 @@ export function createSale(
   if (data.amount !== undefined && !isValidPackageAmount(data.amount, db.settings)) {
     throw new Error("Satış tutarı paket seçeneklerinden biri olmalıdır.");
   }
+  if (
+    data.packageKey !== undefined &&
+    data.packageKey !== "normal" &&
+    data.packageKey !== "featured" &&
+    data.packageKey !== "web"
+  ) {
+    throw new Error("Geçersiz paket seçimi.");
+  }
+
+  // Tutar elle verilmediyse paket seçiminden türetilir; paket yoksa eski
+  // davranış (Normal paket fiyatı) korunur.
+  const amount =
+    data.amount ??
+    (data.packageKey ? packageAmount(db.settings, data.packageKey) : db.settings.membershipPrice);
 
   const sale: Sale = {
     id: internalId ?? uid(),
@@ -1821,7 +2231,8 @@ export function createSale(
     companyId,
     channel: data.channel,
     referralCode: data.referralCode?.trim() || undefined,
-    amount: data.amount ?? db.settings.membershipPrice,
+    amount,
+    packageKey: data.packageKey ?? null,
     status: "potansiyel",
     createdAt: nowISO(),
     renewalForMembershipId: data.renewalForMembershipId,
@@ -2641,6 +3052,8 @@ export function updateSettings(
     Pick<
       Settings,
       | "membershipPrice"
+      | "featuredPrice"
+      | "webPrice"
       | "repCommission"
       | "referralReward"
       | "renewalCommission"

@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   ANON_PUBLIC_TABLES,
   ENGAGEMENT_TABLES,
+  assertRepTeamRefs,
   categoryFromRow,
   categoryToRow,
   citiesFromRows,
   companyFromRow,
   companyToRow,
   emptyDB,
+  hoursFromValue,
   leadFromRow,
   leadToRow,
   paymentFromRow,
@@ -234,6 +236,26 @@ describe("dataSource satır dönüşümleri", () => {
     expect(back.hours).toEqual({ weekday: "", saturday: "", sunday: "" });
   });
 
+  it("companyFromRow: boş hours nesnesini üç boş alana normalize eder", () => {
+    const back = companyFromRow({ id: "c-empty-hours", name: "X", slug: "x", hours: {} });
+    expect(back.hours).toEqual({ weekday: "", saturday: "", sunday: "" });
+  });
+
+  it("companyFromRow: kısmi hours nesnesinde eksik günleri boş metin yapar", () => {
+    const back = companyFromRow({
+      id: "c-partial-hours",
+      name: "X",
+      slug: "x",
+      hours: { weekday: "09:00 - 18:00" },
+    });
+    expect(back.hours).toEqual({ weekday: "09:00 - 18:00", saturday: "", sunday: "" });
+  });
+
+  it("hoursFromValue: geçerli saat verisini değiştirmeden korur", () => {
+    const hours = { weekday: "08:00 - 19:00", saturday: "Kapalı", sunday: "09:00 - 14:00" };
+    expect(hoursFromValue(hours)).toEqual(hours);
+  });
+
   it("lead status/source güvenli parçalama", () => {
     const l = leadFromRow({
       id: "l1",
@@ -361,6 +383,8 @@ describe("dataSource satır dönüşümleri", () => {
       companyId: "co1",
       channel: "dogrudan",
       amount: 500,
+      // 0025: paket anahtarı yoksa null saklanır (eski satışlar değişmez).
+      packageKey: null,
       status: "potansiyel",
       createdAt: "2026-01-01T00:00:00.000Z",
     };
@@ -421,5 +445,39 @@ describe("categoryToRow", () => {
   it("roundtrip", () => {
     const cat = { id: "k1", name: "KAFE", slug: "kafe", icon: "☕" };
     expect(categoryFromRow(categoryToRow(cat) as Record<string, unknown>)).toEqual(cat);
+  });
+});
+
+describe("assertRepTeamRefs — bayat baseline FK koruması", () => {
+  const teams = [{ id: "t-ok", name: "Winner", leaderRepId: "r1", createdAt: "2026-01-01T00:00:00Z" }];
+  const rep = (teamId: string | null) => ({
+    id: "r1",
+    name: "Ayşe Yılmaz",
+    team_id: teamId,
+    created_at: "2026-01-01T00:00:00Z",
+  });
+
+  it("geçerli null takım senaryosu hata üretmez", () => {
+    expect(() => assertRepTeamRefs([rep(null)], teams)).not.toThrow();
+  });
+
+  it("local.teams içinde bulunan referans hata üretmez", () => {
+    expect(() => assertRepTeamRefs([rep("t-ok")], teams)).not.toThrow();
+  });
+
+  it("silinmiş takım referansı senkronu durdurur ve temsilci + team_id bildirir", () => {
+    // Bayat baseline: out-of-band temizlikte takım silindi, local'de referans kaldı.
+    expect(() => assertRepTeamRefs([rep("c2c03555-f60d-4b8d-bc92-db1b9e582b55")], teams)).toThrow(
+      /Ayşe Yılmaz.*c2c03555-f60d-4b8d-bc92-db1b9e582b55/,
+    );
+  });
+
+  it("boş string team_id null muamelesi görür", () => {
+    expect(() => assertRepTeamRefs([rep("")], teams)).not.toThrow();
+  });
+
+  it("takım listesi boşken dolu referans patlar, null referans patlamaz", () => {
+    expect(() => assertRepTeamRefs([rep("t-ok")], [])).toThrow(/t-ok/);
+    expect(() => assertRepTeamRefs([rep(null)], [])).not.toThrow();
   });
 });

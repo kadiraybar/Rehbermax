@@ -1,24 +1,27 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { LocateFixed, SearchX } from "lucide-react";
+import { LocateFixed, Search, SearchX } from "lucide-react";
 import { SEO } from "../components/SEO";
 import CategorySelect from "../components/CategorySelect";
 import { FirmGrid } from "../components/FirmCard";
 import { CityLeadForm } from "../components/CityLeadForm";
 import { EmptyState, InfoBanner } from "../components/ui";
 import { FirmFilterField, FirmFilters } from "../components/FirmList";
-import { districtCountsByCity, getCityBySlug, listCategories, listCities, listCompanies } from "../lib/repo";
+import { getCityBySlug, listCategories, listCities } from "../lib/repo";
+import { useCatalogCount, useCatalogFeed, useDistrictCounts } from "../lib/useCatalog";
+import { searchScore } from "../lib/search";
 import { slugProblem, slugProblemMessage } from "../lib/slugProblem";
 import { slugify } from "../lib/slug";
 import { buildListBreadcrumbJsonLd } from "../lib/seo";
 import { useBrand } from "../brand/useBrand";
 import type { ListBreadcrumbPage } from "../lib/seo";
-import { categoryHasPublishedFirms, listSeoText } from "../lib/seoBuild";
+import { listSeoText } from "../lib/seoBuild";
 import { distanceKm } from "../lib/coordinates";
 import { TR_ILLER } from "../data/trCities";
 import { TR_ILCELERI } from "../data/trDistricts";
 import type { Category } from "../lib/types";
 import type { Coordinates } from "../lib/coordinates";
+import "./firmsPage.css";
 
 /**
  * Firma arama/listeleme sayfası. Aynı bileşen;
@@ -75,17 +78,57 @@ export default function FirmsPage() {
   );
 
   const queryText = searchParams.get("q") ?? "";
+  const isRehbermax = brand.id === "rehbermax";
 
-  const results = useMemo(() => {
-    // Kayıtlı olmayan ilde firma yoktur: filtresiz tüm firmalar gösterilmez.
-    if (cityParam && !city) return [];
-    return listCompanies({
+  // Kamu kataloğu sunucu tarafında sayfalandığı için firma arama/listeleme
+  // kategori veya şehir seçimine bağlı değildir. Seçimler varsa filtre uygular.
+
+  /*
+   * Arama artık SUNUCUDA yapılır: yalnız filtreye uyan 30 satırlık dilim
+   * indirilir, toplam sayı sunucudan gelir. Böylece 5.000/50.000 firmada da
+   * sayfa aynı maliyetle açılır. Kategori adıyla eşleşen aramalar (ör.
+   * "kuaför" → Kuaför kategorisi) eskisi gibi kategori kimliklerine çevrilip
+   * sunucu filtresine eklenir.
+   */
+  const searchCategoryIds = useMemo(() => {
+    const q = queryText.trim();
+    if (!q) return [] as string[];
+    return listCategories()
+      .filter((category) => searchScore({ name: category.name }, q) !== null)
+      .map((category) => category.id);
+  }, [queryText]);
+
+  // Katalog 30'arlı sayfalarla gelir; arama, kategori ve şehir isteğe bağlıdır.
+  // DB'de bulunmayan ama statik listede olan illerde sonuç sorgusu çalışmaz.
+  const feedEnabled = !cityParam || !!city;
+  const feed = useCatalogFeed(
+    {
       q: queryText || undefined,
       categoryId: selectedCategory?.id,
-      citySlug: city?.slug,
+      cityId: city?.id,
       district: canonicalDistrict ?? districtParam,
-    });
-  }, [queryText, selectedCategory, city, cityParam, canonicalDistrict, districtParam]);
+      categoryIds: searchCategoryIds,
+    },
+    undefined,
+    feedEnabled,
+  );
+  const results = feedEnabled ? feed.rows : [];
+
+  /*
+   * SEO/açıklama sayaçları — hook'lar erken dönüşten ÖNCE çağrılmalı.
+   * Kapsam toplamı arama terimini içermez (meta açıklaması kapsamı anlatır);
+   * kategori sayısı noindex kuralını besler.
+   */
+  const scopeTotal = useCatalogCount({
+    categoryId: selectedCategory?.id,
+    cityId: city?.id,
+    district: canonicalDistrict ?? districtParam,
+  });
+  // Yalnız yol parametreli kategori sayfasında gerekir (noindex kuralı).
+  const categoryFirmCount = useCatalogCount(
+    { categoryId: selectedCategory?.id },
+    Boolean(params.catSlug && selectedCategory),
+  );
 
   /*
    * İlçe sayıları tek O(n) geçişte çıkar ve memo'lanır — code-reviewer bulgusu:
@@ -109,10 +152,8 @@ export default function FirmsPage() {
     hasDistrict: !!canonicalDistrict,
   });
 
-  const districtCounts = useMemo(
-    () => (city ? districtCountsByCity(city.id) : new Map<string, number>()),
-    [city],
-  );
+  // İlçe sayaçları: tek istek (RPC) veya sınırlı sütun taraması, 5 dk önbellek.
+  const districtCountMap = useDistrictCounts(city?.id);
 
   /*
    * Konum sıralaması: ziyaretçi "Yakınımdakiler"i seçtiğinde yalnız koordinatı
@@ -120,7 +161,7 @@ export default function FirmsPage() {
    * koruyarak sona eklenir.
    */
   const located = useMemo(() => {
-    if (!coords) return { ids: results.map((c) => c.id), distances: undefined };
+    if (!coords) return { rows: results, distances: undefined as Record<string, number> | undefined };
     const rows = results.map((company) => {
       const has = company.latitude !== undefined && company.longitude !== undefined;
       const distance = has
@@ -140,7 +181,7 @@ export default function FirmsPage() {
     for (const row of rows) {
       if (row.distance !== null) distances[row.company.id] = row.distance;
     }
-    return { ids: rows.map((row) => row.company.id), distances };
+    return { rows: rows.map((row) => row.company), distances };
   }, [results, coords]);
 
   // Breadcrumb JSON-LD — yalnızca yol parametrelerine göre (sorgulu
@@ -209,13 +250,9 @@ export default function FirmsPage() {
       : placeName && placeSlug
         ? { kind: "sehir", name: placeName, slug: placeSlug }
         : { kind: "firmalar" };
-  const firmCount = provinceName
-    ? 0
-    : listCompanies({
-        categoryId: selectedCategory?.id,
-        citySlug: city?.slug,
-        district: listPage.kind === "ilce" ? listPage.districtName : undefined,
-      }).length;
+  // SEO/sayaç değeri toplam yayın firmasıdır (sonuç listesi değil);
+  // /firmalar meta açıklaması bu sayıyı korur.
+  const firmCount = provinceName ? 0 : scopeTotal;
   // Kayıtsız ilde "0 firma" metni yerine talep odaklı, dürüst bir açıklama.
   const emptyPlace = !!placeName && firmCount === 0 && !selectedCategory;
   const emptyWhere = canonicalDistrict ? `${placeName} ${canonicalDistrict}` : placeName;
@@ -232,10 +269,7 @@ export default function FirmsPage() {
    * seo.noindex kararıyla AYNI kural (categoryHasPublishedFirms). Sorgulu
    * /firmalar/?kategori=… kapsam dışı: canonical /firmalar/ zaten indeksli.
    */
-  const categoryNoindex =
-    !!params.catSlug &&
-    !!selectedCategory &&
-    !categoryHasPublishedFirms(listCompanies(), selectedCategory.id);
+  const categoryNoindex = !!params.catSlug && !!selectedCategory && categoryFirmCount === 0;
   // Kayıtsız il sayfası ince/boş içerik: firma eklenene kadar indekslenmez.
   const placeNoindex = !city && !!provinceName;
 
@@ -291,12 +325,18 @@ export default function FirmsPage() {
         <span>{title}</span>
       </nav>
 
-      <section className="section container" style={{ paddingTop: 12 }}>
-        <div className="section__head">
+      <section
+        className={`section container${isRehbermax ? " fl-page" : ""}`}
+        style={{ paddingTop: 12 }}
+      >
+        <div className={isRehbermax ? "fl-page__head" : "section__head"}>
           <div>
+            {isRehbermax && <p className="fl-page__eyebrow">Firma rehberi</p>}
             <h1 className="section__title">{title}</h1>
-            <p className="section__desc">
-              Firma adı ya da hizmet adıyla arayın; kategori, şehir ve ilçe filtreleriyle daraltın.
+            <p className={isRehbermax ? "fl-page__sub" : "section__desc"}>
+              {isRehbermax
+                ? "Firma adı ya da hizmetle arayın; kategori, şehir ve ilçe filtreleri isteğe bağlıdır."
+                : "Firma adı ya da hizmet adıyla arayın; kategori, şehir ve ilçe filtreleriyle daraltın."}
             </p>
           </div>
         </div>
@@ -335,14 +375,17 @@ export default function FirmsPage() {
           }
         >
           <FirmFilterField label="Firma adı veya hizmet" wide>
-            <input
-              className="input"
-              type="search"
-              placeholder="Firma adı veya hizmet ara"
-              aria-label="Arama terimi"
-              defaultValue={queryText}
-              onChange={(e) => updateParamQ(e.target.value)}
-            />
+            <div className="fl-searchbox">
+              {isRehbermax && <Search size={16} strokeWidth={2} aria-hidden="true" />}
+              <input
+                className="input"
+                type="search"
+                placeholder="Firma adı veya hizmet ara"
+                aria-label="Arama terimi"
+                defaultValue={queryText}
+                onChange={(e) => updateParamQ(e.target.value)}
+              />
+            </div>
           </FirmFilterField>
           <FirmFilterField label="Kategori">
             <CategorySelect
@@ -395,7 +438,7 @@ export default function FirmsPage() {
               {districtOptions.map((d) => (
                 <option key={d} value={slugify(d)}>
                   {d}
-                  {city ? ` (${districtCounts.get(d) ?? 0})` : ""}
+                  {city ? ` (${districtCountMap[d] ?? 0})` : ""}
                 </option>
               ))}
             </select>
@@ -408,9 +451,31 @@ export default function FirmsPage() {
           </div>
         )}
 
-        {/* Sonuçlar */}
+        {/* Sonuçlar — sunucudan sayfalanır; filtreler isteğe bağlıdır. */}
         {results.length > 0 ? (
-          <FirmGrid ids={located.ids} distances={located.distances} />
+          <>
+            <FirmGrid
+              companies={located.rows}
+              distances={located.distances}
+              maskPhone={isRehbermax}
+            />
+            {feed.hasMore && (
+              <div className="mt-18" style={{ textAlign: "center" }}>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={feed.loadMore}
+                  disabled={feed.loadingMore}
+                >
+                  {feed.loadingMore
+                    ? "Yükleniyor…"
+                    : `Daha fazla göster (${results.length}/${feed.total})`}
+                </button>
+              </div>
+            )}
+          </>
+        ) : feed.loading ? (
+          <p className="text-muted small mt-18">Firmalar yükleniyor…</p>
         ) : emptyPlace ? (
           <CityLeadForm
             placeName={placeName ?? ""}
@@ -420,7 +485,11 @@ export default function FirmsPage() {
         ) : (
           <EmptyState
             title="Sonuç bulunamadı"
-            description="Arama teriminizi değiştirin ya da filtreleri temizleyip tüm firmaları listeleyin."
+            description={
+              isRehbermax
+                ? "Arama terimini değiştirin ya da filtreleri temizleyip yeniden deneyin."
+                : "Arama teriminizi değiştirin ya da filtreleri temizleyip tüm firmaları listeleyin."
+            }
             action={
               <button
                 className="btn btn--primary"

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useActor, useAuth } from "../lib/auth";
 import { formatDate, formatDateTime, formatTRY } from "../lib/format";
+import { RepButtonGroup } from "./RepButtonGroup";
 import {
   createTeam,
   getCompanyById,
@@ -84,7 +85,7 @@ export default function RepDashboard() {
   const pendingCommission = commissionSummary?.outstanding ?? 0;
   const paidCommission = commissionSummary?.paid ?? 0;
 
-  const firstName = (user?.name ?? "").trim().split(/\s+/)[0] || "Merhaba";
+  const firstName = (myRep?.name ?? user?.name ?? "").trim().split(/\s+/)[0] || "Merhaba";
 
   type Activity = { id: string; title: string; meta: string; at: string; to: string };
   const activity: Activity[] = [
@@ -122,16 +123,16 @@ export default function RepDashboard() {
           Sahada yeni bir firma mı buldunuz? Bilgileri girin, taslak olarak kaydedin; firma
           yönetici onayıyla rehbere eklenir.
         </p>
-        <div className="rep-hero__actions">
-          <Link className="rep-btn rep-btn--white" to="/temsilci/yeni">
+        <RepButtonGroup className="rep-hero__actions rep-action-group" aria-label="Hızlı temsilci işlemleri">
+          <Link data-rep-action-item className="rep-action-group__item rep-action-group__item--primary" to="/temsilci/yeni">
             <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
             Yeni Firma Ekle
           </Link>
-          <Link className="rep-btn rep-btn--ghost" to="/temsilci/taslaklar" style={{ borderColor: "rgba(255,255,255,.35)", color: "#fff" }}>
+          <Link data-rep-action-item className="rep-action-group__item" to="/temsilci/taslaklar">
             <FileText size={17} strokeWidth={2} aria-hidden="true" />
             Taslaklarım
           </Link>
-        </div>
+        </RepButtonGroup>
       </section>
 
       {/* Özet */}
@@ -423,16 +424,16 @@ export default function RepDashboard() {
         <div className="rep-card__head">
           <h2>Hızlı işlem</h2>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <Link className="rep-btn rep-btn--primary" to="/temsilci/yeni">
+        <RepButtonGroup className="rep-action-group" aria-label="Hızlı işlem">
+          <Link data-rep-action-item className="rep-action-group__item rep-action-group__item--primary" to="/temsilci/yeni">
             <Plus size={17} strokeWidth={2.2} aria-hidden="true" />
             Yeni firma taslağı
           </Link>
-          <Link className="rep-btn rep-btn--ghost" to="/temsilci/taslaklar">
+          <Link data-rep-action-item className="rep-action-group__item" to="/temsilci/taslaklar">
             <FileText size={16} strokeWidth={2} aria-hidden="true" />
             Taslakları yönet
           </Link>
-        </div>
+        </RepButtonGroup>
       </section>
     </div>
   );

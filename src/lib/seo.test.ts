@@ -9,7 +9,7 @@ import {
   serializeJsonLd,
   seoPath,
 } from "./seo";
-import type { Company } from "./types";
+import type { Company, CompanyHours } from "./types";
 
 describe("parseTimeRange", () => {
   it("standart aralığı ISO saatine çevirir", () => {
@@ -24,6 +24,11 @@ describe("parseTimeRange", () => {
     expect(parseTimeRange("Kapalı")).toBeNull();
     expect(parseTimeRange("")).toBeNull();
     expect(parseTimeRange("her gün")).toBeNull();
+  });
+
+  it("null/undefined saat alanlarını çökmeden karşılar", () => {
+    expect(parseTimeRange(undefined)).toBeNull();
+    expect(parseTimeRange(null)).toBeNull();
   });
 });
 
@@ -49,6 +54,18 @@ describe("openingHoursSpecs", () => {
     expect(specs[0].opens).toBe("08:00");
     expect(specs[0].closes).toBe("19:00");
     expect(specs[1].dayOfWeek).toEqual(["Sunday"]);
+  });
+
+  it("boş hours nesnesi için boş liste döner (çökme yok)", () => {
+    expect(openingHoursSpecs({} as CompanyHours)).toEqual([]);
+  });
+
+  it("kısmi hours nesnesinde yalnız dolu ve geçerli günü üretir", () => {
+    const specs = openingHoursSpecs({ weekday: "09:00 - 18:00" } as CompanyHours);
+    expect(specs).toHaveLength(1);
+    expect(specs[0].dayOfWeek).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+    expect(specs[0].opens).toBe("09:00");
+    expect(specs[0].closes).toBe("18:00");
   });
 });
 
@@ -129,6 +146,13 @@ describe("buildLocalBusinessJsonLd", () => {
     const noDesc = { ...base, description: "   " };
     const ld = buildLocalBusinessJsonLd({ company: noDesc, pageUrl: "https://x" });
     expect(ld).not.toHaveProperty("description");
+  });
+
+  it("hours {} olsa da JSON-LD üretir; openingHoursSpecification eklemez", () => {
+    const noHours = { ...base, hours: {} as CompanyHours };
+    const ld = buildLocalBusinessJsonLd({ company: noHours, pageUrl: "https://x" });
+    expect(ld.name).toBe(base.name);
+    expect(ld).not.toHaveProperty("openingHoursSpecification");
   });
 });
 

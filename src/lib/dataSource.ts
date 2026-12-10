@@ -5,6 +5,7 @@ import type {
   Commission,
   CommissionPayout,
   Company,
+  CompanyHours,
   DB,
   EngagementCounter,
   EngagementNotification,
@@ -28,6 +29,7 @@ import { supabase, isSupabaseConfigured } from "./supabase";
 import { nowISO } from "./engine";
 import { normalizeCoordinates, toFiniteNumber } from "./coordinates";
 import { encodeLeadNote, parseLeadNote } from "./leadLocation";
+import type { PackageKey } from "./packages";
 import { ENGAGEMENT_DEFAULTS, isEngagementKind } from "./engagement";
 
 /**
@@ -52,7 +54,12 @@ import { ENGAGEMENT_DEFAULTS, isEngagementKind } from "./engagement";
  *  - service_role anahtarı asla istemcide bulunmaz; tüm erişim RLS içindir.
  */
 
-export type SnapshotResult = { db: DB };
+/**
+ * `tables`: bu turda gerçekten OKUNAN tablolar (başarısız anon tablolar
+ * dışarıda kalır). Kısmi uygulama (`applySnapshotPartial`) hangi tabloların
+ * tazelendiğini bununla bilir — eksik kalan tablo sonraki turda tekrar sorulur.
+ */
+export type SnapshotResult = { db: DB; tables: readonly string[] };
 
 /** Hydration öncesi üretimde kullanılan boş DB (asla tohumlanmaz). */
 export function emptyDB(): DB {
@@ -75,6 +82,8 @@ export function emptyDB(): DB {
     engagementNotifications: [],
     settings: {
       membershipPrice: 0,
+      featuredPrice: 0,
+      webPrice: 0,
       repCommission: 0,
       referralReward: 0,
       renewalCommission: 0,
@@ -175,6 +184,21 @@ export function companyToRow(c: Company): Record<string, unknown> {
   };
 }
 
+/**
+ * JSONB `hours` alanını üç metin alanına normalize eder: Supabase'den `{}`,
+ * null veya kısmi nesne gelebilir; eksik/geçersiz alanlar boş metin olur.
+ * Geçerli saat metinleri olduğu gibi korunur.
+ */
+export function hoursFromValue(value: unknown): CompanyHours {
+  const raw = (value && typeof value === "object" ? value : {}) as Partial<CompanyHours>;
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
+  return {
+    weekday: text(raw.weekday),
+    saturday: text(raw.saturday),
+    sunday: text(raw.sunday),
+  };
+}
+
 export function companyFromRow(row: Record<string, unknown>): Company {
   // Koordinatlar yalnız kolonlar mevcutsa ve iki değer de geçerliyse dolu gelir.
   const coords = normalizeCoordinates(
@@ -206,7 +230,7 @@ export function companyFromRow(row: Record<string, unknown>): Company {
       ? { services: row["services"] as string[] }
       : {}),
     images: (row["images"] as string[]) ?? [],
-    hours: (row["hours"] as Company["hours"]) ?? { weekday: "", saturday: "", sunday: "" },
+    hours: hoursFromValue(row["hours"]),
     featured: Boolean(row["featured"]),
     published: Boolean(row["published"]),
     archivedAt: sopt(row, "archived_at"),
@@ -354,6 +378,11 @@ export function saleFromRow(row: Record<string, unknown>): Sale {
     channel: sv(row, "channel") === "dogrudan" ? "dogrudan" : "temsilci",
     referralCode: sopt(row, "referral_code"),
     amount: num(row, "amount"),
+    // 0025 uygulanmamışsa sütun yoktur → null (okuma geriye dönük uyumlu).
+    packageKey:
+      row["package_key"] === "normal" || row["package_key"] === "featured" || row["package_key"] === "web"
+        ? row["package_key"]
+        : null,
     status: (["potansiyel", "odendi", "iptal"].includes(sv(row, "status"))
       ? sv(row, "status")
       : "potansiyel") as Sale["status"],
@@ -371,6 +400,7 @@ export function saleToRow(s: Sale): Record<string, unknown> {
     channel: s.channel,
     referral_code: s.referralCode ?? null,
     amount: s.amount,
+    package_key: s.packageKey ?? null,
     status: s.status,
     created_at: s.createdAt ?? nowISO(),
     confirmed_at: s.confirmedAt ?? null,
@@ -606,6 +636,8 @@ export function settingsFromRow(row: Record<string, unknown> | null): Settings {
   if (!row)
     return {
       membershipPrice: 1000,
+      featuredPrice: 2000,
+      webPrice: 3000,
       repCommission: 50,
       referralReward: 100,
       renewalCommission: 600,
@@ -616,8 +648,16 @@ export function settingsFromRow(row: Record<string, unknown> | null): Settings {
   const repCommission = num(row, "rep_commission");
   // 0011 uygulanmamışsa kolon yoktur → varsayılan 15 (okuma geriye dönük uyumlu).
   const teamCapacity = num(row, "team_capacity");
+  const membershipPrice = num(row, "membership_price");
+  // 0024 uygulanmamışsa sütun yoktur → eski istemci davranışı (×2) korunur.
+  const featuredPrice =
+    typeof row["featured_price"] === "number" ? row["featured_price"] : membershipPrice * 2;
+  const webPrice =
+    typeof row["web_price"] === "number" ? row["web_price"] : membershipPrice * 3;
   return {
-    membershipPrice: num(row, "membership_price"),
+    membershipPrice,
+    featuredPrice,
+    webPrice,
     // rep_commission artık YÜZDE. Eski satırlar hâlâ TL (ör. 600) taşıyor olabilir;
     // >100 değerler yüzde olarak yorumlanamaz, genel oran %50 sayılır. Admin ayarı
     // yüzde olarak kaydettiğinde (≤100) bu yedek devre dışı kalır.
@@ -681,6 +721,8 @@ export function settingsToRow(s: Settings): Record<string, unknown> {
   return {
     id: 1,
     membership_price: s.membershipPrice,
+    featured_price: s.featuredPrice,
+    web_price: s.webPrice,
     rep_commission: s.repCommission,
     referral_reward: s.referralReward,
     renewal_commission: s.renewalCommission,
@@ -745,14 +787,93 @@ interface QueryOut {
  */
 export const QUERY_TIMEOUT_MS = 10_000;
 
+/** PostgREST/Supabase varsayılan satır sınırı — güvenilir sayfa boyu. */
+const SNAPSHOT_PAGE_SIZE = 1000;
+/** Büyük tabloları birkaç isteklik gruplarla al; tek tek ağ turu bekleme. */
+const SNAPSHOT_PAGE_CONCURRENCY = 3;
+
+/** Sayfalama tekilleştirme anahtarı: id varsa id, yoksa satırın kendisi. */
+function snapshotRowKey(row: Record<string, unknown>): string {
+  const id = row["id"];
+  return typeof id === "string" && id ? `id:${id}` : JSON.stringify(row);
+}
+
+/**
+ * Bir tabloyu `Range` ile sayfalayarak TÜM satırları okur.
+ *
+ * PostgREST tek istekte varsayılan 1000 satır döndürür; son sayfa eksik
+ * dolana kadar devam edilir. Sayfalar arası yinelenen satırlar tekilleştirilir.
+ * Herhangi bir sayfa hata verirse önceki sayfalar DAHİL edilmez: `error`
+ * döner ve `loadSnapshot` mevcut kritik/kamu tablo ayrımını uygular.
+ */
 async function selectAll(table: string): Promise<QueryOut> {
   if (!supabase) return { rows: [], error: "Supabase istemcisi yapılandırılmadı.", table };
-  const { data, error } = await supabase
+
+  const rows: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  const appendPage = (data: Record<string, unknown>[] | null) => {
+    for (const row of data ?? []) {
+      const key = snapshotRowKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+  };
+
+  const first = await supabase
     .from(table)
-    .select("*")
+    .select("*", { count: "exact" })
+    .range(0, SNAPSHOT_PAGE_SIZE - 1)
     .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
-  if (error) return { rows: [], error: `${table}: ${error.message}`, table };
-  return { rows: (data ?? []) as Record<string, unknown>[], error: null, table };
+  if (first.error) return { rows: [], error: `${table}: ${first.error.message}`, table };
+  const firstRows = (first.data ?? []) as Record<string, unknown>[];
+  appendPage(firstRows);
+
+  const total = first.count;
+  if (typeof total === "number") {
+    const starts: number[] = [];
+    for (let from = SNAPSHOT_PAGE_SIZE; from < total; from += SNAPSHOT_PAGE_SIZE) {
+      starts.push(from);
+    }
+
+    for (let offset = 0; offset < starts.length; offset += SNAPSHOT_PAGE_CONCURRENCY) {
+      const batch = starts.slice(offset, offset + SNAPSHOT_PAGE_CONCURRENCY);
+      const pages = await Promise.all(
+        batch.map(async (from) =>
+          supabase!
+            .from(table)
+            .select("*")
+            .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+            .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS)),
+        ),
+      );
+      const failed = pages.find((page) => page.error);
+      if (failed?.error) {
+        return { rows: [], error: `${table}: ${failed.error.message}`, table };
+      }
+      for (const page of pages) appendPage((page.data ?? null) as Record<string, unknown>[] | null);
+    }
+  } else if (firstRows.length === SNAPSHOT_PAGE_SIZE) {
+    // Count başlığı yoksa PostgREST son sayfa eksik dolana kadar sırayla sürdür.
+    for (let from = SNAPSHOT_PAGE_SIZE; ; from += SNAPSHOT_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from(table)
+        .select("*")
+        .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+        .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+      if (error) return { rows: [], error: `${table}: ${error.message}`, table };
+      const page = (data ?? []) as Record<string, unknown>[];
+      appendPage(page);
+      if (page.length < SNAPSHOT_PAGE_SIZE) break;
+    }
+  }
+
+  // Eksik/kırpılmış sonuç başarı sayılmaz (SEO katmanıyla aynı kural).
+  if (typeof total === "number" && rows.length !== total) {
+    return { rows: [], error: `${table}: yanıt eksik/ kırpılmış (${rows.length}/${total})`, table };
+  }
+
+  return { rows, error: null, table };
 }
 
 /** Bellekte tutulan azami denetim kaydı — sınırsız büyümeyi önler. */
@@ -802,6 +923,21 @@ export type SnapshotOptions = {
    * BootGate'in "Yeniden dene" akışı korunur.
    */
   scope?: SnapshotScope;
+  /**
+   * `companies` tablosu da okunsun mu? Varsayılan `true`.
+   *
+   * Kamu açılışı (anon) `false` verir: firma verisi artık `catalog.ts`
+   * üzerinden sunucu taraflı sayfalanır/aranır. Böylece açılışta tüm firma
+   * tablosu (~megabaytlar) indirilmez, ilk boyama hızlanır. Oturum (panel)
+   * görüntüsü eskisi gibi tam tabloyu okur.
+   */
+  includeCompanies?: boolean;
+  /**
+   * Yalnız bu tabloları oku — kapsam/içerik seçeneklerini ezer. İlk panel
+   * rotası çekirdek + rota tablolarını aynı listede verir. `audit_log` bu
+   * listeye eklenirse denetim okuması da yapılır.
+   */
+  tables?: readonly string[];
 };
 
 /**
@@ -822,6 +958,18 @@ export const ANON_PUBLIC_TABLES = [
 
 /** Boot kapsamı: anon = kamu sayfaları, session = panel (oturum sahibi). */
 export type SnapshotScope = "anon" | "session";
+
+/**
+ * Kamu açılışında okunan küçük tablolar: kategori, il, ilçe ve ayarlar.
+ * Firma tablosu BİLİNÇLİ olarak yoktur — kamu firma verisi talep üzerine
+ * `catalog.ts` ile sayfalanır (bkz. SnapshotOptions.includeCompanies).
+ */
+export const PUBLIC_BOOT_TABLES = [
+  "categories",
+  "cities",
+  "city_districts",
+  "app_settings",
+] as const;
 
 /** Okunacak tablo listesi — kapsam ve sayaç tablolarına göre belirlenir. */
 export function snapshotTables(includeEngagement: boolean, scope: SnapshotScope = "session"): string[] {
@@ -860,24 +1008,59 @@ export function snapshotTables(includeEngagement: boolean, scope: SnapshotScope 
   return includeEngagement ? [...tables, ...ENGAGEMENT_TABLES] : tables;
 }
 
+/**
+ * Panel çekirdeği: ilk rota veri kapısı ve login/rol geçişlerinde kullanılan
+ * temel tablolar. İlk rotaya özel tablolarla aynı turda yüklenir.
+ *
+ * Katalog (kategori/il/ilçe/ayar) anon açılıştan gelir; oturum çekirdeğiyle
+ * MÜKERRER İNDİRİLMEZ — `authFlow` yalnız eksik olanları tamamlar.
+ */
+export const PANEL_CORE_TABLES = [
+  "categories",
+  "cities",
+  "city_districts",
+  "companies",
+  "leads",
+  "app_settings",
+  "sales_reps",
+] as const;
+
+/**
+ * Rol/oturum duyarlı çekirdek: kimin RLS kapsamı değişirse değişsin (giriş,
+ * rol değişimi) HER ZAMAN tazelenir. Katalog ve ayarlar role bağımsızdır —
+ * aynı oturumda tekrar sorgulanmaz (mükerrer indirme önlenir).
+ */
+export const SESSION_CORE_TABLES = ["companies", "leads", "sales_reps"] as const;
+
 /** Oturumun RLS yetkisine göre görünen tabloları okur. */
 export async function loadSnapshot(options: SnapshotOptions = {}): Promise<SnapshotResult> {
   if (!isSupabaseConfigured) throw new Error("Supabase yapılandırılmadı; hydrate yalnız üretim modunda çalışır.");
 
   const scope: SnapshotScope = options.scope ?? "session";
-  const tables = snapshotTables(options.includeEngagement !== false, scope);
+  const requested = options.tables
+    ? [...options.tables]
+    : options.includeCompanies === false
+      ? snapshotTables(options.includeEngagement !== false, scope).filter((t) => t !== "companies")
+      : snapshotTables(options.includeEngagement !== false, scope);
   /**
    * Denetim okuması kritik `Promise.all` zincirinin DIŞINDA ve kendi
    * catch'iyle: tablo/RLS/ağ hatası yönetim panelinin açılmasını engellemez,
    * boş audit ile devam edilir. Sorgu yine tablolarla PARALEL başlar.
-   * Anon kapsamda denetim hiç sorulmaz (panel verisi).
+   * Anon kapsamda denetim hiç sorulmaz (panel verisi). Açık `tables`
+   * listesi verildiyse (kısmi yükleme) yalnız listede `audit_log` varsa
+   * sorulur; tam oturum görüntüsü (liste yok) eskisi gibi denetimi alır.
    */
-  const auditPromise: Promise<DB["audit"]> =
-    scope === "session"
-      ? selectAudit()
-          .then((rows) => rows.map(auditFromRow).slice(0, AUDIT_READ_LIMIT))
-          .catch(() => [] as DB["audit"])
-      : Promise.resolve([] as DB["audit"]);
+  const wantsAudit = options.tables ? requested.includes("audit_log") : scope === "session";
+  let auditRead = false;
+  const auditPromise: Promise<DB["audit"]> = wantsAudit
+    ? selectAudit()
+        .then((rows) => {
+          auditRead = true;
+          return rows.map(auditFromRow).slice(0, AUDIT_READ_LIMIT);
+        })
+        .catch(() => [] as DB["audit"])
+    : Promise.resolve([] as DB["audit"]);
+  const tables = requested.filter((t) => t !== "audit_log");
   const outs = await Promise.all(tables.map((t) => selectAll(t)));
   const failure = outs.find((o) => o.error);
   if (failure) {
@@ -894,6 +1077,15 @@ export async function loadSnapshot(options: SnapshotOptions = {}): Promise<Snaps
     console.warn(`[kamu görüntüsü] ${failed}/${tables.length} tablo okunamadı → ${failure.error}`);
   }
   const audit = await auditPromise;
+  /*
+   * Bu turda GERÇEKTEN okunan tablolar: başarısız anon tabloları dışarıda
+   * kalır (kısmi uygulama eksik tabloyu sonraki turda tekrar sorar);
+   * denetim yalnız başarıyla okunduysa listeye girer.
+   */
+  const readTables: readonly string[] = [
+    ...outs.filter((o) => !o.error).map((o) => o.table),
+    ...(wantsAudit && auditRead ? ["audit_log"] : []),
+  ];
 
   // Tablo adına göre eşleme: sayaç tabloları anon görüntüsünde hiç
   // sorgulanmadığı için sıralı destructuring yerine adla okunur.
@@ -937,7 +1129,7 @@ export async function loadSnapshot(options: SnapshotOptions = {}): Promise<Snaps
     // Denetim kayıtları yalnız OKUNUR; syncSnapshot yazım listesinde değildir.
     audit,
   };
-  return { db };
+  return { db, tables: readTables };
 }
 
 /* =========================================================
@@ -1016,6 +1208,32 @@ async function writeChunk(table: string, op: "upsert" | "delete", payload: Recor
  * (base değişmez; repo bir sonraki flush'ta aynı farkı yeniden dener).
  * Bağlantı sırası FK kısıtlarına uygundur.
  */
+/**
+ * `sales_reps` upsert'inden ÖNCE ekip referansı denetimi (bayat baseline koruması).
+ *
+ * Uygulama dışı bir DB temizliği sonrası açık bir oturumun local durumunda
+ * silinmiş bir takım `team_id`'si kalabilir; sunucuya yazıldığında bu FK
+ * (`sales_reps_team_id_fkey`) ihlaliyle patlar. Burada senkron DURUR ve hangi
+ * temsilcinin hangi ekip referansında takıldığını söyler. Veri düzeltilmez —
+ * `on delete set null` yalnız sunucunun işidir (0011).
+ */
+export function assertRepTeamRefs(
+  repRows: readonly Record<string, unknown>[],
+  teams: readonly Team[],
+): void {
+  const teamIds = new Set(teams.map((t) => t.id));
+  for (const row of repRows) {
+    const teamId = row["team_id"];
+    if (teamId == null || teamId === "") continue; // geçerli null takım — sorun yok
+    if (teamIds.has(String(teamId))) continue;
+    throw new Error(
+      `Temsilci "${String(row["name"] ?? row["id"])}" (id: ${String(row["id"])}) bilinmeyen ekip referansı taşıyor ` +
+        `(team_id: ${String(teamId)}): bu ekip yerel veride yok. ` +
+        `Senkronizasyon durduruldu; temsilcinin ekip bağlantısını kontrol edin.`,
+    );
+  }
+}
+
 export async function syncSnapshot(local: DB, base: DB | null): Promise<DB> {
   if (!isSupabaseConfigured) throw new Error("Supabase yapılandırılmadı.");
 
@@ -1075,6 +1293,7 @@ export async function syncSnapshot(local: DB, base: DB | null): Promise<DB> {
 
   // Temsilciler
   const repUp = diffFor(local.reps.map(repToRow), b.reps.map(repToRow));
+  assertRepTeamRefs(repUp.upserts, local.teams);
   await writeChunk("sales_reps", "upsert", repUp.upserts);
   await writeChunk("sales_reps", "delete", repUp.deletes);
 
@@ -1133,6 +1352,8 @@ export async function syncSnapshot(local: DB, base: DB | null): Promise<DB> {
   const bs = b.settings;
   const valuesDiffer =
     s.membershipPrice !== bs.membershipPrice ||
+    s.featuredPrice !== bs.featuredPrice ||
+    s.webPrice !== bs.webPrice ||
     s.repCommission !== bs.repCommission ||
     s.referralReward !== bs.referralReward ||
     s.renewalCommission !== bs.renewalCommission ||
@@ -1184,7 +1405,7 @@ export async function submitWebLead(input: {
   cityId?: string;
   district?: string;
   note?: string;
-  packageKey?: "normal" | "featured";
+  packageKey?: PackageKey;
   honeypot?: string;
 }): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) {

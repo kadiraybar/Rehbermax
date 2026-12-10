@@ -254,6 +254,11 @@ export default function AdminImport() {
               source: "google-maps-scraper",
             },
             description: c.description,
+            // Koordinat: adayda çift olarak varsa (parseCoords aralık
+            // doğrulamasından geçti) kayda taşınır; yoksa alanlar undefined
+            // kalır ve buildCompany koordinatsız kaydeder.
+            latitude: c.latitude,
+            longitude: c.longitude,
             published: publish,
           };
           try {

@@ -1,0 +1,6 @@
+# Toplu tarama servisi yalnız mevcut google-scraper sanal ortamındaki
+# paketleri kullanır (fastapi, uvicorn, requests). Ayrı kurulum gerekmez:
+#   services/google-scraper/.venv/bin/python services/bulk-scan/main.py
+fastapi>=0.110
+uvicorn>=0.27
+requests>=2.31

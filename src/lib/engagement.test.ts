@@ -25,6 +25,8 @@ const rule = (patch: Partial<EngagementRule> = {}): EngagementRule => ({
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({
   membershipPrice: 1000,
+  featuredPrice: 2000,
+  webPrice: 3000,
   repCommission: 50,
   referralReward: 100,
   renewalCommission: 600,

@@ -10,7 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatDateTime } from "../lib/format";
-import { listCompanies, listEngagementCounters } from "../lib/repo";
+import { companyIndex, listEngagementCounters } from "../lib/repo";
 import { ENGAGEMENT_KINDS } from "../lib/engagement";
 import type { EngagementKind } from "../lib/types";
 
@@ -18,7 +18,7 @@ import type { EngagementKind } from "../lib/types";
  * DİJİTAL GÖRÜNÜRLÜK — İşlem Merkezi'nin kompakt ölçüm şeridi
  *
  * Veri yalnız mevcut 0018 sayaç tablosundan (`listEngagementCounters`) ve
- * firma adları için `listCompanies` üzerinden okunur. Sayaçlar firma + tür
+ * firma adları için O(1) şirket indeksinden okunur. Sayaçlar firma + tür
  * başına BİRİKİMLİ toplam tutar; olay geçmişi saklanmadığı için günlük ya da
  * haftalık büyüme grafiği bu bölümde de üretilmez.
  *
@@ -26,7 +26,7 @@ import type { EngagementKind } from "../lib/types";
  * belleğini okur; "Yenile" düğmesi aynı okumayı isteğe bağlı olarak tekrar
  * çalıştırır (yeni bir veri yolu veya RPC eklenmez).
  *
- * Yerleşim: dört sayaç tek şeritte; ilk 5 firma yalnız gerçek ziyaret verisi
+ * Yerleşim: dört sayaç tek şeritte; ilk 15 firma yalnız gerçek ziyaret verisi
  * varsa listelenir. Yöntem notu katlanır `details` içinde tutulur ki sıfır
  * veride panel gereksiz yükseklik kaplamasın.
  */
@@ -50,7 +50,7 @@ export default function DigitalVisibility() {
   const [, setTick] = useState(0);
 
   const counters = listEngagementCounters();
-  const companies = listCompanies({ includeUnpublished: true });
+  const companiesById = companyIndex();
 
   const totals = emptyTotals();
   const perCompany = new Map<string, { visits: number; total: number }>();
@@ -65,20 +65,18 @@ export default function DigitalVisibility() {
     if (counter.kind === "profil") entry.visits += counter.count;
   }
 
-  const nameById = new Map(companies.map((company) => [company.id, company.name]));
-
   const top: TopRow[] = [];
   for (const [companyId, entry] of perCompany) {
     if (entry.visits <= 0) continue;
     top.push({
       id: companyId,
-      name: nameById.get(companyId) ?? "Firma kaydı yok",
+      name: companiesById.get(companyId)?.name ?? "Firma kaydı yok",
       visits: entry.visits,
       total: entry.total,
     });
   }
   top.sort((a, b) => b.visits - a.visits || b.total - a.total || a.name.localeCompare(b.name, "tr"));
-  const leaders = top.slice(0, 5);
+  const leaders = top.slice(0, 15);
   const peak = leaders[0]?.visits ?? 0;
 
   const visitTotal = totals.profil;
@@ -182,7 +180,7 @@ export default function DigitalVisibility() {
         <div className="dv__top">
           <h3 className="dv__top-title">
             En çok ziyaret edilen
-            <span>İlk 5 firma</span>
+            <span>İlk 15 firma</span>
           </h3>
           <ol className="dv__list">
             {leaders.map((row, index) => {

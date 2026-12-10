@@ -75,10 +75,20 @@ function deletionRows(impact: CompanyDeletionImpact) {
   ] as const;
 }
 
+/** Tablo sayfası başına satır — DOM maliyeti toplam kayıt sayısından bağımsız. */
+const PAGE_SIZE = 100;
+/** Arama girdisi bu süre sessiz kalırsa filtre uygulanır (tuş başına tam tarama yok). */
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** Satır başına yeni nesne üretilmesin: tek tarih biçimleyici tüm sayfada ortak. */
+const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" });
+
 export default function AdminCompanies() {
   useLiveDataRevision();
   const actor = useActor();
   const [q, setQ] = useState("");
+  const [qApplied, setQApplied] = useState("");
+  const [page, setPage] = useState(1);
   const [catFilter, setCatFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [districtFilter, setDistrictFilter] = useState("");
@@ -105,6 +115,21 @@ export default function AdminCompanies() {
   const categories = listCategories();
   const cities = listCities();
   const reps = listReps(actor);
+
+  /** Arama debounce: girdi her tuşta filtre taraması tetiklemesin. */
+  useEffect(() => {
+    const t = window.setTimeout(() => setQApplied(q), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  // Filtre değişince ilk sayfaya dön (yoksa boş sayfada kalınır).
+  useEffect(() => {
+    setPage(1);
+  }, [qApplied, catFilter, provinceFilter, districtFilter, statusFilter]);
+
+  /** id→nesne eşlemesi: satır başına .find() taraması yerine O(1). */
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const cityById = useMemo(() => new Map(cities.map((c) => [c.id, c])), [cities]);
 
   const allCompanies = useMemo(
     () => listCompanies({ includeUnpublished: true }),
@@ -144,13 +169,33 @@ export default function AdminCompanies() {
           if (statusFilter === "published" && !c.published) return false;
           if (statusFilter === "unpublished" && c.published) return false;
         }
-        if (!q.trim()) return true;
-        const cityName = cities.find((city) => city.id === c.cityId)?.name ?? "";
+        if (!qApplied.trim()) return true;
+        const cityName = cityById.get(c.cityId)?.name ?? "";
         return `${c.name} ${c.district} ${cityName} ${c.address} ${c.phone} ${c.email ?? ""}`
           .toLocaleLowerCase("tr")
-          .includes(q.toLocaleLowerCase("tr").replace(/İ/g, "i").replace(/ı/g, "i"));
+          .includes(qApplied.toLocaleLowerCase("tr").replace(/İ/g, "i").replace(/ı/g, "i"));
       }),
-    [q, catFilter, cityFilter, districtFilter, provinceFilter, statusFilter, allCompanies, cities],
+    [
+      qApplied,
+      catFilter,
+      cityFilter,
+      districtFilter,
+      provinceFilter,
+      statusFilter,
+      allCompanies,
+      cityById,
+    ],
+  );
+
+  /**
+   * Sayfalama: DOM'a yalnız o an görünen satırlar çizilir. Filtre/sıralama
+   * tam liste üzerinde çalışır (davranış değişmez), yalnız render dilimlenir.
+   */
+  const pageCount = Math.max(1, Math.ceil(companies.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = useMemo(
+    () => companies.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [companies, safePage],
   );
 
   /**
@@ -182,6 +227,7 @@ export default function AdminCompanies() {
 
   function clearFilters() {
     setQ("");
+    setQApplied(""); // debounce beklemeden temizlensin
     setCatFilter("");
     setProvinceFilter("");
     setDistrictFilter("");
@@ -203,15 +249,29 @@ export default function AdminCompanies() {
     }
   }
 
-  /* ------- Toplu işlemler (O-8 sonrası canlığrafik tur) ------- */
+  /* ------- Toplu işlemler (O-8 sonrası canlığrafik tur) -------
+   * Türetilmiş topluluklar memo'lanır: satır seçimi (selected değişimi) her
+   * seferinde 13K+ kaydı yeniden taramasın. */
 
-  const selectedRows = companies.filter((c) => selected.has(c.id));
-  const unpublishedRows = companies.filter((c) => !c.published && !c.archivedAt);
-  const archivedCount = allCompanies.filter((c) => c.archivedAt).length;
+  const selectedRows = useMemo(
+    () => companies.filter((c) => selected.has(c.id)),
+    [companies, selected],
+  );
+  const unpublishedRows = useMemo(
+    () => companies.filter((c) => !c.published && !c.archivedAt),
+    [companies],
+  );
+  const archivedCount = useMemo(
+    () => allCompanies.filter((c) => c.archivedAt).length,
+    [allCompanies],
+  );
   const activeCount = allCompanies.length - archivedCount;
   const allSelected = companies.length > 0 && selectedRows.length === companies.length;
   /** Tek şehirli kurulumda konum sütununda yalnız ilçe gösterilir. */
-  const singleCity = new Set(companies.map((c) => c.cityId)).size === 1;
+  const singleCity = useMemo(
+    () => new Set(companies.map((c) => c.cityId)).size === 1,
+    [companies],
+  );
 
   function toggleRow(id: string) {
     setSelected((prev) => {
@@ -501,8 +561,8 @@ export default function AdminCompanies() {
               </tr>
             </thead>
             <tbody>
-              {companies.map((co) => {
-                const category = categories.find((c) => c.id === co.categoryId);
+              {pageRows.map((co) => {
+                const category = categoryById.get(co.categoryId);
                 return (
                   <tr key={co.id}>
                     <td data-label="" className="cell-check">
@@ -518,7 +578,7 @@ export default function AdminCompanies() {
                         name={co.name}
                         images={co.images}
                         category={category?.name ?? "Kategorisiz"}
-                        place={locationLabel(co, cities, singleCity)}
+                        place={locationLabel(co, cityById, singleCity)}
                         phone={co.phone || undefined}
                       />
                     </td>
@@ -535,7 +595,7 @@ export default function AdminCompanies() {
                       </div>
                     </td>
                     <td data-label="Kayıt tarihi" className="small text-muted nowrap">
-                      {new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(new Date(co.createdAt))}
+                      {dateFormat.format(new Date(co.createdAt))}
                     </td>
                     <td data-label="İşlem">
                       <FirmMenu
@@ -630,6 +690,57 @@ export default function AdminCompanies() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Sayfalama — DOM'da yalnız görünen satırlar; toplam/ filtre davranışı değişmez. */}
+      {!creating && companies.length > PAGE_SIZE && (
+        <nav
+          aria-label="Firma listesi sayfaları"
+          style={{
+            display: "flex",
+            gap: 10,
+            alignItems: "center",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            marginTop: 12,
+          }}
+        >
+          <span className="small text-muted">
+            {companies.length} kayıttan {(safePage - 1) * PAGE_SIZE + 1}–
+            {Math.min(safePage * PAGE_SIZE, companies.length)} arası · Sayfa {safePage}/
+            {pageCount}
+          </span>
+          <button
+            className="btn btn--sm"
+            onClick={() => setPage(1)}
+            disabled={safePage <= 1}
+            aria-label="İlk sayfa"
+          >
+            «
+          </button>
+          <button
+            className="btn btn--sm"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={safePage <= 1}
+          >
+            Önceki
+          </button>
+          <button
+            className="btn btn--sm"
+            onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+            disabled={safePage >= pageCount}
+          >
+            Sonraki
+          </button>
+          <button
+            className="btn btn--sm"
+            onClick={() => setPage(pageCount)}
+            disabled={safePage >= pageCount}
+            aria-label="Son sayfa"
+          >
+            »
+          </button>
+        </nav>
       )}
 
       {editingId && !creating && (
@@ -812,10 +923,10 @@ export default function AdminCompanies() {
  */
 function locationLabel(
   co: { cityId: string; district: string },
-  cities: ReturnType<typeof listCities>,
+  cityById: Map<string, ReturnType<typeof listCities>[number]>,
   districtOnly = false,
 ) {
-  const city = cities.find((c) => c.id === co.cityId);
+  const city = cityById.get(co.cityId);
   if (!city) return co.district;
   return districtOnly ? co.district : `${city.name} / ${co.district}`;
 }
@@ -976,6 +1087,9 @@ export function CompanyForm({
             province={addressProvince}
             latitude={draft.latitude}
             longitude={draft.longitude}
+            // Otomatik adres araması kapalı: geocode yalnız yönetici
+            // "Adresi bul" dediğinde çalışır (adres yazım hatası yanlış pin üretmesin).
+            autoGeocode={false}
             onChange={(coords, source) => {
               setDraft((current) => ({
                 ...current,

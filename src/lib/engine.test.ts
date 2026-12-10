@@ -18,6 +18,8 @@ const repActor: Actor = { userId: "u9", role: "temsilci", repId: "rep-1" };
 
 const settings: Settings = {
   membershipPrice: 1000,
+  featuredPrice: 2000,
+  webPrice: 3000,
   repCommission: 50,
   referralReward: 100,
   renewalCommission: 600,

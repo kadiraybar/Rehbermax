@@ -107,7 +107,7 @@ const BRANDS: Record<BrandId, Brand> = {
     domain: "rehberix.net",
     homeTitle: "Rehberix — Türkiye'nin Yerel Firma Rehberi",
     homeDescription:
-      "Türkiye genelindeki yerel firmaları kategori, şehir ve ilçe filtreleriyle keşfedin; telefon, adres ve çalışma saatlerine ulaşın.",
+      "Türkiye genelindeki firmaları Rehberix’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
     theme: {
       accent: "#2563eb",
       surface: "rgba(255, 255, 255, 0.74)",
@@ -140,13 +140,13 @@ const BRANDS: Record<BrandId, Brand> = {
     domain: "rehbermax.net",
     homeTitle: "Rehbermax — Yakınındaki firmayı tek dokunuşta bul",
     homeDescription:
-      "Rehbermax ile şehrinizdeki yerel firmaları kategori ve ilçeye göre bulun; telefon, adres ve çalışma saatlerine tek dokunuşta ulaşın.",
+      "Türkiye genelindeki firmaları Rehbermax’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
     // Bütün firma sayfaları aynı marka görselini paylaşır (Faz C).
     ogImage: {
-      path: "/og/rehbermax-og.jpg",
+      path: "/og/rehbermax-og-v2.jpg",
       width: 1200,
       height: 630,
-      alt: "Rehbermax — yakınındaki firmayı tek dokunuşta bul",
+      alt: "Rehbermax — yerel firmaları keşfet, telefon ve yol tarifiyle ulaş",
       type: "image/jpeg",
     },
     theme: {

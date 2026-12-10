@@ -23,7 +23,8 @@ import { FirmGrid } from "../components/FirmCard";
 import { CategoryGlyph } from "../components/CategoryGlyph";
 import CompanyLocationMap from "../components/CompanyLocationMap";
 import { EmptyState } from "../components/ui";
-import { getCompanyBySlug, getCityById, listCategories, listCompanies, trackEngagement } from "../lib/repo";
+import { getCompanyBySlug, getCityById, listCategories, trackEngagement } from "../lib/repo";
+import { useCatalogCompany, useRelatedCompanies } from "../lib/useCatalog";
 import { isOpenNow, mapLink } from "../lib/hours";
 import { normalizeCoordinates } from "../lib/coordinates";
 import { useBrand } from "../brand/useBrand";
@@ -35,7 +36,7 @@ import {
   locationOriginSafe,
   seoPath,
 } from "../lib/seo";
-import { brandOgImage, firmOgDescription, firmOgTitle } from "../lib/seoBuild";
+import { brandOgImage, firmMetaDescription, firmOgDescription, firmOgTitle } from "../lib/seoBuild";
 
 /*
  * FİRMA PROFİLİ — profesyonel işletme profili
@@ -55,7 +56,27 @@ function photosOf(images: string[] | undefined): string[] {
 
 export default function FirmDetailPage() {
   const { slug } = useParams();
-  const company = slug ? getCompanyBySlug(slug) : undefined;
+  /*
+   * Kamu açılışında firma tablosu belleğe alınmaz; doğrudan gelen profil
+   * bağlantısı tek satırlık sunucu sorgusuyla açılır. Oturum/panel görüntüsü
+   * varsa (aynı oturumda geziniyorsa) bellek kopyası önceliklidir.
+   */
+  const cachedCompany = slug ? getCompanyBySlug(slug) : undefined;
+  const { company: fetchedCompany, loading: companyLoading } = useCatalogCompany(
+    cachedCompany ? undefined : slug,
+  );
+  const company = cachedCompany ?? fetchedCompany ?? undefined;
+  /*
+   * Benzer firmalar firmanın şehrine kilitli: aynı kategori + aynı il
+   * (ilçedekiler öne). Profil başka ile sıçramaz.
+   */
+  const relatedCompanies = useRelatedCompanies(
+    company?.categoryId,
+    company?.id,
+    company?.cityId,
+    company?.district,
+    3,
+  );
 
   const [copied, setCopied] = useState(false);
   /** Profil görüntülenmesi bu sayfa açılışında bir kez sayılır (çift effect yok). */
@@ -107,6 +128,14 @@ export default function FirmDetailPage() {
     },
     [company, category, city, canonicalPath, pageUrl],
   );
+
+  if (!company && companyLoading) {
+    return (
+      <div className="section container" style={{ padding: "48px 16px" }}>
+        <p className="text-muted small">Firma bilgileri yükleniyor…</p>
+      </div>
+    );
+  }
 
   if (!company || !company.published) {
     return (
@@ -166,9 +195,7 @@ export default function FirmDetailPage() {
     ["Pazar", company.hours.sunday, todayIndex === 0],
   ];
 
-  const related = listCompanies({ categoryId: company.categoryId })
-    .filter((c) => c.id !== company.id)
-    .slice(0, 3);
+  const related = relatedCompanies;
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
   const hasSocials = Boolean(waHref || instagramHref || facebookHref);
@@ -186,9 +213,7 @@ export default function FirmDetailPage() {
   return (
     <SEO
       title={`${company.name} | ${brand.name}`}
-      description={`${company.name} — ${category?.name ?? ""}, ${locationText}.${
-        hasHours ? (open ? " Şu an açık." : " Şu an kapalı.") : ""
-      }${company.phone ? ` Telefon: ${company.phone}` : ""}`}
+      description={firmMetaDescription(company, category?.name, city?.name)}
       ogTitle={firmOgTitle(company, city?.name)}
       ogDescription={firmOgDescription(company, category?.name, city?.name)}
       ogImage={brandOgImage(locationOriginSafe(), brand)}
@@ -706,19 +731,30 @@ export default function FirmDetailPage() {
           <section className="firm-related" aria-labelledby="firm-related">
             <div className="section__head">
               <div className="section__intro">
-                <span className="section__eyebrow">Bu kategoride</span>
+                <span className="section__eyebrow">
+                  {city ? `Bu şehirde · ${city.name}` : "Bu kategoride"}
+                </span>
                 <h2 className="section__title" id="firm-related">
                   Benzer firmalar
                 </h2>
               </div>
               {category && (
-                <Link className="section__link" to={`/kategori/${category.slug}`}>
+                /* Liste de aynı şehirle açılır: "Tümünü gör" başka illere
+                   taşımaz. Şehir çözülemezse kategori sayfasına düşer. */
+                <Link
+                  className="section__link"
+                  to={
+                    city
+                      ? `/firmalar?kategori=${category.slug}&sehir=${city.slug}`
+                      : `/kategori/${category.slug}`
+                  }
+                >
                   Tümünü gör
                   <Navigation size={14} strokeWidth={2} aria-hidden="true" />
                 </Link>
               )}
             </div>
-            <FirmGrid ids={related.map((c) => c.id)} />
+            <FirmGrid companies={related} />
           </section>
         )}
       </div>

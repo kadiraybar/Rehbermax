@@ -33,6 +33,7 @@ import {
   updateLeadStatus,
 } from "../lib/repo";
 import type { CompanyDraft } from "../lib/repo";
+import { PACKAGE_LABELS } from "../lib/packages";
 import type { Lead, LeadStatus } from "../lib/types";
 
 const LEAD_STATUSES: LeadStatus[] = ["yeni", "irtibat", "görüşme", "anlaşma", "iptal"];
@@ -236,9 +237,7 @@ function LeadRow({
           badges={
             <>
               {lead.packageKey && (
-                <Badge tone="blue">
-                  {lead.packageKey === "normal" ? "Normal Paket" : "Öne Çıkan Paket"}
-                </Badge>
+                <Badge tone="blue">{PACKAGE_LABELS[lead.packageKey]}</Badge>
               )}
               {convertedCompany ? (
                 <Badge tone="green">Firmaya dönüştü</Badge>
@@ -423,7 +422,8 @@ function ConvertLeadPanel({
     email: lead.email ?? "",
     website: "",
     socials: { ...lead.socials, whatsapp: lead.socials?.whatsapp ?? lead.phone ?? "" },
-    description: lead.note,
+    // Aday notu kurum içidir; halka açık firma açıklamasına kendiliğinden aktarılmaz.
+    description: "",
     // Personelin girdiği saatler varsa aynen aktarılır; yoksa createCompany varsayılanı
     hours: lead.hours,
     featured: false,

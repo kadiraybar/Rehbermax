@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, MapPin, Search, Trash2 } from "lucide-react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
-import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-setWorkerUrl(workerUrl);
 import "./CompanyLocationMap.css";
 import {
   formatCoordinates,
@@ -65,6 +63,7 @@ export default function CompanyLocationMap({
   const readyForGeocode = isGeocodeReady(parts);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
   const moduleRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -81,6 +80,7 @@ export default function CompanyLocationMap({
 
   const [ready, setReady] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  const [mapInRange, setMapInRange] = useState(false);
   const [status, setStatus] = useState<GeocodeStatus>("idle");
   const [message, setMessage] = useState("");
 
@@ -133,8 +133,29 @@ export default function CompanyLocationMap({
     else map.flyTo({ center: target, zoom, duration: 800 });
   }, []);
 
+  /* Harita aşağıdaysa kütüphaneyi yalnız kullanıcı yaklaşınca yükle. */
+  useEffect(() => {
+    const target = canvasWrapRef.current;
+    if (!target) return;
+    if (!("IntersectionObserver" in window)) {
+      setMapInRange(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setMapInRange(true);
+        observer.disconnect();
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
   /* Harita örneği bir kez kurulur; handler'lar ref üzerinden güncel kalır. */
   useEffect(() => {
+    if (!mapInRange) return;
     let disposed = false;
     let loadTimer: number | undefined;
 
@@ -142,6 +163,7 @@ export default function CompanyLocationMap({
       try {
         const maplibregl = moduleRef.current ?? (await import("maplibre-gl"));
         if (disposed || !containerRef.current) return;
+        maplibregl.setWorkerUrl(workerUrl);
         moduleRef.current = maplibregl;
 
         const start = coordsRef.current;
@@ -205,7 +227,7 @@ export default function CompanyLocationMap({
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [syncMarker]);
+  }, [mapInRange, syncMarker]);
 
   /* Koordinat değişimi (kayıtlı / geocode / manuel) marker'a yansır. */
   useEffect(() => {
@@ -328,7 +350,7 @@ export default function CompanyLocationMap({
         </div>
       </div>
 
-      <div className={`fr-map__canvas-wrap${disabled ? " is-disabled" : ""}`}>
+      <div ref={canvasWrapRef} className={`fr-map__canvas-wrap${disabled ? " is-disabled" : ""}`}>
         <div
           ref={containerRef}
           className="fr-map__canvas"

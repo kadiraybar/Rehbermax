@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   applyCompanyContent,
+  applyRemoteChanges,
   approveEftPayment,
   convertLead,
   createCompany,
   createLead,
   createPendingPayment,
   createSale,
+  createScraperCompany,
   districtCompanyCount,
   districtCountsByCity,
   listCategories,
   listCities,
+  listCompanies,
   listCommissions,
   listLeads,
   listReps,
@@ -281,6 +284,20 @@ describe("convertLead → potansiyel satış", () => {
     await expect(convertLead(lead.id, companyDraft(), admin)).rejects.toThrow();
     expect(listSales(admin).filter((s) => s.companyId === company.id)).toHaveLength(1);
   });
+
+  it("aday paketi satışa taşınır: tutar paket fiyatından, anahtar satış kaydına yazılır", async () => {
+    resetDB();
+    const rep = listReps()[0];
+    const repActor: Actor = { role: "temsilci", repId: rep.id };
+    const lead = createLead({ ...leadDraft(), packageKey: "web" }, repActor);
+
+    const company = await convertLead(lead.id, companyDraft(), admin);
+    const sale = listSales(admin).find((s) => s.companyId === company.id);
+
+    expect(sale).toBeDefined();
+    expect(sale!.amount).toBe(3000); // Web Sitesi Paketi fiyatı
+    expect(sale!.packageKey).toBe("web");
+  });
 });
 
 describe("paket tutarı → satış → ödeme → komisyon", () => {
@@ -364,6 +381,54 @@ describe("paket tutarı → satış → ödeme → komisyon", () => {
     await approveEftPayment(sale.id, admin);
     await expect(approveEftPayment(sale.id, admin)).rejects.toThrow();
     expect(salesCommissions(sale.id)).toHaveLength(1);
+  });
+
+  it("paket anahtarıyla satış: tutar paket fiyatından türetilir ve anahtar saklanır", () => {
+    resetDB();
+    const rep = listReps()[0];
+    const cases = [
+      { key: "normal" as const, amount: 1000 },
+      { key: "featured" as const, amount: 2000 },
+      { key: "web" as const, amount: 3000 },
+    ];
+    for (const c of cases) {
+      const company = companyFor(`Paket ${c.key}`);
+      const sale = createSale(
+        { companyId: company.id, channel: "temsilci", repId: rep.id, packageKey: c.key },
+        admin,
+      );
+      expect(sale.amount).toBe(c.amount);
+      expect(sale.packageKey).toBe(c.key);
+    }
+  });
+
+  it("paket anahtarı verilmeden açılan satış Normal fiyatını korur (eski davranış)", () => {
+    resetDB();
+    const rep = listReps()[0];
+    const company = companyFor("Paketsiz Satış");
+    const sale = createSale(
+      { companyId: company.id, channel: "temsilci", repId: rep.id },
+      admin,
+    );
+    expect(sale.amount).toBe(1000);
+    expect(sale.packageKey).toBeNull();
+  });
+
+  it("geçersiz paket anahtarı satışa yazılamaz", () => {
+    resetDB();
+    const rep = listReps()[0];
+    const company = companyFor("Geçersiz Paket");
+    expect(() =>
+      createSale(
+        {
+          companyId: company.id,
+          channel: "temsilci",
+          repId: rep.id,
+          packageKey: "gold" as never,
+        },
+        admin,
+      ),
+    ).toThrow(/paket/i);
   });
 });
 
@@ -461,5 +526,152 @@ describe("içerik kaynağı ve doğrulanmış hizmetler", () => {
       admin,
     );
     expect(company.services).toEqual(["Yağ değişimi", "Fren balatası"]);
+  });
+});
+
+/**
+ * Scraper koordinat aktarımı (Import.tsx → createScraperCompany zinciri):
+ * adayda çift olarak varsa (parseCoords aralık doğrulamasından geçti) kayda
+ * taşınır; yoksa alanlar undefined kalır ve koordinatsız kayıt oluşur.
+ */
+describe("createScraperCompany — koordinat aktarımı", () => {
+  const admin: Actor = { role: "admin" };
+
+  function scraperDraft(extra: Partial<Parameters<typeof createScraperCompany>[0]> = {}) {
+    const category = listCategories()[0];
+    const city = listCities()[0];
+    return {
+      name: "Scraper Konum Firma",
+      categoryId: category.id,
+      cityId: city.id,
+      district: city.districts[0] ?? "Merkez",
+      address: "Marulcu Mah., No:45",
+      phone: "0555 000 00 00",
+      description: "",
+      published: true,
+      socials: { source: "google-maps-scraper" as const },
+      ...extra,
+    };
+  }
+
+  it("koordinatlı scraper draft'ı latitude/longitude olarak kaydedilir", () => {
+    resetDB();
+    const company = createScraperCompany(
+      scraperDraft({ latitude: 37.7184936, longitude: 30.2841119 }),
+      admin,
+    );
+    expect(company.latitude).toBe(37.7184936);
+    expect(company.longitude).toBe(30.2841119);
+    // Adres metni değişmeden korunur (koordinat adresin yerine geçmez).
+    expect(company.address).toBe("Marulcu Mah., No:45");
+  });
+
+  it("koordinatsız scraper draft'ı koordinatsız kaydedilir (eski kayıt davranışı)", () => {
+    resetDB();
+    const company = createScraperCompany(scraperDraft(), admin);
+    expect(company.latitude).toBeUndefined();
+    expect(company.longitude).toBeUndefined();
+  });
+
+  it("tek taraflı koordinat çifti reddedilir — kayıt oluşmaz", () => {
+    resetDB();
+    expect(() =>
+      createScraperCompany(scraperDraft({ latitude: 37.7184936 }), admin),
+    ).toThrow("Konum koordinatları geçersiz.");
+    expect(listCompanies({ includeUnpublished: true }).map((c) => c.name)).not.toContain(
+      "Scraper Konum Firma",
+    );
+  });
+
+  it("aralık dışı koordinat çifti reddedilir — kayıt oluşmaz", () => {
+    resetDB();
+    const before = listCompanies({ includeUnpublished: true }).length;
+    expect(() =>
+      createScraperCompany(
+        scraperDraft({ latitude: 125, longitude: 30.28 }),
+        admin,
+      ),
+    ).toThrow("Konum koordinatları geçersiz.");
+    const after = listCompanies({ includeUnpublished: true });
+    expect(after).toHaveLength(before);
+    expect(after.map((c) => c.name)).not.toContain("Scraper Konum Firma");
+  });
+
+  it("koordinatsız eski kayıt güncellenmesi bozulmaz (updateCompany lat/lng dokunmaz)", () => {
+    resetDB();
+    const company = createScraperCompany(scraperDraft(), admin);
+    const updated = updateCompany(company.id, { description: "Yeni açıklama" }, admin);
+    expect(updated.latitude).toBeUndefined();
+    expect(updated.longitude).toBeUndefined();
+    expect(updated.description).toBe("Yeni açıklama");
+  });
+});
+
+describe("applyRemoteChanges — canlı güncelleme kısmi uygulaması", () => {
+  const admin: Actor = { role: "admin" };
+
+  it("yeni satır ekler, mevcut satırı günceller, removeIds ile siler", () => {
+    resetDB();
+    const base = createCompany(
+      {
+        name: "Canlı Test Firması",
+        categoryId: listCategories()[0].id,
+        cityId: listCities()[0].id,
+        district: "Merkez",
+        address: "Adres 1",
+        phone: "05000000001",
+        description: "",
+        published: false,
+      },
+      admin,
+    );
+    const before = listCompanies({ includeUnpublished: true }).length;
+
+    // 1) güncelleme (mevcut id)
+    applyRemoteChanges({
+      companies: { upsert: [{ ...base, name: "Güncellenmiş" }] },
+    });
+    expect(listCompanies({ includeUnpublished: true }).find((c) => c.id === base.id)?.name).toBe(
+      "Güncellenmiş",
+    );
+    expect(listCompanies({ includeUnpublished: true })).toHaveLength(before);
+
+    // 2) yeni satır
+    applyRemoteChanges({
+      companies: {
+        upsert: [{ ...base, id: "uzaktan-yeni", name: "Uzaktan Gelen" }],
+      },
+    });
+    expect(listCompanies({ includeUnpublished: true })).toHaveLength(before + 1);
+
+    // 3) silme
+    applyRemoteChanges({ companies: { removeIds: ["uzaktan-yeni"] } });
+    const after = listCompanies({ includeUnpublished: true });
+    expect(after).toHaveLength(before);
+    expect(after.find((c) => c.id === "uzaktan-yeni")).toBeUndefined();
+    expect(after.find((c) => c.id === base.id)?.name).toBe("Güncellenmiş");
+  });
+
+  it("boş yama hiçbir şey değiştirmez", () => {
+    resetDB();
+    const before = listCompanies({ includeUnpublished: true }).length;
+    applyRemoteChanges({});
+    applyRemoteChanges({ companies: {} });
+    applyRemoteChanges({ companies: { upsert: [], removeIds: [] } });
+    expect(listCompanies({ includeUnpublished: true })).toHaveLength(before);
+  });
+
+  it("removeIds + upsert birlikte çalışır (eşzamanlı silme ve ekleme)", () => {
+    resetDB();
+    const first = listCompanies({ includeUnpublished: true })[0];
+    applyRemoteChanges({
+      companies: {
+        upsert: [{ ...first, id: "yeni-1", name: "Yeni Kayıt" }],
+        removeIds: [first.id],
+      },
+    });
+    const after = listCompanies({ includeUnpublished: true });
+    expect(after.find((c) => c.id === first.id)).toBeUndefined();
+    expect(after.find((c) => c.id === "yeni-1")?.name).toBe("Yeni Kayıt");
   });
 });

@@ -148,7 +148,7 @@ export interface Lead {
   latitude?: number;
   longitude?: number;
   /** Seçilen üyelik paketi (note işareti içinde taşınır; şema değişmez). */
-  packageKey?: "normal" | "featured";
+  packageKey?: "normal" | "featured" | "web";
   /**
    * İşletmenin çalışma saatleri. `leads` tablosunda kolon olmadığından
    * `note` işaretiyle taşınır (bkz. lib/leadLocation.ts); firma dönüşümünde
@@ -190,6 +190,8 @@ export interface Sale {
   /** Doğrudan satışsa, işletmenin kullandığı temsilci referans kodu */
   referralCode?: string;
   amount: number;
+  /** Seçilen üyelik paketi (0025; eski satışlarda null — tutarları değişmez). */
+  packageKey?: "normal" | "featured" | "web" | null;
   status: SaleStatus;
   createdAt: string;
   confirmedAt?: string;
@@ -406,6 +408,10 @@ export interface EngagementSettings {
 /** Yönetim tarafından değiştirilebilir iş kuralları — kaynak koda SABLLENMEZ */
 export interface Settings extends EngagementSettings {
   membershipPrice: number;
+  /** Öne Çıkan Paket fiyatı (TL) — Normal Paket'ten bağımsız (0024). */
+  featuredPrice: number;
+  /** Web Sitesi Paketi fiyatı (TL) — bireysel web sitesi dahil (0024). */
+  webPrice: number;
   /** Temsilci komisyon oranı (%). Satış tutarıyla çarpılarak hesaplanır. */
   repCommission: number;
   referralReward: number;

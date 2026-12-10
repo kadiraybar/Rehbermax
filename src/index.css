@@ -594,46 +594,99 @@ textarea {
   to { transform: rotate(360deg); }
 }
 
-/*
- * Kamu sayfası açılış iskeleti — BootGate yalnız panellerde beklediği için
- * halka açık sayfalar panel verisini beklemez, kısa sürede yerel iskeletle
- * açılır. reduced-motion altında parlama animasyonu kapanır.
- */
-.boot-skeleton {
-  min-height: 100vh;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 48px 20px;
-}
-
-.boot-skeleton__line,
-.boot-skeleton__card {
-  background: color-mix(in srgb, var(--text-2) 14%, transparent);
-  border-radius: 8px;
-  animation: skeleton-pulse 1.3s ease-in-out infinite;
-}
-
-.boot-skeleton__line { height: 16px; margin-bottom: 12px; }
-.boot-skeleton__line--title { height: 34px; width: 46%; margin-bottom: 20px; }
-.boot-skeleton__line--short { width: 62%; }
-
-.boot-skeleton__grid {
+/* Marka açılışı — gerçek doluluk taklidi yapmayan indeterminate gösterge. */
+.brand-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
-  margin-top: 34px;
+  place-items: center;
+  min-height: 100vh;
+  background: #f4f7fc;
+  color: #0d1b2e;
 }
 
-.boot-skeleton__card { height: 168px; }
+.brand-loader--rehbermax {
+  background: #f2f2f0;
+  color: #3a3a37;
+}
 
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
+.brand-loader--rehbermax.is-dark {
+  background: #141412;
+  color: #f2f2f0;
+}
+
+.brand-loader__content {
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  animation: brand-loader-fade-in 520ms ease-out both;
+}
+
+.brand-loader__logo {
+  display: block;
+  width: min(78vw, 360px);
+  height: auto;
+  object-fit: contain;
+}
+
+.brand-loader__name {
+  font-size: clamp(2rem, 8vw, 3.5rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+}
+
+.brand-loader__track {
+  position: relative;
+  display: block;
+  width: 104px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.brand-loader__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: inherit;
+  background: #2563eb;
+  animation: brand-loader-progress 1.35s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.brand-loader--rehbermax .brand-loader__bar {
+  background: #607600;
+}
+
+.brand-loader--rehbermax.is-dark .brand-loader__bar {
+  background: #d8f831;
+}
+
+.brand-page-reveal {
+  min-height: 100vh;
+  animation: brand-page-reveal 480ms ease both;
+}
+
+@keyframes brand-loader-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes brand-loader-progress {
+  from { transform: translateX(-115%); }
+  to { transform: translateX(275%); }
+}
+
+@keyframes brand-page-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .boot-skeleton__line,
-  .boot-skeleton__card { animation: none; }
+  .brand-loader__content,
+  .brand-loader__bar,
+  .brand-page-reveal { animation: none; }
 }
 
 /* Buton içi yükleme göstergesi (Loader2 ikonu) */
