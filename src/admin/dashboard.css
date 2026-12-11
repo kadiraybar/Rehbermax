@@ -630,6 +630,31 @@
   transform: rotate(-90deg);
 }
 
+/* Sunucudan okuma sürerken düğme kilitli kalır; simge döner. */
+.dv__refresh:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.dv__refresh--busy svg {
+  animation: dv-refresh-spin 0.9s linear infinite;
+}
+
+@keyframes dv-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Yenileme hatası: düğmenin altında tek satır, sakin ton. */
+.dv__refresh-error {
+  margin: 0;
+  padding: 8px 22px 0;
+  color: #9a3412;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
 .dv__all {
   display: inline-flex;
   align-items: center;

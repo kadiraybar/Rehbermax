@@ -10,7 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatDateTime } from "../lib/format";
-import { companyIndex, listEngagementCounters } from "../lib/repo";
+import { companyIndex, listEngagementCounters, reloadEngagementTables } from "../lib/repo";
 import { ENGAGEMENT_KINDS } from "../lib/engagement";
 import type { EngagementKind } from "../lib/types";
 
@@ -32,6 +32,7 @@ import type { EngagementKind } from "../lib/types";
  */
 
 const numberFormat = new Intl.NumberFormat("tr-TR");
+const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
 interface TopRow {
   id: string;
@@ -48,6 +49,32 @@ function emptyTotals(): Record<EngagementKind, number> {
 
 export default function DigitalVisibility() {
   const [, setTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  /** Bu görünümün sunucudan okunduğu an — "son sayım" tarihinden ayrıdır. */
+  const [readAt, setReadAt] = useState(() => new Date());
+
+  /*
+   * "Yenile" SUNUCUDAN okur (repo.reloadEngagementTables): yalnız yeniden
+   * çizmek bayat veriyi gösterirdi. Demo modda repo isteği atlar, veri
+   * zaten yereldir.
+   */
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      await reloadEngagementTables();
+      setReadAt(new Date());
+      setTick((tick) => tick + 1);
+    } catch (error) {
+      setRefreshError(
+        error instanceof Error ? error.message : "Sayaçlar yenilenemedi. Tekrar deneyin.",
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const counters = listEngagementCounters();
   const companiesById = companyIndex();
@@ -103,12 +130,14 @@ export default function DigitalVisibility() {
         <div className="dv__head-actions">
           <button
             type="button"
-            className="dv__refresh"
-            onClick={() => setTick((tick) => tick + 1)}
-            title="Sayaçları yeniden oku"
+            className={`dv__refresh${refreshing ? " dv__refresh--busy" : ""}`}
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            title="Sayaçları sunucudan yeniden oku"
           >
             <RefreshCw size={13} strokeWidth={2.2} aria-hidden="true" />
-            Yenile
+            {refreshing ? "Yenileniyor…" : "Yenile"}
           </button>
           <Link className="dv__all" to="/yonetim/etkilesimler">
             Tümünü Gör
@@ -116,6 +145,12 @@ export default function DigitalVisibility() {
           </Link>
         </div>
       </header>
+
+      {refreshError ? (
+        <p className="dv__refresh-error" role="status">
+          {refreshError}
+        </p>
+      ) : null}
 
       {/* Dört sayaç — tek satırda, sıfır veride de aynı yükseklik. */}
       <div className="dv__strip">
@@ -217,8 +252,10 @@ export default function DigitalVisibility() {
         <summary>Sayaç ayrıntıları ve yöntem</summary>
         <p>
           Sayaçlar firma ve tür başına birikimli toplamdır; olay geçmişi tutulmadığı için günlük ya
-          da haftalık büyüme grafiği gösterilmez.
-          {lastUpdated ? <> Son güncelleme: {formatDateTime(lastUpdated)}.</> : null}
+          da haftalık büyüme grafiği gösterilmez. "Son sayım" en yeni ziyaretin saatidir, sayfanın
+          açıldığı saat değildir; yeni ziyaret gelmedikçe değişmez.
+          {lastUpdated ? <> Son sayım: {formatDateTime(lastUpdated)}.</> : null} Bu görünüm{" "}
+          {timeFormat.format(readAt)} itibarıyla okundu.
         </p>
       </details>
     </section>

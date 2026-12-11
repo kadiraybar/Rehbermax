@@ -31,7 +31,7 @@ import { searchScore } from "./search";
 import { uid, nowISO, log } from "./engine";
 import * as engine from "./engine";
 import { isSupabaseConfigured, supabase } from "./supabase";
-import { bindSyncBridge, companyFromRow, emptyDB, flushNow, leadFromRow, loadSnapshot, PANEL_CORE_TABLES, QUERY_TIMEOUT_MS, scheduleSync, snapshotTables } from "./dataSource";
+import { bindSyncBridge, companyFromRow, emptyDB, ENGAGEMENT_TABLES, flushNow, leadFromRow, loadSnapshot, PANEL_CORE_TABLES, QUERY_TIMEOUT_MS, scheduleSync, snapshotTables } from "./dataSource";
 import { scheduleSeoRebuild, companySeoSnapshot, seoRelevantChange } from "./seoRebuild";
 import { normalizeCoordinates } from "./coordinates";
 import { isValidPackageAmount, packageAmount, type PackageKey } from "./packages";
@@ -321,6 +321,20 @@ export async function ensureTables(tables: readonly string[]): Promise<void> {
   });
   ensureInflight.set(key, flight);
   return flight;
+}
+
+/**
+ * Etkileşim sayaçlarını sunucudan YENİDEN okur — panel "Yenile" düğmesi.
+ *
+ * `ensureTables` yüklü tabloyu tekrar sormaz; bu fonksiyon yüklü kümesine
+ * bakmadan yalnız sayaç tablolarını ister ve sonucu kısmi uygular. Demo
+ * modda veri yerelden okunduğu için istek yapılmaz.
+ * Hata yukarı taşınır: düğme "yenilenemedi" durumunu gösterebilsin.
+ */
+export async function reloadEngagementTables(): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { db, tables: got } = await loadSnapshot({ tables: [...ENGAGEMENT_TABLES] });
+  applySnapshotPartial(db, got);
 }
 
 /* ============ YETKİ KONTROLLERİ ============ */
@@ -3107,16 +3121,17 @@ export function listEngagementNotifications(limit = 20): EngagementNotification[
  * SUPABASE MODU: sayaç ve eşik kararı sunucuda, tek transaction içinde
  * (`track_company_engagement` RPC) verilir — eşzamanlı ziyaretlerde sayaç
  * kaybolmaz ve aynı sayım için ikinci bildirim yazılamaz.
+ *
+ * DİKKAT — yerel firma kaydı ARANMAZ: kamu görüntüsünde `companies` tablosu
+ * bilinçli olarak inmez (firma verisi `catalog.ts` ile sayfalanır). Eski
+ * "önce yerelde ara" kapısı bu yüzden kamu sayfalarında hiçbir sayım
+ * yapmıyordu. Yayın denetimi sunucuda, RPC içinde yapılır.
  * DEMO MOD: aynı kural `applyEngagementToDB` ile yerel veri kümesinde uygulanır.
  */
 export async function trackEngagement(
   companyId: string,
   kind: EngagementKind,
 ): Promise<EngagementNotification | null> {
-  const db = getDB();
-  const company = db.companies.find((c) => c.id === companyId);
-  if (!company || !company.published) return null;
-
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.rpc("track_company_engagement", {
       p_company_id: companyId,
