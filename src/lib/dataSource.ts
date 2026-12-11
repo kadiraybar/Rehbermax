@@ -1009,8 +1009,14 @@ export function snapshotTables(includeEngagement: boolean, scope: SnapshotScope 
 }
 
 /**
- * Panel çekirdeği: ilk rota veri kapısı ve login/rol geçişlerinde kullanılan
- * temel tablolar. İlk rotaya özel tablolarla aynı turda yüklenir.
+ * Aşama 3+4 — panel ÇEKİRDEĞİ: ilk rota veri kapısı ve login/rol
+ * geçişlerinde kullanılan temel tablolar. İlk rotaya özel tablolarla aynı
+ * turda yüklenir.
+ *
+ * `companies` AŞAMA 4'te çekirdekten çıkarıldı: firma listesi sayfalı ve
+ * sunucu taraflı (`fetchCompaniesPage`) iner; tam tablo yalnız tüm firmaları
+ * bekleyen rotalarda rota kapısı `ensureTables(["companies"])` ile tamamlar.
+ * Böylece ilk açılışta firma satırı indirilmez.
  *
  * Katalog (kategori/il/ilçe/ayar) anon açılıştan gelir; oturum çekirdeğiyle
  * MÜKERRER İNDİRİLMEZ — `authFlow` yalnız eksik olanları tamamlar.
@@ -1019,7 +1025,6 @@ export const PANEL_CORE_TABLES = [
   "categories",
   "cities",
   "city_districts",
-  "companies",
   "leads",
   "app_settings",
   "sales_reps",
@@ -1029,8 +1034,11 @@ export const PANEL_CORE_TABLES = [
  * Rol/oturum duyarlı çekirdek: kimin RLS kapsamı değişirse değişsin (giriş,
  * rol değişimi) HER ZAMAN tazelenir. Katalog ve ayarlar role bağımsızdır —
  * aynı oturumda tekrar sorgulanmaz (mükerrer indirme önlenir).
+ *
+ * `companies` burada da yok: pencere verisi rol değişiminde
+ * `applyCoreSnapshot` ile zaten boşaltılır; girişte tam firma tablosu inmez.
  */
-export const SESSION_CORE_TABLES = ["companies", "leads", "sales_reps"] as const;
+export const SESSION_CORE_TABLES = ["leads", "sales_reps"] as const;
 
 /** Oturumun RLS yetkisine göre görünen tabloları okur. */
 export async function loadSnapshot(options: SnapshotOptions = {}): Promise<SnapshotResult> {
@@ -1552,4 +1560,223 @@ export async function flushNow(): Promise<void> {
     syncTimer = null;
   }
   await startFlush();
+}
+
+/* ============ AŞAMA 4 — FİRMA LİSTESİ: SUNUCU TARAFI SAYFALAMA ============ */
+
+/**
+ * Arama girdisi katlaması — mevcut istemci davranışının birebir aynısı:
+ * Türkçe lowercase + İ/ı → i. Buna ek olarak PostgREST `or()` gramerini
+ * bozan karakterler (`,`, parantez, tırnak, LIKE meta karakterleri ve
+ * `*` desen ayracı) boşluğa çevrilir; sunucu bunları boşluk sayar.
+ */
+export function foldCompanyQuery(raw: string): string {
+  return raw
+    .toLocaleLowerCase("tr")
+    .replace(/İ/g, "i")
+    .replace(/ı/g, "i")
+    .replace(/[%,_()"\\*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64);
+}
+
+/**
+ * I ailesi (i/İ/I/ı) için desen varyantları: veritabanı `ilike` tr-lowercase
+ * katlaması yapmaz ('İ' → 'i̇' iki karakter), bu yüzden desen tarafında
+ * tek-değişiklikli varyantlar üretilir (`catalog.ts` `searchVariants`
+ * yaklaşımıyla aynı sınır: en fazla ilk 3 'i' pozisyonu, toplam 7 varyant).
+ * Çoğu sorgu tek-'i' olduğundan taban desen + birkaç varyant yeterlidir.
+ */
+function companyQueryVariants(folded: string): string[] {
+  const out = [folded];
+  const positions: number[] = [];
+  for (let i = 0; i < folded.length && positions.length < 3; i++) {
+    if (folded[i] === "i") positions.push(i);
+  }
+  for (const i of positions) {
+    for (const alt of ["İ", "I", "ı"]) {
+      const variant = folded.slice(0, i) + alt + folded.slice(i + 1);
+      if (!out.includes(variant)) out.push(variant);
+    }
+  }
+  return out.slice(0, 7);
+}
+
+/**
+ * `q` ile eşleşen şehir id'leri — mevcut istemci katlama semantiğiyle.
+ * `cities` snapshot'tan okunur (ek ağ isteği yok); eşleşen id'ler sorguya
+ * `city_id.in.(...)` olarak eklenir (şehir adı alanlar arası eşleşmede de
+ * şehir üzerinden bulunur).
+ */
+export function matchCompanyCityIds(
+  q: string,
+  cities: ReadonlyArray<{ id: string; name: string }>,
+): string[] {
+  const folded = foldCompanyQuery(q);
+  if (!folded) return [];
+  return cities.filter((c) => foldCompanyQuery(c.name).includes(folded)).map((c) => c.id);
+}
+
+export type CompanyStatusFilter = "all" | "published" | "unpublished" | "archived";
+
+/** Firma sayfası filtreleri — tamamı Supabase'de uygulanır. */
+export interface CompanyPageFilters {
+  /** Boş/yalnız boşluk = arama yok. */
+  q?: string;
+  categoryId?: string;
+  cityId?: string;
+  /** Tam (case-sensitive) ilçe eşleşmesi — mevcut istemci davranışı. */
+  district?: string;
+  /** Varsayılan "all": arşivdekiler hariç (mecek listede görünmez). */
+  status?: CompanyStatusFilter;
+}
+
+type CompanySelectBuilder = ReturnType<
+  ReturnType<NonNullable<typeof supabase>["from"]>["select"]
+>;
+
+/** Filtreleri (durum/kategori/şehir/ilçe/arama) sorguya uygular. */
+function companyFilterQuery(
+  builder: CompanySelectBuilder,
+  filters: CompanyPageFilters,
+  cityIds: readonly string[],
+): CompanySelectBuilder {
+  let q = builder;
+  const status = filters.status ?? "all";
+  if (status === "archived") {
+    q = q.not("archived_at", "is", null);
+  } else {
+    q = q.is("archived_at", null);
+    if (status === "published") q = q.eq("published", true);
+    if (status === "unpublished") q = q.eq("published", false);
+  }
+  if (filters.categoryId) q = q.eq("category_id", filters.categoryId);
+  if (filters.cityId) q = q.eq("city_id", filters.cityId);
+  if (filters.district) q = q.eq("district", filters.district);
+
+  const folded = foldCompanyQuery(filters.q ?? "");
+  if (folded) {
+    const parts: string[] = [];
+    for (const variant of companyQueryVariants(folded)) {
+      const wild = `*${variant}*`;
+      parts.push(
+        `name.ilike.${wild}`,
+        `district.ilike.${wild}`,
+        `address.ilike.${wild}`,
+        `phone.ilike.${wild}`,
+        `email.ilike.${wild}`,
+      );
+    }
+    if (cityIds.length) parts.push(`city_id.in.(${cityIds.join(",")})`);
+    q = q.or(parts.join(","));
+  }
+  return q;
+}
+
+export type CompaniesPage = {
+  rows: Company[];
+  /** `withCount` ile istendiyse filtrelenmiş toplam; sonraki sayfalarda null. */
+  total: number | null;
+};
+
+/**
+ * Firma sayfası — filtre/sıralama/sayfalama tamamen Supabase'de.
+ *
+ * - Sıralama: önce öne çıkanlar, sonra ad (mevcut liste sırasının karşılığı).
+ * - `withCount`: yalnız filtre anahtarının ilk isteğinde `count: exact`;
+ *   sonraki sayfa geçişlerinde sayaç tekrar sorulmaz (requirement 4).
+ * - `cityIds`: `q` ile eşleşen şehirler (`matchCompanyCityIds`).
+ * - Hata fırlatır; çağıran sayfa hatayı banner'da gösterir.
+ */
+export async function fetchCompaniesPage(
+  filters: CompanyPageFilters,
+  page: number,
+  pageSize: number,
+  options: { withCount?: boolean; cityIds?: readonly string[] } = {},
+): Promise<CompaniesPage> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const from = (Math.max(1, Math.floor(page)) - 1) * pageSize;
+  const builder = supabase
+    .from("companies")
+    .select("*", options.withCount ? { count: "exact" } : undefined);
+  const { data, error, count } = await companyFilterQuery(
+    builder,
+    filters,
+    options.cityIds ?? [],
+  )
+    .order("featured", { ascending: false })
+    .order("name", { ascending: true })
+    // Son çapa: aynı ad+öne çıkan durumunda sayfa sınırları kaymasın
+    // (kararlı sayfalama — aksi halde bir satır iki sayfada görünebilir).
+    .order("id", { ascending: true })
+    .range(from, from + pageSize - 1)
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(`companies: ${error.message}`);
+  const rows = ((data ?? []) as Record<string, unknown>[]).map(companyFromRow);
+  return { rows, total: options.withCount ? (count ?? rows.length) : null };
+}
+
+/**
+ * Filtrelenmiş firma SAYISI — yalnız başlık/rozet sayaçları için (head +
+ * `count: exact`, gövde inmez). Sayfa geçişlerinde çağrılmaz.
+ */
+export async function countCompanies(
+  filters: CompanyPageFilters,
+  cityIds: readonly string[] = [],
+): Promise<number> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const { count, error } = await companyFilterQuery(
+    supabase.from("companies").select("*", { count: "exact", head: true }),
+    filters,
+    cityIds,
+  ).abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(`companies: ${error.message}`);
+  return count ?? 0;
+}
+
+/**
+ * Filtreyle eşleşen TÜM firmalar (sayfalama yok) — yalnız "Hepsini yayına
+ * al" gibi açık bir kullanıcı eyleminde çağrılır; her sayfa isteğinde
+ * çalıştırılmaz.
+ */
+export async function fetchMatchingCompanies(
+  filters: CompanyPageFilters,
+  cityIds: readonly string[] = [],
+): Promise<Company[]> {
+  const out: Company[] = [];
+  const size = 1000;
+  for (let page = 1; ; page++) {
+    const { rows } = await fetchCompaniesPage(filters, page, size, { cityIds });
+    out.push(...rows);
+    if (rows.length < size) break;
+  }
+  return out;
+}
+
+/**
+ * Bir şehirdeki firma ilçe değerleri (yalnız `district` kolonu, sayfalı) —
+ * filtre açılırken "eski/serbest ilçe" değerleri kaybolmasın diye
+ * (`city_districts` resmi listesinin üstüne eklenir).
+ */
+export async function fetchCompanyDistrictValues(cityId: string): Promise<string[]> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const seen = new Set<string>();
+  const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase
+      .from("companies")
+      .select("district")
+      .eq("city_id", cityId)
+      .range(from, from + size - 1)
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+    if (error) throw new Error(`companies: ${error.message}`);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    for (const row of rows) {
+      const value = sv(row, "district").trim();
+      if (value) seen.add(value);
+    }
+    if (rows.length < size) break;
+  }
+  return [...seen];
 }

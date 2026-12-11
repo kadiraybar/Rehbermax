@@ -38,11 +38,21 @@ import {
   listCities,
   listCompanies,
   listReps,
-  refreshPublishSnapshot,
   setCompanyArchived,
   setCompanyPublished,
+  setCompanyWindow,
   updateCompany,
 } from "../lib/repo";
+import {
+  countCompanies,
+  fetchCompaniesPage,
+  fetchCompanyDistrictValues,
+  fetchMatchingCompanies,
+  flushNow,
+  matchCompanyCityIds,
+  type CompanyPageFilters,
+} from "../lib/dataSource";
+import { isSupabaseConfigured } from "../lib/supabase";
 import type { CompanyDeletionImpact, CompanyDraft } from "../lib/repo";
 import type { Company } from "../lib/types";
 import { normalizeSearch } from "../lib/slug";
@@ -84,7 +94,8 @@ const SEARCH_DEBOUNCE_MS = 250;
 const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" });
 
 export default function AdminCompanies() {
-  useLiveDataRevision();
+  /** Canlı güncelleme turu: değişiklik geldiğinde sayfa ve sayaçlar tazelenir. */
+  const revision = useLiveDataRevision();
   const actor = useActor();
   const [q, setQ] = useState("");
   const [qApplied, setQApplied] = useState("");
@@ -105,9 +116,34 @@ export default function AdminCompanies() {
     company: Company;
     archived: boolean;
   } | null>(null);
-  /** Toplu işlem seçimi — yalnız GÖRÜNEN (filtrelenmiş) satırlar işaretlenebilir. */
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  /**
+   * Toplu işlem seçimi: id → satır. Satır NESNESİ saklanır çünkü firma
+   * listesi sayfalı indiğinde başka sayfalardaki seçili satırlar ayrıca
+   * bellekte tutulmalıdır (toplu işlem hedefi kaybolmasın).
+   * Filtre değişince temizlenir (sonuç kümesi değişir); sayfa değişince korunur.
+   */
+  const [selected, setSelected] = useState<Map<string, Company>>(new Map());
   const [tick, setTick] = useState(0);
+
+  /* ---- Aşama 4: firma listesi sunucu tarafında sayfalanır (Supabase modu) ---- */
+  const serverMode = isSupabaseConfigured;
+  const [serverRows, setServerRows] = useState<Company[]>([]);
+  /** Filtrelenmiş toplam — yalnız sayaç isteğinde gelir, sayfa geçişinde değil. */
+  const [shownTotal, setShownTotal] = useState(0);
+  const [counts, setCounts] = useState<{
+    active: number;
+    archived: number;
+    unpublished: number;
+  } | null>(null);
+  const [loading, setLoading] = useState(serverMode);
+  /** Seçili ilin firmalarındaki eski/özel ilçe değerleri (filtre listesi). */
+  const [cityDistrictValues, setCityDistrictValues] = useState<string[]>([]);
+  /** Son geçerli yanıt sırası: filtre/sayfa değişince eski yanıt yok sayılır. */
+  const requestSeq = useRef(0);
+  /** Son başarılı sayaç isteğinin anahtarı (sayfa geçişinde sayaç tekrar sorulmaz). */
+  const countedKey = useRef("");
+  /** Bulunulan sayfanın ait olduğu filtre anahtarı: filtre değişince sayfa 1'e döner. */
+  const pageFiltersKey = useRef("");
 
   /** Satır işlem menüleri: dışarı tıklama ve Esc ile kapanır (ortak davranış). */
   useFirmRowMenus();
@@ -122,23 +158,130 @@ export default function AdminCompanies() {
     return () => window.clearTimeout(t);
   }, [q]);
 
-  // Filtre değişince ilk sayfaya dön (yoksa boş sayfada kalınır).
-  useEffect(() => {
-    setPage(1);
-  }, [qApplied, catFilter, provinceFilter, districtFilter, statusFilter]);
-
   /** id→nesne eşlemesi: satır başına .find() taraması yerine O(1). */
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const cityById = useMemo(() => new Map(cities.map((c) => [c.id, c])), [cities]);
 
+  /**
+   * Yerel (demo) modda tek kaynak bu; Supabase modunda liste sayfadan gelir
+   * ve tam yerel tarama gerekmez (boş bırakılır — filtre/sayaçlar sunucuda).
+   */
   const allCompanies = useMemo(
-    () => listCompanies({ includeUnpublished: true }),
+    () => (serverMode ? [] : listCompanies({ includeUnpublished: true })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tick],
+    [tick, serverMode],
   );
 
   const selectedCity = findCityByName(cities, provinceFilter);
   const cityFilter = selectedCity?.id ?? "";
+
+  /* ------- Aşama 4: arama / filtre / sıralama Supabase tarafında ------- */
+
+  const filters: CompanyPageFilters = {
+    q: qApplied,
+    categoryId: catFilter || undefined,
+    cityId: cityFilter || undefined,
+    district: districtFilter || undefined,
+    status: statusFilter,
+  };
+  /** Statik ilin DB karşılığı yoksa eşleşme yoktur (istemci davranışıyla aynı). */
+  const cityMismatch = Boolean(provinceFilter) && !cityFilter;
+  /** Arama, şehir adı da içerir: eşleşen şehir id'leri sorguya OR olarak eklenir. */
+  const cityIds = useMemo(
+    () => (qApplied.trim() ? matchCompanyCityIds(qApplied, cities) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [qApplied, cities],
+  );
+  const filtersKey = [qApplied, catFilter, provinceFilter, districtFilter, statusFilter, cityFilter].join("\u0001");
+  /** Yalnız taze sayaç gerektiğinde değişir (filtre/aksiyon/canlı tur). */
+  const countNonce = tick + revision;
+
+  useEffect(() => {
+    if (!serverMode) return;
+    // Filtre değişince ilk sayfaya dön — sayfa 1 değilse ÖNCE sayfayı sıfırla,
+    // böylece eski sayfa aralığıyla yanlış istek atılmaz (ek tur yalnız render).
+    // Aksi tur (sayfa geçişi, aksiyon, canlı güncelleme) sayfayı korur.
+    if (pageFiltersKey.current !== filtersKey) {
+      pageFiltersKey.current = filtersKey;
+      if (page !== 1) {
+        requestSeq.current += 1; // bekleyen eski yanıt geçersiz kalsın
+        setPage(1);
+        return;
+      }
+    }
+    const seq = ++requestSeq.current;
+    const key = `${filtersKey}#${countNonce}`;
+    const withCount = countedKey.current !== key;
+    setLoading(true);
+    const load = async (): Promise<
+      [Awaited<ReturnType<typeof fetchCompaniesPage>>, number[] | null] | null
+    > => {
+      // Bekleyen yerel yazım önce sunucuya gitsin (rota kapısıyla aynı sıra):
+      // aksi halde yeni kayıt/listede görünmeyebilir.
+      await flushNow();
+      if (seq !== requestSeq.current) return null;
+      const pagePromise = cityMismatch
+        ? Promise.resolve({ rows: [] as Company[], total: withCount ? 0 : null })
+        : fetchCompaniesPage(filters, page, PAGE_SIZE, { withCount, cityIds });
+      const countPromise = withCount
+        ? Promise.all([
+            countCompanies({ status: "all" }),
+            countCompanies({ status: "archived" }),
+            cityMismatch
+              ? Promise.resolve(0)
+              : countCompanies({ ...filters, status: "unpublished" }),
+          ])
+        : Promise.resolve(null);
+      return Promise.all([pagePromise, countPromise]);
+    };
+    void load()
+      .then((res) => {
+        // Yeni istek başlamışsa bu yanıt eski filtre/sayfaya aittir: yok sayılır.
+        if (!res || seq !== requestSeq.current) return;
+        const [result, tally] = res;
+        countedKey.current = key;
+        setServerRows(result.rows);
+        if (result.total !== null) setShownTotal(result.total);
+        if (tally) setCounts({ active: tally[0], archived: tally[1], unpublished: tally[2] });
+        // Satırlar cache'e de yazılır: düzenleme/silme/yayınlama satırı orada arar.
+        setCompanyWindow(result.rows);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (seq !== requestSeq.current) return;
+        setError(err instanceof Error ? err.message : "Firma listesi okunamadı.");
+        setLoading(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMode, filtersKey, page, countNonce, cityMismatch, cityIds]);
+
+  /** Seçili ilin firma ilçe değerleri — resmî listenin üstüne eklenir. */
+  useEffect(() => {
+    if (!serverMode) return;
+    const cityId = selectedCity?.id;
+    if (!cityId) {
+      setCityDistrictValues([]);
+      return;
+    }
+    let alive = true;
+    fetchCompanyDistrictValues(cityId)
+      .then((values) => {
+        if (alive) setCityDistrictValues(values);
+      })
+      .catch(() => {
+        if (alive) setCityDistrictValues([]);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMode, selectedCity?.id]);
+
+  /** Filtre değişince seçim temizlenir: eski kümedeki satırlar uygulanmasın. */
+  useEffect(() => {
+    setSelected(new Map());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtersKey]);
 
   // Silme kapısı: finansal/etkileşim ilişkisi varsa canDelete=false.
   const deleteImpact = useMemo(() => {
@@ -151,7 +294,11 @@ export default function AdminCompanies() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleteTarget, tick]);
 
-  const companies = useMemo(
+  /**
+   * Filtrelenmiş küme. Supabase modunda SUNUCU tarafında uygulanır ve yalnız
+   * o anki sayfa satırları gelir; demo modda yerel liste taranır.
+   */
+  const filteredLocal = useMemo(
     () =>
       allCompanies.filter((c) => {
         if (catFilter && c.categoryId !== catFilter) return false;
@@ -186,21 +333,25 @@ export default function AdminCompanies() {
       cityById,
     ],
   );
+  const companies = serverMode ? serverRows : filteredLocal;
 
   /**
-   * Sayfalama: DOM'a yalnız o an görünen satırlar çizilir. Filtre/sıralama
-   * tam liste üzerinde çalışır (davranış değişmez), yalnız render dilimlenir.
+   * Sayfalama: DOM'a yalnız o an görünen satırlar çizilir. Sunucu modunda
+   * sayfa zaten `range` ile dilimlendi; toplam yalnız sayaç isteğinden gelir.
    */
-  const pageCount = Math.max(1, Math.ceil(companies.length / PAGE_SIZE));
+  const shownCount = serverMode ? shownTotal : companies.length;
+  const pageCount = Math.max(1, Math.ceil(shownCount / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const pageRows = useMemo(
-    () => companies.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
-    [companies, safePage],
+  const localPageRows = useMemo(
+    () => filteredLocal.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredLocal, safePage],
   );
+  const pageRows = serverMode ? serverRows : localPageRows;
 
   /**
    * Filtrede eski/özel ilçeler kaybolmasın: seçili ilin DB ilçeleri + o ildeki
-   * firmaların mevcut ilçe değerleri ortak listeye eklenir.
+   * firmaların mevcut ilçe değerleri ortak listeye eklenir. Supabase modunda
+   * firma ilçe değerleri ayrıca ve sayfalı okunur (tam liste inmez).
    */
   const extraDistrictNames = useMemo(() => {
     if (!selectedCity) return [];
@@ -208,7 +359,9 @@ export default function AdminCompanies() {
     const out: string[] = [];
     const candidates = [
       ...selectedCity.districts,
-      ...allCompanies.filter((c) => c.cityId === selectedCity.id).map((c) => c.district),
+      ...(serverMode
+        ? cityDistrictValues
+        : allCompanies.filter((c) => c.cityId === selectedCity.id).map((c) => c.district)),
     ];
     for (const raw of candidates) {
       const name = raw.trim();
@@ -219,7 +372,8 @@ export default function AdminCompanies() {
       out.push(name);
     }
     return out;
-  }, [selectedCity, allCompanies]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCity, allCompanies, serverMode, cityDistrictValues]);
 
   const hasFilters = Boolean(
     q.trim() || catFilter || provinceFilter || districtFilter || statusFilter !== "all",
@@ -251,39 +405,51 @@ export default function AdminCompanies() {
 
   /* ------- Toplu işlemler (O-8 sonrası canlığrafik tur) -------
    * Türetilmiş topluluklar memo'lanır: satır seçimi (selected değişimi) her
-   * seferinde 13K+ kaydı yeniden taramasın. */
+   * seferinde kaydı yeniden taramasın. */
 
-  const selectedRows = useMemo(
-    () => companies.filter((c) => selected.has(c.id)),
-    [companies, selected],
-  );
+  /** Seçili satırlar — sayfa değiştirilse de korunur (nesneler Map'te). */
+  const selectedRows = useMemo(() => [...selected.values()], [selected]);
+  /** Yalnız mevcut sayfadaki yayın-dışı satırlar (demo modu için). */
   const unpublishedRows = useMemo(
     () => companies.filter((c) => !c.published && !c.archivedAt),
     [companies],
   );
-  const archivedCount = useMemo(
+  const localArchivedCount = useMemo(
     () => allCompanies.filter((c) => c.archivedAt).length,
     [allCompanies],
   );
-  const activeCount = allCompanies.length - archivedCount;
-  const allSelected = companies.length > 0 && selectedRows.length === companies.length;
+  const localActiveCount = allCompanies.length - localArchivedCount;
+  /** Sayaçlar Supabase modunda baş (gövdesiz) istekle gelir. */
+  const archivedCount = serverMode ? (counts?.archived ?? 0) : localArchivedCount;
+  const activeCount = serverMode ? (counts?.active ?? 0) : localActiveCount;
+  const unpublishedCount = serverMode ? (counts?.unpublished ?? 0) : unpublishedRows.length;
+  const allSelected = companies.length > 0 && companies.every((c) => selected.has(c.id));
   /** Tek şehirli kurulumda konum sütununda yalnız ilçe gösterilir. */
   const singleCity = useMemo(
     () => new Set(companies.map((c) => c.cityId)).size === 1,
     [companies],
   );
 
-  function toggleRow(id: string) {
+  function toggleRow(co: Company) {
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const next = new Map(prev);
+      if (next.has(co.id)) next.delete(co.id);
+      else next.set(co.id, co);
       return next;
     });
   }
 
+  /** Başlık kutusu: o anki (filtrelenmiş) listedeki satırların tümü. */
   function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(companies.map((c) => c.id)));
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (allSelected) {
+        for (const c of companies) next.delete(c.id);
+      } else {
+        for (const c of companies) next.set(c.id, c);
+      }
+      return next;
+    });
   }
 
   /**
@@ -313,9 +479,9 @@ export default function AdminCompanies() {
         });
       }
     }
-    // Toplu iş: snapshot bir kez hizalanır (satır başına tam okuma yapılmaz).
-    if (ok > 0) await refreshPublishSnapshot();
-    setSelected(new Set());
+    // Toplu iş sonrası sayfa + sayaçlar bir kez tazelenir; satır başına tam
+    // okuma (eski refreshPublishSnapshot → tüm snapshot) yapılmaz.
+    setSelected(new Map());
     setError(null);
     setNotice(null);
     if (failed.length) {
@@ -354,13 +520,27 @@ export default function AdminCompanies() {
     );
   }
 
-  /** HEPSİNİ YAYINA AL — görüntülenen (filtrelenmiş) listedeki yayın-dışı firmalar. */
+  /** HEPSİNİ YAYINA AL — filtrelenmiş listedeki TÜM yayın-dışı firmalar. */
   async function publishAllVisible() {
-    if (!unpublishedRows.length) {
+    if (!unpublishedCount) {
       setNotice("Listede yayın dışı firma yok — her şey zaten yayında.");
       return;
     }
-    await applyPublished(unpublishedRows, true, { done: "yayına alındı", failed: "yayına alınamadı" });
+    // Supabase modunda liste sayfalı: hedefler ihtiyaç anında sunucudan alınır.
+    let targets: ReturnType<typeof listCompanies>;
+    try {
+      targets = serverMode
+        ? await fetchMatchingCompanies({ ...filters, status: "unpublished" }, cityIds)
+        : unpublishedRows;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Yayın dışı firma listesi okunamadı.");
+      return;
+    }
+    if (!targets.length) {
+      setNotice("Listede yayın dışı firma yok — her şey zaten yayında.");
+      return;
+    }
+    await applyPublished(targets, true, { done: "yayına alındı", failed: "yayına alınamadı" });
   }
 
   /** Kalıcı silme: modal + yazılı firma adı onayı + ilişki guard'ı. */
@@ -372,7 +552,7 @@ export default function AdminCompanies() {
       setDeleteTarget(null);
       setDeleteConfirm("");
       setSelected((prev) => {
-        const next = new Set(prev);
+        const next = new Map(prev);
         next.delete(target.id);
         return next;
       });
@@ -401,9 +581,9 @@ export default function AdminCompanies() {
         title="Firmalar"
         action={
           <div style={{ display: "flex", gap: 10 }}>
-            <button className="btn" onClick={() => void publishAllVisible()} disabled={creating || unpublishedRows.length === 0}>
+            <button className="btn" onClick={() => void publishAllVisible()} disabled={creating || unpublishedCount === 0}>
               <ArrowUpCircle size={16} strokeWidth={1.9} aria-hidden="true" />
-              Hepsini yayına al{!creating && unpublishedRows.length ? ` (${unpublishedRows.length})` : ""}
+              Hepsini yayına al{!creating && unpublishedCount ? ` (${unpublishedCount})` : ""}
             </button>
             <button className="btn btn--primary" onClick={() => setCreating((c) => !c)}>
               {creating ? (
@@ -440,16 +620,16 @@ export default function AdminCompanies() {
         <>
           <FirmFilters
             total={statusFilter === "archived" ? archivedCount : activeCount}
-            shown={companies.length}
+            shown={shownCount}
             unit="firma"
             hasFilters={hasFilters}
             onClear={clearFilters}
             label="Firma listesi filtreleri"
             extra={
-              unpublishedRows.length || archivedCount ? (
+              unpublishedCount || archivedCount ? (
                 <span className="text-muted small">
-                  {unpublishedRows.length ? `${unpublishedRows.length} yayın dışı` : ""}
-                  {unpublishedRows.length && archivedCount ? " · " : ""}
+                  {unpublishedCount ? `${unpublishedCount} yayın dışı` : ""}
+                  {unpublishedCount && archivedCount ? " · " : ""}
                   {archivedCount ? `${archivedCount} arşivde` : ""}
                 </span>
               ) : undefined
@@ -513,7 +693,13 @@ export default function AdminCompanies() {
         </>
       )}
 
-      {!creating && companies.length === 0 ? (
+      {!creating && loading ? (
+        <p className="text-muted small" role="status" style={{ padding: "18px 4px" }}>
+          Firma listesi yükleniyor…
+        </p>
+      ) : null}
+
+      {!creating && !loading && companies.length === 0 ? (
         <EmptyState
           icon={<Store size={30} strokeWidth={1.5} aria-hidden="true" />}
           title="Firma bulunamadı"
@@ -535,7 +721,7 @@ export default function AdminCompanies() {
           <span className="text-muted small">
             Kalıcı silme yalnız satır menüsünden, firma adı onayıyla yapılır.
           </span>
-          <button className="btn btn--sm btn--ghost" onClick={() => setSelected(new Set())}>
+          <button className="btn btn--sm btn--ghost" onClick={() => setSelected(new Map())}>
             Seçimi bırak
           </button>
         </div>
@@ -569,7 +755,7 @@ export default function AdminCompanies() {
                       <input
                         type="checkbox"
                         checked={selected.has(co.id)}
-                        onChange={() => toggleRow(co.id)}
+                        onChange={() => toggleRow(co)}
                         aria-label={`${co.name} seç`}
                       />
                     </td>
@@ -693,7 +879,7 @@ export default function AdminCompanies() {
       )}
 
       {/* Sayfalama — DOM'da yalnız görünen satırlar; toplam/ filtre davranışı değişmez. */}
-      {!creating && companies.length > PAGE_SIZE && (
+      {!creating && shownCount > PAGE_SIZE && (
         <nav
           aria-label="Firma listesi sayfaları"
           style={{
@@ -706,8 +892,8 @@ export default function AdminCompanies() {
           }}
         >
           <span className="small text-muted">
-            {companies.length} kayıttan {(safePage - 1) * PAGE_SIZE + 1}–
-            {Math.min(safePage * PAGE_SIZE, companies.length)} arası · Sayfa {safePage}/
+            {shownCount} kayıttan {(safePage - 1) * PAGE_SIZE + 1}–
+            {Math.min(safePage * PAGE_SIZE, shownCount)} arası · Sayfa {safePage}/
             {pageCount}
           </span>
           <button

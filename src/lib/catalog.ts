@@ -32,6 +32,10 @@ import type { Company } from "./types";
 export const CATALOG_PAGE_SIZE = 30;
 /** Tek istekte istenebilecek azami sayfa boyu. */
 export const CATALOG_MAX_PAGE_SIZE = 60;
+/** Liste başında duran öne çıkan firma sayısı. */
+export const FEATURED_LEAD_LIMIT = 100;
+/** Öne çıkanlardan sonra gösterilen "en çok görüntülenen" firma sayısı. */
+export const POPULAR_LEAD_LIMIT = 100;
 
 /**
  * Liste için gereken kolonlar. `description`, `socials`, `services`, `address`
@@ -223,6 +227,7 @@ export function invalidateCatalogCache(): void {
   statsRpcUnavailable = false;
   districtRpcUnavailable = false;
   searchRpcUnavailable = false;
+  listRpcUnavailable = false;
 }
 
 /* =========================================================
@@ -244,6 +249,8 @@ type LocalCatalogProvider = {
   }): Company[];
   getCompanyBySlug(slug: string): Company | undefined;
   districtCountsByCity(cityId: string): Map<string, number>;
+  /** Firma kimliği → profil görüntülenme sayısı (demo modda sıralama için). */
+  profileViews(): Record<string, number>;
 };
 
 /**
@@ -254,6 +261,7 @@ type LocalCatalogProvider = {
 let statsRpcUnavailable = false;
 let districtRpcUnavailable = false;
 let searchRpcUnavailable = false;
+let listRpcUnavailable = false;
 
 let localProvider: LocalCatalogProvider | null = null;
 
@@ -366,6 +374,71 @@ function sortByRelevance(rows: Company[], q?: string): Company[] {
   });
 }
 
+/**
+ * Liste sırası (tek kaynak):
+ *   1) ada göre ilk `FEATURED_LEAD_LIMIT` öne çıkan firma,
+ *   2) öne çıkan blok dışında en çok profil görüntülenen `POPULAR_LEAD_LIMIT` firma,
+ *   3) kalan herkes ada göre A-Z.
+ * `views` firma kimliği → profil görüntülenmesi; boşsa ikinci blok atlanır.
+ */
+export function orderListing(
+  rows: Company[],
+  views: Record<string, number> = {},
+  featuredLimit = FEATURED_LEAD_LIMIT,
+  popularLimit = POPULAR_LEAD_LIMIT,
+): Company[] {
+  const byName = (a: Company, b: Company) => a.name.localeCompare(b.name, "tr");
+  const featured = rows.filter((row) => row.featured).sort(byName);
+  const lead = featured.slice(0, featuredLimit);
+  const leadIds = new Set(lead.map((row) => row.id));
+
+  const popular = rows
+    .filter((row) => !leadIds.has(row.id) && (views[row.id] ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (views[b.id] ?? 0) - (views[a.id] ?? 0) ||
+        byName(a, b) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(0, popularLimit);
+  const popularIds = new Set(popular.map((row) => row.id));
+
+  const rest = rows
+    .filter((row) => !leadIds.has(row.id) && !popularIds.has(row.id))
+    .sort(byName);
+  return [...lead, ...popular, ...rest];
+}
+
+/**
+ * Liste RPC'si (migration 0032): öne çıkanlar → en çok görüntülenenler → A-Z.
+ * Fonksiyon yoksa (eski şema) `null` döner; çağıran yedek sıralamaya düşer.
+ */
+async function fetchCatalogListRpc(
+  query: CatalogQuery,
+  limit: number,
+  offset: number,
+): Promise<{ rows: Company[]; total: number } | null> {
+  if (!supabase || listRpcUnavailable) return null;
+  const { data, error } = await supabase
+    .rpc("public_catalog_list", {
+      p_category_id: query.categoryId ?? null,
+      p_city_id: query.cityId ?? null,
+      p_district: query.district ?? null,
+      p_limit: limit,
+      p_offset: offset,
+    })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) {
+    // PGRST202 (fonksiyon yok) ya da başka hata: yedek yola geç.
+    listRpcUnavailable = true;
+    return null;
+  }
+  const payload = (data ?? {}) as CatalogSearchPayload;
+  const total = Number(payload.total);
+  if (!Number.isFinite(total)) return null;
+  return { rows: mapCompanies(payload.rows), total };
+}
+
 /** Sunucu sayfası: projeksiyonlu satırlar + toplam sayı. */
 export async function fetchCatalogPage(
   query: CatalogQuery,
@@ -382,14 +455,19 @@ export async function fetchCatalogPage(
     const cityRows = query.cityId
       ? rows.filter((row) => row.cityId === query.cityId)
       : rows;
+    // Arama alaka sırasını korur; düz listede öne çıkanlar → en çok görüntülenenler → A-Z.
+    const ordered =
+      isSearchQuery(query.q) || query.featuredOnly
+        ? cityRows
+        : orderListing(cityRows, local().profileViews());
     const size = Math.min(Math.max(pageSize, 1), CATALOG_MAX_PAGE_SIZE);
     const start = (Math.max(page, 1) - 1) * size;
     return {
-      rows: cityRows.slice(start, start + size),
-      total: cityRows.length,
+      rows: ordered.slice(start, start + size),
+      total: ordered.length,
       page: Math.max(page, 1),
       pageSize: size,
-      hasMore: start + size < cityRows.length,
+      hasMore: start + size < ordered.length,
     };
   }
 
@@ -420,6 +498,26 @@ export async function fetchCatalogPage(
           page: safePage,
           pageSize: size,
           hasMore: from + rows.length < search.total,
+        };
+      }
+    }
+
+    /*
+     * Düz liste sırası sunucuda kurulur (0032): ada göre ilk 100 öne çıkan,
+     * sonra en çok görüntülenen 100, sonra A-Z. Sayaçlar anon'a kapalı
+     * olduğu için bu sıra RPC'de hesaplanır; RPC yoksa aşağıdaki yedek yol
+     * (öne çıkanlar + A-Z) çalışır.
+     */
+    if (!query.featuredOnly && !isSearchQuery(query.q)) {
+      const listing = await fetchCatalogListRpc(query, size, from);
+      if (listing) {
+        const rows = sortByRelevance(listing.rows, query.q);
+        return {
+          rows,
+          total: listing.total,
+          page: safePage,
+          pageSize: size,
+          hasMore: from + rows.length < listing.total,
         };
       }
     }

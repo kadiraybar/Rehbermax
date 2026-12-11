@@ -82,6 +82,14 @@ bindLocalCatalogProvider({
   listCompanies: (filter) => listCompanies(filter),
   getCompanyBySlug: (slug) => getCompanyBySlug(slug),
   districtCountsByCity: (cityId) => districtCountsByCity(cityId),
+  // Demo modda liste sırası için profil görüntülenme sayaçları.
+  profileViews: () => {
+    const views: Record<string, number> = {};
+    for (const counter of getDB().engagementCounters ?? []) {
+      if (counter.kind === "profil") views[counter.companyId] = counter.count;
+    }
+    return views;
+  },
 });
 
 bindSyncBridge({
@@ -296,6 +304,38 @@ export function missingTables(tables: readonly string[]): string[] {
 
 /** Aynı tablo kümesi için eşzamanlı çağrılar tek turda birleşir. */
 const ensureInflight = new Map<string, Promise<void>>();
+
+/** Şu an bellekte olan tablo kümesi — yalnız gerçekten yüklü olanlar. */
+export function getLoadedTables(): readonly string[] {
+  return [...loadedTables];
+}
+
+/**
+ * Aşama 4 — firma PENCERESİ: firma listesi sayfasının satırlarını cache'e VE
+ * fark-senkron tabanına birlikte yazar.
+ *
+ * Neden ayrı bir pencere: firma listesi sayfalı ve sunucu taraflı indiğinde
+ * cache'te yalnız listeden çekilen sayfalar bulunur; düzenleme/silme/yayınlama
+ * gibi işlemler satırı cache'te arar (`getCompanyById`, `companyDeletionImpact`).
+ *
+ * Güvenlik kuralları:
+ *  - `loadedTables` "companies" içeriyorsa TAM liste zaten bellektedir (başka
+ *    bir rota yükledi); pencere YAZILMAZ — tam liste 100 satırla ezilmez.
+ *  - cache ↔ baseline her zaman AYRI nesnelerle eşitlenir: flush (fark-yazımı)
+ *    pencere satırlarını sunucuya geri yazmaz, yerel mutasyon ise baseline'i
+ *    sessizce değiştirmez (aksi halde değişiklik hiç yazılmaz).
+ */
+export function setCompanyWindow(rows: readonly Company[]): void {
+  if (!rows.length || loadedTables.has("companies")) return;
+  const target = cache ?? (cache = emptyDB());
+  if (!lastSyncBaseline) lastSyncBaseline = emptyDB();
+  const byId = new Map(target.companies.map((c) => [c.id, c]));
+  for (const row of rows) byId.set(row.id, row);
+  const next = [...byId.values()];
+  target.companies = next;
+  lastSyncBaseline.companies = JSON.parse(JSON.stringify(next)) as Company[];
+  afterPartialApply();
+}
 
 /**
  * Rota girişinde eksik tabloları getirir (Aşama 3).
@@ -805,18 +845,32 @@ export function applyRemoteChanges(patch: {
       for (const row of upsert) {
         const existing = byId.get(row.id);
         if (existing) Object.assign(existing, row);
-        else next = [...next, row];
+        // Yeni satır: HER iki kopya (cache/baseline) ayrı nesne olmalı —
+        // aynı referans paylaşılırsa yerel mutasyon baseline'i de değiştirir
+        // ve fark-yazımı değişikliği görmez (sessiz veri kaybı).
+        else next = [...next, JSON.parse(JSON.stringify(row)) as T];
       }
     }
     return next;
   };
 
   if (patch.companies && (patch.companies.upsert?.length || patch.companies.removeIds?.length)) {
-    cache.companies = merge(cache.companies, patch.companies.upsert, patch.companies.removeIds);
+    // Aşama 4 pencere modu: tam firma listesi yüklü değilse (yalnız pencere
+    // sayfası bellekte) uzak YENİ satır pencereye girmez — canlı güncelleme
+    // yalnız yüklenmiş sayfadaki satırları günceller; silinen pencere satırı
+    // her iki taraftan da düşer. Demo modda sayfalama yoktur: yerel liste
+    // zaten tamdır (aynı `missingTables` kuralı).
+    const onlyExisting = isSupabaseConfigured && !loadedTables.has("companies");
+    // Daralma (narrowing) closure içinde kaybolmasın diye satırlar önce alınır.
+    const known = cache.companies;
+    const upsert = onlyExisting
+      ? (patch.companies.upsert ?? []).filter((r) => known.some((c) => c.id === r.id))
+      : patch.companies.upsert;
+    cache.companies = merge(cache.companies, upsert, patch.companies.removeIds);
     if (lastSyncBaseline)
       lastSyncBaseline.companies = merge(
         lastSyncBaseline.companies,
-        patch.companies.upsert,
+        upsert,
         patch.companies.removeIds,
       );
     touched = true;
@@ -2277,10 +2331,40 @@ async function flushPending(context: string): Promise<void> {
   }
 }
 
-/** Sunucudaki gerçek durumu yeniden okur; yerel fark kuyruğunu sıfırlar. */
+/**
+ * Sunucudaki gerçek durumu yeniden okur; yerel fark kuyruğunu sıfırlar.
+ *
+ * Aşama 4: yalnız O AN YÜKLÜ tablolar tazelenir. Bugün her aksiyonda tüm
+ * oturum görüntüsü (firma tablosu dahil, on binlerce satır) yeniden iniyordu;
+ * ayrıca `applySnapshot(db)` yüklü kümesini "her şey yüklü" yapıyordu —
+ * firma listesi sayfası böylece her işlemden sonra tam firmayı indirirdi.
+ * Yüklü olmayan tabloların alanı korunur (firma penceresi ezilmez).
+ */
 async function refreshFromServer(): Promise<void> {
-  const { db } = await loadSnapshot();
-  applySnapshot(db);
+  const loaded = [...loadedTables];
+  if (!loaded.length) {
+    const { db } = await loadSnapshot();
+    applySnapshot(db);
+    return;
+  }
+  const { db } = await loadSnapshot({ tables: loaded });
+  const prev = cache;
+  if (prev) {
+    // Alan → bağlı tablolar: cities/city_districts TEK alandır, biri eksikse
+    // alanın tümü korunur (ilçe listesi silinmesin); eksik alanlar pencere
+    // verisiyle (ör. firma listesi sayfası) ezilmez.
+    const tablesByField = new Map<string, string[]>();
+    for (const [table, field] of Object.entries(TABLE_FIELD)) {
+      tablesByField.set(field, [...(tablesByField.get(field) ?? []), table]);
+    }
+    for (const [field, tables] of tablesByField) {
+      if (tables.every((t) => loaded.includes(t))) continue;
+      (db as unknown as Record<string, unknown>)[field] = (
+        prev as unknown as Record<string, unknown>
+      )[field];
+    }
+  }
+  applySnapshot(db, loaded);
 }
 
 /**
@@ -3141,6 +3225,10 @@ export async function trackEngagement(
     if (error) console.warn(`track_company_engagement: ${error.message}`);
     return null;
   }
+
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === companyId);
+  if (!company || !company.published) return null;
 
   const notification = applyEngagementToDB(db, companyId, kind);
   persist();

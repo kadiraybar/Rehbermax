@@ -1369,11 +1369,6 @@ html[data-theme="dark"] .page-max .mx-firm__avatar {
 }
 
 @media (max-width: 559px) {
-  .page-max .mx-deck__card--2,
-  .page-max .mx-deck__card--3 {
-    display: none;
-  }
-
   .page-max .mx-hero__vis {
     max-width: none;
   }

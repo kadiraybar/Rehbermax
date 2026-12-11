@@ -518,6 +518,69 @@ html[data-brand="rehbermax"][data-surface] .fl-page .firm-row:hover .firm-row__g
   }
 }
 
+/* ---------- Öne çıkan firma: dönen koyu mavi çerçeve ----------
+   Kutu çerçevesi yavaş dönen bir mavi geçiştir; iç yüzey kâğıt renginde kalır.
+   Açı `@property` ile animasyonlanır; destekleyen tarayıcıda döner,
+   desteklemeyende sabit koyu mavi çerçeve görünür (bkz. yedek `background`). */
+@property --fl-neon-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+html[data-brand="rehbermax"][data-surface] .fl-page .firm-row--featured {
+  /* Koyu mavi çerçeve tonları; koyu temada aşağıdaki kural açar. */
+  --fl-frame-a: #0d1b2e;
+  --fl-frame-b: #3f6ea8;
+  --fl-frame-c: #16294a;
+  /* Yedek: @property yoksa üstteki düz zemin kalır. */
+  background: var(--surface);
+  border-color: transparent;
+  border-width: 2px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(
+        from var(--fl-neon-angle),
+        var(--fl-frame-a) 0deg,
+        var(--fl-frame-b) 95deg,
+        var(--fl-frame-c) 205deg,
+        var(--fl-frame-a) 360deg
+      )
+      border-box;
+  box-shadow:
+    0 0 0 1px rgba(13, 27, 46, 0.14),
+    0 0 26px -10px rgba(22, 41, 74, 0.6),
+    0 18px 40px -28px rgba(13, 27, 46, 0.5);
+  animation: fl-neon-spin 30s linear infinite;
+}
+
+html[data-brand="rehbermax"][data-surface] .fl-page .firm-row--featured:hover {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 1px rgba(13, 27, 46, 0.22),
+    0 0 34px -6px rgba(22, 41, 74, 0.75),
+    0 22px 42px -26px rgba(13, 27, 46, 0.55);
+}
+
+/* Koyu temada koyu mavi zemin üstünde kaybolmasın: tonlar açılır. */
+html[data-theme="dark"][data-brand="rehbermax"][data-surface] .fl-page .firm-row--featured {
+  --fl-frame-a: #1e3a5f;
+  --fl-frame-b: #8fb6e8;
+  --fl-frame-c: #2c4d78;
+}
+
+@keyframes fl-neon-spin {
+  to {
+    --fl-neon-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-brand="rehbermax"][data-surface] .fl-page .firm-row--featured {
+    animation: none;
+  }
+}
+
 /* Mobilde iki kolon uzun kategori adlarını "Note…" gibi kırpıyordu;
    alanlar tam genişlik alır, adlar okunur kalır. */
 @media (max-width: 719px) {

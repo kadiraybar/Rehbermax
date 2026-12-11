@@ -104,7 +104,7 @@ export function FirmCard({
   }
 
   return (
-    <article className="firm-row">
+    <article className={`firm-row${company.featured ? " firm-row--featured" : ""}`}>
       <span className="firm-row__mark" aria-hidden="true">
         <CategoryGlyph name={category?.name ?? ""} size={17} />
       </span>
