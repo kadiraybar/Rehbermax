@@ -24,6 +24,10 @@
 #   SUPABASE_URL              → (sunucu tarafı) Netlify Function'ların Supabase adresi
 #   SUPABASE_SERVICE_ROLE_KEY → (sunucu tarafı, YALNIZCA Netlify Function ortamı)
 #                               Personel hesabı oluşturma; istemciye/VITE_ değişkenine ASLA girmez
+#   ENGAGEMENT_HMAC_SECRET    → (sunucu tarafı, YALNIZCA Netlify Function ortamı)
+#                               Ziyaret sayaçı anahtarı (/api/track-engagement);
+#                               en az 32 karakter. Tanımsız/kısa ise sayım
+#                               YAPILMAZ (503). VITE_ ön eki YOK, bundle'a girmez
 #   NETLIFY_BUILD_HOOK_URL    → (sunucu tarafı, YALNIZCA Netlify Function ortamı)
 #                               Netlify Build Hook URL'si — /api/seo-rebuild
 #                               (seo-rebuild.mts) yayınlama sonrası yeniden build
@@ -37,22 +41,16 @@
   publish = "dist"
 
 # KANONİK HOST: SEO üretimi tek adres olarak https://rehbermax.net kullanır
-# (CANONICAL_SITE_URL, src/brand/brand.ts). Eski hostlar yeni domaine kalıcı
+# (CANONICAL_SITE_URL, src/brand/brand.ts). www host'u yeni domaine kalıcı
 # (301) taşınır; path ve query string Netlify tarafından korunur.
 #
-# Bu kurallar DOMAIN seviyesindedir: yalnız ilgili host'tan gelen istekleri
+# Bu kural DOMAIN seviyesindedir: yalnız ilgili host'tan gelen istekleri
 # yakalar, rehbermax.net trafiğinde çalışmaz — döngü oluşturmaz.
 # `force = true`: dosya/SPA yanıtı olsa bile yönlendirme kazanır.
 # Not: kuralın işlemesi için host'un bu Netlify sitesinde tanımlı/alias
 # olması gerekir (Site configuration → Domain management).
 [[redirects]]
   from = "https://www.rehbermax.net/*"
-  to = "https://rehbermax.net/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "https://rehberix.netlify.app/*"
   to = "https://rehbermax.net/:splat"
   status = 301
   force = true

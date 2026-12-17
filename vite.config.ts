@@ -252,7 +252,22 @@ function sitemapPlugin(): Plugin {
       // body/#root'a dokunulmaz. Kök "/" için hedef ana dist/index.html'in
       // kendisidir (başka bir dosya sitemap dışı URL olurdu) — şablon bir kez,
       // döngü baştan okunur.
-      const template = readFileSync(join(outDir, "index.html"), "utf8");
+      /*
+       * Şablon HAZIRLIĞI (26 binden fazla sayfaya aynen kopyalanır):
+       *  - HTML yorumları silinir. Yorumlar tarayıcıya yarar sağlamaz ve her
+       *    sayfada tekrarlandığı için dist'i gereksiz büyütür (yayın yüklemesi
+       *    yavaşlar).
+       *  - Supabase kökenine preconnect/dns-prefetch eklenir: uygulama açılışta
+       *    bu kökene 5 paralel istek atar; bağlantı (DNS+TLS) önceden kurulunca
+       *    ilk veri daha erken gelir.
+       */
+      const dbOrigin = new URL(supabaseUrl).origin;
+      const template = readFileSync(join(outDir, "index.html"), "utf8")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(
+          "<head>",
+          `<head>\n    <link rel="preconnect" href="${dbOrigin}" crossorigin />\n    <link rel="dns-prefetch" href="${dbOrigin}" />`,
+        );
       let rendered = 0;
       for (const { route, seo } of pages) {
         const html = injectSeoHead(template, seo, siteUrl);
@@ -272,6 +287,29 @@ function sitemapPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), sitemapPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        /*
+         * Chunk bölme (performans):
+         *  - lucide-react ikonları TEK ortak chunk'ta toplanıyordu (380 KB ham /
+         *    105 KB gzip) ve her sayfa bu dosyayı indiriyordu. Artık her ikon
+         *    kendi chunk'ında: sayfa yalnız kullandığı ikonları indirir.
+         *  - React/Router/Supabase ayrı "vendor" chunk'ında: uygulama kodu
+         *    değişince bu dosyalar tarayıcı önbelleğinde kalır.
+         */
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return;
+          const icon = id.match(/lucide-react[\\/]dist[\\/]esm[\\/]([^\\/]+)\.mjs$/);
+          if (icon) return `lucide/${icon[1]}`;
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "vendor-react";
+          if (/[\\/]node_modules[\\/]react-router/.test(id)) return "vendor-router";
+          if (/[\\/]node_modules[\\/]@supabase[\\/]/.test(id)) return "vendor-supabase";
+          return;
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       // Yerel geliştirme: Python koleksiyon servisi (services/collector/main.py)

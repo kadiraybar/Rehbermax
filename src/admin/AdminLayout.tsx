@@ -131,6 +131,7 @@ const MAIN_SECTIONS: NavSection[] = [
       "/yonetim/basvurular",
       "/yonetim/personel-ekle",
       "/yonetim/referanslar",
+      "/yonetim/sifre-sifirlama",
     ],
     children: [
       { to: "/yonetim/temsilciler", label: "Temsilciler" },
@@ -138,6 +139,7 @@ const MAIN_SECTIONS: NavSection[] = [
       { to: "/yonetim/basvurular", label: "Başvurular" },
       { to: "/yonetim/personel-ekle", label: "Personel Ekle" },
       { to: "/yonetim/referanslar", label: "Referanslar" },
+      { to: "/yonetim/sifre-sifirlama", label: "Şifre Sıfırlama" },
     ],
   },
   {
@@ -188,7 +190,7 @@ const ALL_SECTIONS: NavSection[] = [...MAIN_SECTIONS, ...SYSTEM_SECTIONS];
  * iki kez eklenmez (bölümün varsayılan sayfası alt sayfa olarak da varsa
  * alt sayfa etiketi kazanır).
  */
-const PALETTE_ITEMS: PaletteItem[] = (() => {
+function paletteItems(): PaletteItem[] {
   const map = new Map<string, PaletteItem>();
   for (const section of ALL_SECTIONS) {
     map.set(section.to, { to: section.to, label: section.label, section: "Genel" });
@@ -198,7 +200,7 @@ const PALETTE_ITEMS: PaletteItem[] = (() => {
     }
   }
   return [...map.values()];
-})();
+}
 
 const RAIL_KEY = "ff.admin.sidebarRail";
 
@@ -235,6 +237,7 @@ function activeTab(
 
 export function AdminLayout() {
   const brand = useBrand();
+  const commandItems = paletteItems();
   const { user, logout } = useAuth();
   const live = useAdminLiveUpdates();
   const navigate = useNavigate();
@@ -663,7 +666,7 @@ export function AdminLayout() {
 
       <AdminCommandPalette
         open={paletteOpen}
-        items={PALETTE_ITEMS}
+        items={commandItems}
         onClose={() => setPaletteOpen(false)}
       />
     </div>

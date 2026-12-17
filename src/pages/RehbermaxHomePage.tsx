@@ -16,10 +16,11 @@ import { SEO } from "../components/SEO";
 import { CategoryGlyph } from "../components/CategoryGlyph";
 import { CategoryMarquee } from "../components/CategoryMarquee";
 import { useBrand } from "../brand/useBrand";
-import { buildWebsiteJsonLd } from "../lib/seo";
+import { buildHomeJsonLd } from "../lib/seo";
 import { formatPhone } from "../lib/format";
 import { listCategories, listCities } from "../lib/repo";
 import { useCatalogStats, useShowcaseCompanies } from "../lib/useCatalog";
+import { useReducedMotion } from "../lib/useMediaQuery";
 import { slugify } from "../lib/slug";
 import { TR_ILLER } from "../data/trCities";
 import "./rehbermax.css";
@@ -27,10 +28,9 @@ import "./rehbermax.css";
 /*
  * Rehbermax ana sayfası.
  *
- * Aynı veriyi (tek Supabase, tek firma havuzu) RehberiX'ten farklı bir marka
- * kimliğiyle sunar; hiçbir iş kuralı, sorgu veya URL burada değiştirilmez.
- * Tüm görsel kurallar `.page-max` kapsamında (rehbermax.css) yaşar, bu yüzden
- * RehberiX ana sayfasının bileşenleri ve stilleri etkilenmez.
+ * Tek Supabase ve tek firma havuzunu Rehbermax marka kimliğiyle sunar;
+ * hiçbir iş kuralı, sorgu veya URL burada değiştirilmez.
+ * Tüm görsel kurallar `.page-max` kapsamında (rehbermax.css) yaşar.
  */
 
 const CATEGORY_TILES = 12;
@@ -59,21 +59,6 @@ const HERO_WORDS = [
 ] as const;
 
 const HERO_WORD_MS = 2600;
-
-/** Hareket azaltma tercihi: döngü durur, ilk kelime sabit kalır. */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReduced(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-
-  return reduced;
-}
 
 type Company = {
   id: string;
@@ -111,10 +96,11 @@ const STEPS = [
 export default function RehbermaxHomePage() {
   const brand = useBrand();
   const navigate = useNavigate();
-  // WebSite JSON-LD de markaya bağlı: ad ve site kökü aynı kaynaktan.
+  // Marka grafiği (WebSite + Organization + WebPage) markaya bağlı: ad, logo
+  // ve site kökü aynı kaynaktan gelir, @id'ler birbirine bağlanır.
   const jsonLd = useMemo(
-    () => [buildWebsiteJsonLd(brand.name, typeof location !== "undefined" ? location.origin : "")],
-    [brand.name],
+    () => buildHomeJsonLd(brand, typeof location !== "undefined" ? location.origin : ""),
+    [brand],
   );
   const [term, setTerm] = useState("");
   const [city, setCity] = useState("");
@@ -249,7 +235,7 @@ export default function RehbermaxHomePage() {
 
   return (
     <SEO
-      title={`${brand.name} — Yakınındaki firmayı tek dokunuşta bul`}
+      title={brand.homeTitle}
       description={brand.homeDescription}
       canonicalPath={brand.homePath}
       jsonLd={jsonLd}

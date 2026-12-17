@@ -20,9 +20,9 @@ import type { OgImage } from "./seo";
 import { slugify } from "./slug";
 import {
   buildBreadcrumbJsonLd,
+  buildHomeJsonLd,
   buildListBreadcrumbJsonLd,
   buildLocalBusinessJsonLd,
-  buildWebsiteJsonLd,
   seoPath,
 } from "./seo";
 import type { ListBreadcrumbPage } from "./seo";
@@ -301,7 +301,10 @@ export function buildFirmDetailSeo(
   };
 }
 
-/** Ana sayfa SEO verisi — WebSite JSON-LD siteUrl kökünden üretilir (location'dan değil). */
+/**
+ * Ana sayfa SEO verisi — WebSite/Organization/WebPage JSON-LD siteUrl
+ * kökünden üretilir (location'dan değil). Üç düğüm aynı @id kökünü paylaşır.
+ */
 export function buildHomeSeo(siteUrl: string): PageSeo {
   const root = origin(siteUrl);
   const brand = brandFromSiteUrl(siteUrl);
@@ -310,9 +313,16 @@ export function buildHomeSeo(siteUrl: string): PageSeo {
     description: brand.homeDescription,
     ogImage: brandOgImage(root, brand),
     canonicalPath: "/",
-    jsonLd: [buildWebsiteJsonLd(brand.name, root)],
+    jsonLd: buildHomeJsonLd(brand, root),
   };
 }
+
+/**
+ * Hakkımızda meta açıklaması — build (prerender) ve HakkindaPage AYNI metni
+ * yazar. Marka adı geçmez; iki markada da doğru kalır.
+ */
+export const ABOUT_DESCRIPTION =
+  "Yerel firma rehberinin bağımsız marka kimliğini, hizmetini ve Türkiye genelindeki kapsamını okuyun.";
 
 /** Statik sayfa metinleri — StaticPages.tsx ile birebir aynı etiketler. */
 const STATIC_PAGES: Record<string, { label: string; description?: string }> = {
@@ -325,7 +335,7 @@ const STATIC_PAGES: Record<string, { label: string; description?: string }> = {
     description:
       "Üyelik paketleri ve fiyatları: Normal Paket, Öne Çıkan Paket ve işletmenize özel web sitesi içeren Web Sitesi Paketi.",
   },
-  "/hakkimizda": { label: "Hakkımızda" },
+  "/hakkimizda": { label: "Hakkımızda", description: ABOUT_DESCRIPTION },
   "/kvkk": { label: "KVKK Aydınlatma Metni" },
   "/kullanim-kosullari": { label: "Kullanım Koşulları" },
 };

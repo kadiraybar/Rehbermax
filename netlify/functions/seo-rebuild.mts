@@ -35,6 +35,9 @@ const json = (body: unknown, status: number): Response =>
 
 export const config = { path: "/api/seo-rebuild" };
 
+/** Sunucu fonksiyonları Realtime kullanmaz; Node 20'de WebSocket zorunluluğu olmasın. */
+const serverRealtime = { transport: class {} as never };
+
 /** Kimlik doğrulama sonucu: null = yetkili. */
 type AuthResult = { status: number; message: string } | null;
 
@@ -54,10 +57,11 @@ async function verifyAdminDefault(
   env: Record<string, string | undefined>,
 ): Promise<AuthResult> {
   try {
-    const supabaseUrl = env.SUPABASE_URL ?? "";
+    const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL || "";
     const anonKey = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || "";
     const tempClient = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      realtime: serverRealtime,
     });
     const userRes = await tempClient.auth.getUser(token);
     if (userRes.error || !userRes.data.user) {
@@ -65,6 +69,7 @@ async function verifyAdminDefault(
     }
     const adminClient = createClient(supabaseUrl, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
       auth: { persistSession: false, autoRefreshToken: false },
+      realtime: serverRealtime,
     });
     const profRes = await adminClient
       .from("profiles")
@@ -86,7 +91,7 @@ export async function handleSeoRebuild(req: Request, deps: SeoRebuildDeps): Prom
 
   const { env, fetchImpl } = deps;
   const hookUrl = env.NETLIFY_BUILD_HOOK_URL;
-  const supabaseEnvOk = env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY &&
+  const supabaseEnvOk = (env.SUPABASE_URL || env.VITE_SUPABASE_URL) && env.SUPABASE_SERVICE_ROLE_KEY &&
     (env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY);
   if (!hookUrl || !supabaseEnvOk) {
     // Yalnız değişken ADLARI söylenir; değerler (hook URL dahil) hiçbir yere yazılmaz.

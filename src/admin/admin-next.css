@@ -8,8 +8,6 @@
 
    Palet, Rehbermax kamu sitesinin Dijital Link sisteminden gelir:
    sıcak kâğıt zemin, mürekkep metin, kireç vurgu ve zeytin metin.
-   Rehberix alan adında aynı iskelet kendi mavi kimliğiyle çalışır;
-   böylece iki markanın paneli de kendi paletinde kalır.
 
    Yalnızca .adm-shell.adm-next kapsamındadır. Kamu sitesi ve
    temsilci paneli bu dosyadan etkilenmez.
@@ -92,39 +90,6 @@
     radial-gradient(980px 420px at 82% -12%, rgba(192, 224, 24, 0.1), transparent 62%),
     var(--adm-bg);
   color: var(--adm-ink);
-}
-
-.adm-shell.adm-next[data-brand="rehberix"] {
-  --adm-bg: #f4f7fc;
-  --adm-surface-soft: #f7f9fd;
-  --adm-surface-sunken: #edf2fa;
-  --adm-ink: #0d1b2e;
-  --adm-ink-2: #4c5a70;
-  --adm-ink-3: #67748a;
-  --adm-line: #e4e9f1;
-  --adm-line-strong: #d2dbe8;
-
-  --adm-blue: #2563eb;
-  --adm-blue-strong: #1d4ed8;
-  --adm-blue-soft: #eaf1fe;
-
-  --adm-lime: #2563eb;
-  --adm-lime-bright: #1d4ed8;
-  --adm-lime-soft: #eaf1fe;
-  --adm-lime-ink: #ffffff;
-
-  --adm-hero: #0d1b2e;
-  --adm-hero-ink: #ffffff;
-  --adm-hero-soft: rgba(255, 255, 255, 0.7);
-  --adm-hero-accent: #60a5fa;
-  --adm-hero-glow: rgba(96, 165, 250, 0.22);
-
-  --adm-row-hover: #f6f9ff;
-  --adm-ring: rgba(37, 99, 235, 0.2);
-
-  background:
-    radial-gradient(980px 420px at 82% -12%, rgba(37, 99, 235, 0.08), transparent 62%),
-    var(--adm-bg);
 }
 
 /* Odak halkası panel genelinde tek dil. */
@@ -337,12 +302,6 @@
   color: var(--adm-ink);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--adm-lime) 42%, transparent);
-}
-
-.adm-shell.adm-next[data-brand="rehberix"] .adm-navlink--sub.is-active {
-  background: var(--adm-blue-soft);
-  color: var(--adm-blue-strong);
-  box-shadow: none;
 }
 
 .adm-shell.adm-next .adm-nav__divider {
@@ -752,16 +711,6 @@
   color: var(--adm-blue-strong);
 }
 
-.adm-shell.adm-next[data-brand="rehberix"] .stat-success .stat-card__icon {
-  background: var(--adm-green-soft);
-  color: var(--adm-green);
-}
-
-.adm-shell.adm-next[data-brand="rehberix"] .stat-warning .stat-card__icon {
-  background: var(--adm-amber-soft);
-  color: var(--adm-amber);
-}
-
 /* =========================================================
    7 · TABLOLAR — mono başlık, kireç satır vurgusu
    ========================================================= */
@@ -1106,11 +1055,6 @@
   color: var(--adm-lime-ink);
 }
 
-.adm-shell.adm-next[data-brand="rehberix"] .dq-head__count {
-  background: var(--adm-hero-accent);
-  color: #07131f;
-}
-
 .adm-shell.adm-next .dq-head__count--alert {
   background: var(--adm-hero-accent);
   color: #22260b;
@@ -1177,10 +1121,6 @@
   overflow: hidden;
   transition: border-color 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.24s ease;
-}
-
-.adm-shell.adm-next[data-brand="rehberix"] .dq-kpi {
-  background: linear-gradient(180deg, var(--adm-surface) 0%, #f8fbff 100%);
 }
 
 /* Üstte kısa bir kireç çentik; kart üzerine gelince çizgi tamamlanır. */

@@ -4,8 +4,8 @@
    mürekkep tipografi (#3A3A37), kireç yeşili vurgu (#C0E018),
    Instrument Sans + Geist Mono, 4px ızgara, 20–34px yarıçaplar.
 
-   Tüm kurallar `.page-max` kapsamındadır: RehberiX ana sayfasının
-   (.page-home) bileşenlerine, stillerine ve global token'lara dokunmaz.
+   Tüm kurallar `.page-max` kapsamındadır: diğer sayfa kabuklarının
+   bileşenlerine, stillerine ve global token'lara dokunmaz.
    Açık tema varsayılandır; koyu tema html[data-theme="dark"] ile
    yalnız bu sayfanın yerel token'larını değiştirir.
    ========================================================= */
@@ -1313,15 +1313,6 @@ html[data-theme="dark"] .page-max .mx-firm__avatar {
   background: rgba(34, 38, 11, 0.1);
   border-color: rgba(34, 38, 11, 0.62);
   text-decoration: none;
-}
-
-.page-max .mx-cta__note {
-  margin: 18px 0 0;
-  text-align: center;
-  font-family: var(--mx-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  color: var(--mx-fg-2);
 }
 
 /* =========================================================

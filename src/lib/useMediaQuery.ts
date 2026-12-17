@@ -24,3 +24,8 @@ export function useMediaQuery(query: string): boolean {
 
 /** Açılır seçimlerin native açılması gerektiği mobil eşik (proje standardı). */
 export const MOBILE_SELECT_QUERY = "(max-width: 760px)";
+
+/** İşletim sisteminin "hareketi azalt" tercihini canlı izler. */
+export function useReducedMotion(): boolean {
+  return useMediaQuery("(prefers-reduced-motion: reduce)");
+}

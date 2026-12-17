@@ -27,6 +27,9 @@ const attempts = new Map<string, { count: number; resetAt: number }>();
 
 export const config = { path: "/api/phone-login" };
 
+/** Sunucu fonksiyonları Realtime kullanmaz; Node 20'de WebSocket zorunluluğu olmasın. */
+const serverRealtime = { transport: class {} as never };
+
 const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
     status,
@@ -73,7 +76,7 @@ export default async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json({ message: "Yalnızca POST." }, 405);
 
   const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.replace(/\/+$/, "");
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
   if (!serviceRole || !supabaseUrl || !anonKey) {
     return json({ message: "Giriş servisi yapılandırılmamış." }, 503);
@@ -97,6 +100,7 @@ export default async (req: Request): Promise<Response> => {
 
   const admin = createClient(supabaseUrl, serviceRole, {
     auth: { persistSession: false, autoRefreshToken: false },
+    realtime: serverRealtime,
   });
 
   try {
@@ -118,8 +122,14 @@ export default async (req: Request): Promise<Response> => {
 
     // 3. auth e-postası (yalnızca sunucuda kullanılır, istemciye dönmez)
     const userRes = await admin.auth.admin.getUserById(profileId);
+    if (userRes.error) {
+      // Yalnızca "kullanıcı yok" (404) genel hata sayılır; bağlantı/yetki
+      // sorunları sunucu hatası olarak döner (yanlış şifre gibi gösterilmez).
+      if (userRes.error.status === 404) return json({ message: GENERIC_ERROR }, 401);
+      return json({ message: "Giriş servisi hatası." }, 502);
+    }
     const email = userRes.data?.user?.email;
-    if (userRes.error || !email) return json({ message: GENERIC_ERROR }, 401);
+    if (!email) return json({ message: GENERIC_ERROR }, 401);
 
     // 4. Şifre doğrulaması Supabase GoTrue ile; tokenlar istemciye aktarılır.
     const tokenRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
@@ -132,6 +142,9 @@ export default async (req: Request): Promise<Response> => {
       body: JSON.stringify({ email, password }),
     });
     if (tokenRes.status >= 500) return json({ message: "Giriş servisi hatası." }, 503);
+    if (tokenRes.status === 429) {
+      return json({ message: "Çok fazla deneme. Lütfen biraz sonra tekrar deneyin." }, 429);
+    }
     if (!tokenRes.ok) return json({ message: GENERIC_ERROR }, 401);
 
     const session = (await tokenRes.json()) as {

@@ -2052,6 +2052,115 @@ button.adm-navlink {
   border-top: 1px solid var(--border);
 }
 
+.reps-password-reset {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft, #f7f9fd);
+}
+
+.reps-password-reset__head,
+.reps-password-reset__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reps-password-reset__head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.reps-password-reset__head p {
+  margin: 3px 0 0;
+}
+
+.reps-password-reset__form { margin-top: 12px; }
+.reps-password-reset__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.reps-password-reset__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  color: var(--text-2);
+  font-size: 0.84rem;
+}
+
+.reps-password-reset__confirm input { margin-top: 3px; }
+.reps-password-reset__actions { justify-content: flex-start; }
+.reps-password-reset__success,
+.reps-password-reset__error {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+}
+.reps-password-reset__success { color: var(--success, #18794e); }
+.reps-password-reset__error { color: var(--danger, #b42318); }
+
+.staff-password-list {
+  display: grid;
+  gap: 12px;
+}
+
+.staff-password-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.staff-password-card__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.staff-password-card__identity h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.staff-password-card__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+.staff-password-card__email {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.staff-password-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 5px;
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+
+.staff-password-card__meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.staff-password-card .reps-password-reset { margin: 0; }
+
+@media (max-width: 640px) {
+  .reps-password-reset__fields { grid-template-columns: 1fr; }
+}
+
 /* =========================================================
    PERSONEL LİSTESİ — özet şerit, araç çubuğu, temsilci kartı
    ========================================================= */

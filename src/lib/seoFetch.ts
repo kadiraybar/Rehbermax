@@ -11,9 +11,13 @@
  *  - Tablolar `Range` başlığıyla sayfalanır (PostgREST varsayılan 1000 satır
  *    sınırı); tüm kayıtlar birleştirilir ve sayfalar arası yinelenen satırlar
  *    tekilleştirilir. Son sayfanın eksik dolması normaldir.
- *  - Seed'e fallback YOK: erişim hatası, eksik ya da kırpılmış yanıt
- *    (content-range toplamı ile uyuşmayan kayıt sayısı) fırlatır ve build
- *    durur — yanlış/eksik içerik sessizce yayınlanmaz.
+ *  - Seed'e fallback YOK: erişim hatası, eksik ya da kırpılmış yanıt (ilk
+ *    content-range toplamından AZ kayıt) fırlatır ve build durur — yanlış/
+ *    eksik içerik sessizce yayınlanmaz. Sayfalama sırasında toplamın ARTMASI
+ *    (eşzamanlı INSERT) hata değildir; toplamın azalması (silme/yayından
+ *    kaldırma) build'i durdurmaya devam eder.
+ *  - Sorgular kararlı sıralamayla okunur (id / PK): canlı yazım sayfa
+ *    sınırlarını kaydırsa da satır atlanmaz; yinelenen satır tekilleştirilir.
  *  - Her isteğin ~15 sn timeout'u vardır; hata mesajlarına anahtar veya
  *    tam URL yazılmaz.
  */
@@ -63,12 +67,14 @@ function rowKey(row: Row): string {
 }
 
 /**
- * Bir tabloyu `Range` başlığıyla sayfalayarak SELECT eder.
+ * Bir tabloyu `Range` başlığıyla SELECT eder; `path` içine kararlı sıralama
+ * (`order`) çapası koyma sorumluluğu çağırıdadır.
  *
  * Supabase/PostgREST tek istekte varsayılan 1000 satır döndürür; toplam
  * (`content-range`) alınana kadar sayfalar istenir ve birleştirilir. Son sayfa
  * eksik dolabilir (normal). Sayfalar arasında yinelenen satırlar tekilleştirilir;
- * sonuç toplamla uyuşmazsa build durur (sessiz veri kaybı yok).
+ * toplamdan AZ kayıt gelirse build durur (sessiz veri kaybı yok). Toplamın
+ * artması (eşzamanlı INSERT) hata değildir — bkz. `selectRows` gövdesi.
  */
 async function selectRows(
   opts: FetchSeoDataOptions,
@@ -78,7 +84,10 @@ async function selectRows(
   const { baseUrl, anonKey, timeoutMs = REQUEST_TIMEOUT_MS, fetchImpl = fetch } = opts;
   const rows: Row[] = [];
   const seen = new Set<string>();
+  // Döngü sınırı: görülen en büyük toplam (INSERT büyür; tavan atlaması
+  // böyle kapanır). Bütünlük ölçütü: İLK sayfadaki toplam.
   let total = NaN;
+  let initialTotal = NaN;
   let offset = 0;
 
   while (true) {
@@ -116,13 +125,18 @@ async function selectRows(
     if (!Number.isFinite(pageTotal)) {
       throw new Error(`[seo-fetch] ${label}: content-range toplamı okunamadı`);
     }
-    // Sayfalama sırasında toplam değişirse (eşzamanlı yazım) eksik veriyle
-    // devam etmeyelim: build durur.
-    if (!Number.isFinite(total)) total = pageTotal;
-    else if (pageTotal !== total) {
+    // Sayfalama sırasında toplam değişirse:
+    //   azaldı → satır silindi/yayından kaldırıldı → eksik veriyle build olmaz;
+    //   arttı → okuma sırasında INSERT (canlı tablo) → hata değil, sınır büyür.
+    if (!Number.isFinite(total)) {
+      total = pageTotal;
+      initialTotal = pageTotal;
+    } else if (pageTotal < total) {
       throw new Error(
         `[seo-fetch] ${label}: sayfalama sırasında toplam değişti (${total} → ${pageTotal})`,
       );
+    } else if (pageTotal > total) {
+      total = pageTotal;
     }
 
     for (const row of page) {
@@ -138,8 +152,11 @@ async function selectRows(
     if (offset >= total) break;
   }
 
-  if (rows.length !== total) {
-    throw new Error(`[seo-fetch] ${label}: yanıt eksik/ kırpılmış (${rows.length}/${total})`);
+  // İlk toplamdan AZ kayıt = kayıp (silme ya da kırpılmış yanıt) → build
+  // durur. İlk toplamdan fazlası = eşzamanlı INSERT'tir (kırpma yalnız
+  // eksiltir) → başarı; yeni kayıtlar snapshot'a girmeyebilir (tutarlı).
+  if (rows.length < initialTotal) {
+    throw new Error(`[seo-fetch] ${label}: yanıt eksik/ kırpılmış (${rows.length}/${initialTotal})`);
   }
 
   return { rows, total };
@@ -189,12 +206,19 @@ export async function fetchSeoData(opts: FetchSeoDataOptions): Promise<SeoSupaba
   const [companies, categories, cities, districts] = await Promise.all([
     selectRows(
       opts,
-      "companies?select=id,name,slug,category_id,city_id,district,address,phone,email,website,socials,description,images,hours,featured,published,latitude,longitude,created_at,updated_at&published=eq.true",
+      // Kararlı sıralama (id): canlı yazım sayfa sınırlarını kaydırsa da
+      // satır atlanmaz/yinelenmez — build ile runtime aynı çapayı kullanır.
+      "companies?select=id,name,slug,category_id,city_id,district,address,phone,email,website,socials,description,images,hours,featured,published,latitude,longitude,created_at,updated_at&published=eq.true&order=id.asc",
       "companies",
     ),
-    selectRows(opts, "categories?select=id,name,slug,icon", "categories"),
-    selectRows(opts, "cities?select=id,name,slug", "cities"),
-    selectRows(opts, "city_districts?select=city_id,district", "city_districts"),
+    selectRows(opts, "categories?select=id,name,slug,icon&order=id.asc", "categories"),
+    selectRows(opts, "cities?select=id,name,slug&order=id.asc", "cities"),
+    // city_districts'te `id` yok → PK (city_id, district) çapası.
+    selectRows(
+      opts,
+      "city_districts?select=city_id,district&order=city_id.asc,district.asc",
+      "city_districts",
+    ),
   ]);
 
   return {

@@ -1,4 +1,4 @@
-import { PANEL_CORE_TABLES } from "./dataSource";
+import { COMPANY_SUMMARY_TABLE, PANEL_CORE_TABLES } from "./dataSource";
 
 /**
  * Panel çekirdeği ve rota verileri ilk görünüm için birlikte yüklenir.
@@ -38,6 +38,7 @@ const ENGAGE = [
 
 const CORE_ONLY_RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
   { pattern: "/yonetim/personel-ekle", tables: [] },
+  { pattern: "/yonetim/sifre-sifirlama", tables: [] },
   { pattern: "/temsilci/taslaklar", tables: [] },
   { pattern: "/temsilci/taslak/:id/odeme", tables: [] },
 ];
@@ -50,13 +51,23 @@ const CORE_ONLY_RULES: ReadonlyArray<{ pattern: string; tables: readonly string[
  */
 const FULL_COMPANIES = ["companies"] as const;
 
+/**
+ * ÖZET firma listesi: ad, durum, kategori/şehir/ilçe, telefon ve temsilci.
+ * Panel sayaçları, ad eşlemesi ve listeleri için yeterli; tam satır ~1 KB,
+ * özet ~200 bayt. Bir kez iner, oturum boyunca bellekte kalır.
+ */
+const SUMMARY_COMPANIES = [COMPANY_SUMMARY_TABLE] as const;
+
 /** Tam yol deseni (`:x` her segmenti karşılar) → o rotada eklenen tablolar. */
 const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
   /* ===== Yönetim paneli ===== */
-  // Dashboard: satış zinciri + ekip + dijital görünürlük sayaçları + firma indeksi
-  { pattern: "/yonetim", tables: [...PIPELINE, "teams", ...ENGAGE, ...FULL_COMPANIES] },
+  // Dashboard: satış zinciri + ekip + firma indeksi. Etkileşim sayaçları
+  // BİLEREK yok (A): ~20 bin satırlık sayaç ilk ekranı bekletmesin —
+  // DigitalVisibility panel açıldıktan sonra arka planda `ensureTables` ile
+  // ister (tek-uçuş paylaşımı korunur; bkz. ENGAGEMENT_KEY).
+  { pattern: "/yonetim", tables: [...PIPELINE, "teams", ...SUMMARY_COMPANIES] },
   // Yayın guard'ı (satış+ödeme), dönüşüm (satış/üyelik/komisyon), ödeme onayı
-  { pattern: "/yonetim/firma-akisi", tables: [...PIPELINE, ...FULL_COMPANIES] },
+  { pattern: "/yonetim/firma-akisi", tables: [...PIPELINE, ...SUMMARY_COMPANIES] },
   // Silme etkisi (denetim+etkileşim+parasal sayaçlar) + yayın guard'ı.
   // `companies` YOK: liste satırı sayfa penceresinden gelir.
   {
@@ -71,12 +82,12 @@ const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
       ...ENGAGE,
     ],
   },
-  { pattern: "/yonetim/icerik", tables: [...FULL_COMPANIES] }, // içerik stüdyosu firma listesi
-  { pattern: "/yonetim/kategoriler", tables: [...FULL_COMPANIES] }, // kategori başına firma sayısı
-  { pattern: "/yonetim/sehirler", tables: [...FULL_COMPANIES] }, // ilçe başına firma sayısı
-  { pattern: "/yonetim/ice-aktar", tables: [...FULL_COMPANIES] }, // duplicate denetimi
-  { pattern: "/yonetim/toplu-tarama", tables: ["sales", "payments", ...FULL_COMPANIES] }, // yayın guard'ı
-  { pattern: "/yonetim/temsilciler", tables: ["teams", "referrals", "sales", ...FULL_COMPANIES] },
+  { pattern: "/yonetim/icerik", tables: [...FULL_COMPANIES] }, // içerik motoru açıklama/saat/hizmet okur
+  { pattern: "/yonetim/kategoriler", tables: [...SUMMARY_COMPANIES] }, // kategori başına firma sayısı
+  { pattern: "/yonetim/sehirler", tables: [...SUMMARY_COMPANIES] }, // ilçe başına firma sayısı
+  { pattern: "/yonetim/ice-aktar", tables: [...FULL_COMPANIES] }, // duplicate denetimi adres/telefon okur
+  { pattern: "/yonetim/toplu-tarama", tables: ["sales", "payments", ...FULL_COMPANIES] }, // tarama + yayın guard'ı
+  { pattern: "/yonetim/temsilciler", tables: ["teams", "referrals", "sales", ...SUMMARY_COMPANIES] },
   {
     pattern: "/yonetim/ekipler",
     tables: [...TEAM, "sales", "commissions", "commission_payouts", "team_commissions", "team_commission_payouts"],
@@ -85,14 +96,14 @@ const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
   { pattern: "/yonetim/basvurular", tables: ["rep_applications", "teams"] },
   {
     pattern: "/yonetim/adaylar",
-    tables: ["lead_visits", "sales", "memberships", ...FULL_COMPANIES],
+    tables: ["lead_visits", "sales", "memberships", ...SUMMARY_COMPANIES],
   },
   {
     pattern: "/yonetim/satislar",
-    tables: ["sales", "payments", "memberships", "teams", "team_commissions", ...FULL_COMPANIES],
+    tables: ["sales", "payments", "memberships", "teams", "team_commissions", ...SUMMARY_COMPANIES],
   },
-  { pattern: "/yonetim/odemeler", tables: ["payments", "sales", "audit_log", ...FULL_COMPANIES] },
-  { pattern: "/yonetim/uyelikler", tables: ["memberships", "sales", ...FULL_COMPANIES] },
+  { pattern: "/yonetim/odemeler", tables: ["payments", "sales", "audit_log", ...SUMMARY_COMPANIES] },
+  { pattern: "/yonetim/uyelikler", tables: ["memberships", "sales", ...SUMMARY_COMPANIES] },
   {
     pattern: "/yonetim/komisyonlar",
     tables: ["commissions", "commission_payouts", "team_commissions", "team_commission_payouts"],
@@ -100,19 +111,22 @@ const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
   { pattern: "/yonetim/referanslar", tables: ["referrals"] },
   {
     pattern: "/yonetim/raporlar",
-    tables: ["sales", "payments", "commissions", "commission_payouts", ...FULL_COMPANIES],
+    tables: ["sales", "payments", "commissions", "commission_payouts", ...SUMMARY_COMPANIES],
   },
-  { pattern: "/yonetim/etkilesimler", tables: [...ENGAGE, ...FULL_COMPANIES] },
-  { pattern: "/yonetim/ayarlar", tables: [...ENGAGE, ...FULL_COMPANIES] },
+  { pattern: "/yonetim/etkilesimler", tables: [...ENGAGE, ...SUMMARY_COMPANIES] },
+  // Ayarlar sayfası sayaç/bildirim/firma özetlerini rota kapısında BEKLEMEZ:
+  // diğer ayarlar hemen açılır; sayaç bölümü görünüme girince kendi sunucu
+  // taraflı sayfalı sorgularıyla (50/100 firma) ayrı chunk'ta yüklenir.
+  { pattern: "/yonetim/ayarlar", tables: [] },
   { pattern: "/yonetim/denetim", tables: ["audit_log"] },
   // personel-ekle → çekirdek yeter
 
   /* ===== Temsilci paneli ===== */
   {
     pattern: "/temsilci",
-    tables: ["sales", "payments", "commissions", "commission_payouts", "teams", ...FULL_COMPANIES],
+    tables: ["sales", "payments", "commissions", "commission_payouts", "teams", ...SUMMARY_COMPANIES],
   },
-  { pattern: "/temsilci/satislarim", tables: [...PIPELINE, "teams", ...FULL_COMPANIES] },
+  { pattern: "/temsilci/satislarim", tables: [...PIPELINE, "teams", ...SUMMARY_COMPANIES] },
   { pattern: "/temsilci/ekipler", tables: [...TEAM] },
   // duplicate.ts yerel firma taraması
   { pattern: "/temsilci/yeni", tables: [...FULL_COMPANIES] },

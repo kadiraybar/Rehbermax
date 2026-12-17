@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COMPANY_SUMMARY_TABLE } from "./dataSource";
 import { routeTables } from "./routeTables";
 
 /**
@@ -44,12 +45,21 @@ describe("routeTables", () => {
 
   it("tam firma listesi isteyen rotalar companies ister", () => {
     for (const path of [
+      "/yonetim/icerik", // açıklama/saat/hizmet okur
+      "/yonetim/ice-aktar", // duplicate denetimi adres/telefon okur
+      "/yonetim/toplu-tarama", // tarama + yayın guard'ı
+      "/temsilci/yeni",
+      "/temsilci/taslak/abc",
+    ]) {
+      expect(routeTables(path), path).toContain("companies");
+    }
+  });
+
+  it("diğer panel rotaları yalnız özet firma listesi ister (tam tablo yok)", () => {
+    for (const path of [
       "/yonetim", // dashboard sayaçları + firma indeksi
-      "/yonetim/icerik",
       "/yonetim/kategoriler",
       "/yonetim/sehirler",
-      "/yonetim/ice-aktar",
-      "/yonetim/toplu-tarama",
       "/yonetim/temsilciler",
       "/yonetim/adaylar",
       "/yonetim/satislar",
@@ -57,14 +67,13 @@ describe("routeTables", () => {
       "/yonetim/uyelikler",
       "/yonetim/raporlar",
       "/yonetim/etkilesimler",
-      "/yonetim/ayarlar",
       "/yonetim/firma-akisi",
       "/temsilci",
-      "/temsilci/yeni",
-      "/temsilci/taslak/abc",
       "/temsilci/satislarim",
     ]) {
-      expect(routeTables(path), path).toContain("companies");
+      const tables = routeTables(path);
+      expect(tables, path).toContain(COMPANY_SUMMARY_TABLE);
+      expect(tables, path).not.toContain("companies");
     }
   });
 
@@ -109,14 +118,37 @@ describe("routeTables", () => {
     expect(routeTables("/temsilci/taslak/abc")).toContain("leads");
   });
 
-  it("Dashboard (index) satış zinciri + ekip + etkileşim ister", () => {
+  it("Dashboard (index) satış zinciri + ekip ister; etkileşim rota turunda DEĞİL (A)", () => {
     const tables = routeTables("/yonetim");
     expect(tables).toContain("sales");
     expect(tables).toContain("teams");
-    expect(tables).toContain("company_engagement_counters");
     // Çekirdek ve dashboard tabloları aynı yükleme turundadır.
-    expect(tables).toContain("companies");
+    expect(tables).toContain(COMPANY_SUMMARY_TABLE);
     expect(tables).toContain("categories");
+    // A: ~20 bin satırlık etkileşim sayaçları ilk ekranı bekletmez —
+    // DigitalVisibility panel açıldıktan sonra arka planda ister.
+    expect(tables).not.toContain("company_engagement_counters");
+    expect(tables).not.toContain("company_engagement_notifications");
+  });
+
+  it("etkileşim tabloları kendi rotalarında tam yüklenmeye devam eder", () => {
+    for (const path of ["/yonetim/etkilesimler", "/yonetim/firmalar"]) {
+      expect(routeTables(path), path).toContain("company_engagement_counters");
+      expect(routeTables(path), path).toContain("company_engagement_notifications");
+    }
+    // Dashboard dışı diğer rotalar da etkileşim istemez (davranış değişmedi).
+    expect(routeTables("/yonetim/satislar")).not.toContain("company_engagement_counters");
+    expect(routeTables("/yonetim/firma-akisi")).not.toContain("company_engagement_counters");
+  });
+
+  it("Ayarlar rotası sayaç/bildirim/firma özetlerini rota kapısında beklemez", () => {
+    const tables = routeTables("/yonetim/ayarlar");
+    // Yalnız panel çekirdeği (app_settings dahil) açılışta gerekli.
+    expect(tables).toEqual(expect.arrayContaining(CORE));
+    expect(tables).not.toContain("company_engagement_counters");
+    expect(tables).not.toContain("company_engagement_notifications");
+    expect(tables).not.toContain(COMPANY_SUMMARY_TABLE);
+    expect(tables).not.toContain("companies");
   });
 
   it("sonu boşluk / bilinmeyen alt rota güvenlidir", () => {

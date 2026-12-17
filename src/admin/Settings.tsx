@@ -1,20 +1,15 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { CreditCard, Database } from "lucide-react";
 import { PanelHead } from "./AdminLayout";
 import { ErrorBanner, StatCard } from "../components/ui";
 import { useActor } from "../lib/auth";
-import { formatDateTime, formatTRY } from "../lib/format";
-import {
-  getSettings,
-  listCompanies,
-  listEngagementCounters,
-  listEngagementNotifications,
-  resetDB,
-  updateSettings,
-} from "../lib/repo";
-import { ENGAGEMENT_KINDS, ENGAGEMENT_LABELS } from "../lib/engagement";
+import { formatTRY } from "../lib/format";
+import { getSettings, resetDB, updateSettings } from "../lib/repo";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { isPaymentProviderConfigured } from "../lib/payments";
+
+/** Sayaç ve bildirim bölümleri ayrı chunk + ayrı sorgu ile sonradan yüklenir. */
+const EngagementDataSections = lazy(() => import("./EngagementDataSections"));
 
 export default function AdminSettings() {
   const actor = useActor();
@@ -215,28 +210,6 @@ function EngagementSection() {
   const tier2Preview = Array.from({ length: 4 }, (_, i) => startN * 2 ** i);
   const formatNumber = (value: number) => value.toLocaleString("tr-TR");
 
-  /** Tablo başlıklarında uzun etiketler yerine kısa adlar (mobilde 7 sütun okunsun). */
-  const kindShort: Record<string, string> = {
-    profil: "Profil",
-    telefon: "Telefon",
-    whatsapp: "WhatsApp",
-    yol: "Yol tarifi",
-    instagram: "Instagram",
-    web: "Web",
-  };
-
-  const companies = listCompanies({ includeUnpublished: true });
-  const allCounters = listEngagementCounters();
-  const counterRows = companies
-    .map((company) => ({
-      company,
-      counters: allCounters.filter((counter) => counter.companyId === company.id),
-    }))
-    .filter((row) => row.counters.length > 0);
-  const notifications = listEngagementNotifications(12);
-  const companyName = (id: string) =>
-    companies.find((company) => company.id === id)?.name ?? "Silinmiş firma";
-
   return (
     <>
       <div className="card card__pad mt-18">
@@ -359,93 +332,59 @@ function EngagementSection() {
         </form>
       </div>
 
-      <div className="card card__pad mt-18">
-        <h3 style={{ fontWeight: 800 }}>Firma etkileşim sayaçları</h3>
-        <p className="text-muted small">
-          Yalnız gerçek ziyaret ve tıklamalar sayılır; firma bazında ve tür bazında bağımsızdır.
-        </p>
-        {counterRows.length === 0 ? (
-          <p className="text-muted small mt-14">Henüz sayılmış etkileşim yok.</p>
-        ) : (
-          <div className="table-wrap mt-14">
-            <table className="table" style={{ minWidth: 640 }}>
-              <thead>
-                <tr>
-                  <th>Firma</th>
-                  {ENGAGEMENT_KINDS.map((kind) => (
-                    <th key={kind}>{kindShort[kind]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {counterRows.map(({ company, counters }) => (
-                  <tr key={company.id}>
-                    <td data-label="Firma">
-                      <strong>{company.name}</strong>
-                      {!company.published && <span className="text-muted small"> · yayında değil</span>}
-                    </td>
-                    {ENGAGEMENT_KINDS.map((kind) => {
-                      const count = counters.find((counter) => counter.kind === kind)?.count ?? 0;
-                      return (
-                        <td key={kind} data-label={kindShort[kind]} style={{ fontVariantNumeric: "tabular-nums" }}>
-                          {formatNumber(count)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div className="card card__pad mt-18">
-        <h3 style={{ fontWeight: 800 }}>
-          Son eşik bildirimleri{notifications.length > 0 ? ` (${notifications.length})` : ""}
-        </h3>
-        <p className="text-muted small">
-          Her firma için ayrı tutulur; aynı firma + tür + sayaç değeri tek satırdır.
-        </p>
-        {notifications.length === 0 ? (
-          <p className="text-muted small mt-14">Henüz eşik aşılmadı.</p>
-        ) : (
-          <div className="table-wrap mt-14">
-            <table className="table" style={{ minWidth: 560 }}>
-              <thead>
-                <tr>
-                  <th>Firma</th>
-                  <th>Etkileşim</th>
-                  <th>Sayaç</th>
-                  <th>Kademe</th>
-                  <th>Tarih</th>
-                </tr>
-              </thead>
-              <tbody>
-                {notifications.map((notification) => (
-                  <tr key={notification.id}>
-                    <td data-label="Firma">
-                      <strong>{companyName(notification.companyId)}</strong>
-                    </td>
-                    <td data-label="Etkileşim">{ENGAGEMENT_LABELS[notification.kind]}</td>
-                    <td data-label="Sayaç" style={{ fontVariantNumeric: "tabular-nums" }}>
-                      {formatNumber(notification.count)}
-                    </td>
-                    <td data-label="Kademe">
-                      {notification.tier === 2
-                        ? notification.tier1Also
-                          ? "Katlanan + sabit aralık"
-                          : "Katlanan eşik"
-                        : "Sabit aralık"}
-                    </td>
-                    <td data-label="Tarih">{formatDateTime(notification.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <LazyEngagementDataSections />
     </>
+  );
+}
+
+/**
+ * Sayaç/bildirim kartları Ayarlar'ın ilk açılışını bekletmez: bölüm görünüme
+ * yaklaşınca ayrı JS chunk'ı yüklenir; kendi yükleniyor/hata durumları ayrıdır.
+ */
+function LazyEngagementDataSections() {
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (visible) return;
+    const target = sentinelRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <div ref={sentinelRef}>
+      {visible ? (
+        <Suspense fallback={<EngagementCardFallback />}>
+          <EngagementDataSections />
+        </Suspense>
+      ) : (
+        <EngagementCardFallback />
+      )}
+    </div>
+  );
+}
+
+function EngagementCardFallback() {
+  return (
+    <div className="card card__pad mt-18" role="status" aria-live="polite">
+      <h3 style={{ fontWeight: 800 }}>Firma etkileşim sayaçları</h3>
+      <p className="text-muted small mt-14" style={{ marginBottom: 0 }}>
+        Sayaçlar yükleniyor…
+      </p>
+    </div>
   );
 }

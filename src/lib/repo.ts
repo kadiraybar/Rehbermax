@@ -31,7 +31,7 @@ import { searchScore } from "./search";
 import { uid, nowISO, log } from "./engine";
 import * as engine from "./engine";
 import { isSupabaseConfigured, supabase } from "./supabase";
-import { bindSyncBridge, companyFromRow, emptyDB, ENGAGEMENT_TABLES, flushNow, leadFromRow, loadSnapshot, PANEL_CORE_TABLES, QUERY_TIMEOUT_MS, scheduleSync, snapshotTables } from "./dataSource";
+import { bindSyncBridge, companyFromRow, COMPANY_SUMMARY_TABLE, emptyDB, ENGAGEMENT_TABLES, fetchCompanyById, fetchCompanyRowsByIds, fetchCompanySummaries, flushNow, leadFromRow, loadSnapshot, PANEL_CORE_TABLES, QUERY_TIMEOUT_MS, scheduleSync, snapshotTables } from "./dataSource";
 import { scheduleSeoRebuild, companySeoSnapshot, seoRelevantChange } from "./seoRebuild";
 import { normalizeCoordinates } from "./coordinates";
 import { isValidPackageAmount, packageAmount, type PackageKey } from "./packages";
@@ -296,6 +296,13 @@ export function missingTables(tables: readonly string[]): string[] {
   if (!isSupabaseConfigured) return [];
   const missing = new Set<string>();
   for (const t of tables) {
+    // Özet firma listesi: tam `companies` yüklüyse ayrıca istenmez.
+    if (t === COMPANY_SUMMARY_TABLE) {
+      if (!loadedTables.has(COMPANY_SUMMARY_TABLE) && !loadedTables.has("companies")) {
+        missing.add(COMPANY_SUMMARY_TABLE);
+      }
+      continue;
+    }
     const unit = TABLE_SIBLINGS[t] ?? [t];
     if (unit.some((s) => !loadedTables.has(s))) for (const s of unit) missing.add(s);
   }
@@ -304,6 +311,13 @@ export function missingTables(tables: readonly string[]): string[] {
 
 /** Aynı tablo kümesi için eşzamanlı çağrılar tek turda birleşir. */
 const ensureInflight = new Map<string, Promise<void>>();
+
+/**
+ * Etkileşim tabloları için ORTAK tek-uçuş anahtarı: `ensureTables` (rota
+ * kapısı) ile `reloadEngagementTables` ("Yenile") aynı anda çalıştığında aynı
+ * tablolar iki kez indirilmesin. Her iki yön de bu anahtara yazıp okur.
+ */
+const ENGAGEMENT_KEY = [...ENGAGEMENT_TABLES].sort().join(",");
 
 /** Şu an bellekte olan tablo kümesi — yalnız gerçekten yüklü olanlar. */
 export function getLoadedTables(): readonly string[] {
@@ -338,6 +352,74 @@ export function setCompanyWindow(rows: readonly Company[]): void {
 }
 
 /**
+ * ÖZET firma satırları — panelin çoğu sayfası tam satır istemez.
+ *
+ * `applyCompanySummaries` bu satırları cache'e VE baseline'a birlikte yazar;
+ * böylece fark-senkron onları sunucuya geri yazmaz (satırlar zaten sunucu
+ * gerçeğidir). Bellekteki pencere/tam satırlar korunur.
+ *
+ * İnce satırlar `thinCompanyRows` ile işaretlenir: yayın/arşiv/güncelleme
+ * gibi yazma yolları önce sunucudan TAM satırı çeker; aksi halde 12 kolonluk
+ * özet satır tüm firma alanlarını boşaltırdı.
+ */
+const thinCompanyRows = new WeakSet<Company>();
+
+export function companyRowIsThin(row: Company): boolean {
+  return thinCompanyRows.has(row);
+}
+
+function applyCompanySummaries(rows: readonly Company[], replaceThin = false): void {
+  const target = cache ?? (cache = emptyDB());
+  if (!lastSyncBaseline) lastSyncBaseline = emptyDB();
+  const byId = new Map(target.companies.map((c) => [c.id, c]));
+  const baseById = new Map(lastSyncBaseline.companies.map((c) => [c.id, c]));
+  for (const row of rows) {
+    const existing = byId.get(row.id);
+    // Pencere/tam satır her zaman özet satırın önündedir.
+    if (existing && !(replaceThin && thinCompanyRows.has(existing))) continue;
+    thinCompanyRows.add(row);
+    byId.set(row.id, row);
+    baseById.set(row.id, JSON.parse(JSON.stringify(row)) as Company);
+  }
+  target.companies = [...byId.values()];
+  lastSyncBaseline.companies = [...baseById.values()];
+  loadedTables.add(COMPANY_SUMMARY_TABLE);
+  afterPartialApply();
+}
+
+/**
+ * İnce satırı sunucudan TAM satırla değiştirir (yazma öncesi).
+ * Cache ve baseline aynı tam satırla tazelenir; yeni fark üretilmez.
+ */
+async function hydrateCompanyRow(id: string): Promise<Company> {
+  const full = await fetchCompanyById(id);
+  if (!full) throw new Error("Firma bulunamadı.");
+  storeCompanyRow(full);
+  return full;
+}
+
+/** Sunucudan gelen TEK satırı cache + baseline'a yazar (tüm liste tazelenmez). */
+function storeCompanyRow(full: Company): void {
+  const db = getDB();
+  const at = db.companies.findIndex((c) => c.id === full.id);
+  if (at >= 0) db.companies[at] = full;
+  else db.companies.push(full);
+  if (lastSyncBaseline) {
+    const baseAt = lastSyncBaseline.companies.findIndex((c) => c.id === full.id);
+    const clone = JSON.parse(JSON.stringify(full)) as Company;
+    if (baseAt >= 0) lastSyncBaseline.companies[baseAt] = clone;
+    else lastSyncBaseline.companies.push(clone);
+  }
+  afterPartialApply();
+}
+
+/** Yayın/arşiv RPC'si sonrası yalnız o satırı tazeler (liste yeniden inmez). */
+async function refreshCompanyRow(id: string): Promise<void> {
+  const full = await fetchCompanyById(id);
+  if (full) storeCompanyRow(full);
+}
+
+/**
  * Rota girişinde eksik tabloları getirir (Aşama 3).
  *
  * Sıra: önce bekleyen yerel yazım flush edilir — aksi halde çekilen sunucu
@@ -352,14 +434,38 @@ export async function ensureTables(tables: readonly string[]): Promise<void> {
   const key = [...missing].sort().join(",");
   const existing = ensureInflight.get(key);
   if (existing) return existing;
+  /*
+   * Etkileşim tabloları ORTAK tek-uçuş anahtarıyla paylaşılır: rota kapısı
+   * ile "Yenile" (reloadEngagementTables) eşzamanlı çalıştığında aynı tablolar
+   * iki kez indirilmez. Ortak tur varsa bu tur onu bekler (sonucu tur sahibi
+   * uygular); yoksa bu tur anahtarın sahibi olur. Ortak tur başarısız olursa
+   * hata buraya da taşınır — sessizce eksik veri uygulanmaz.
+   */
+  const wantsEng = ENGAGEMENT_TABLES.some((t) => missing.includes(t));
+  const sharedEng = wantsEng ? ensureInflight.get(ENGAGEMENT_KEY) : undefined;
+  const ownsEng = wantsEng && !sharedEng;
   const flight = (async () => {
     await flushNow();
-    const { db, tables: got } = await loadSnapshot({ tables: missing });
-    applySnapshotPartial(db, got);
+    const remote = missing.filter(
+      (t) =>
+        t !== COMPANY_SUMMARY_TABLE &&
+        !(sharedEng && (ENGAGEMENT_TABLES as readonly string[]).includes(t)),
+    );
+    const wantsSummary = missing.includes(COMPANY_SUMMARY_TABLE);
+    // Özet liste ve rota tabloları PARALEL iner: tek ağ turu.
+    const [snapshot, summaries] = await Promise.all([
+      remote.length ? loadSnapshot({ tables: remote }) : null,
+      wantsSummary ? fetchCompanySummaries() : null,
+      sharedEng ?? Promise.resolve(),
+    ]);
+    if (snapshot) applySnapshotPartial(snapshot.db, snapshot.tables);
+    if (summaries) applyCompanySummaries(summaries);
   })().finally(() => {
     ensureInflight.delete(key);
+    if (ownsEng) ensureInflight.delete(ENGAGEMENT_KEY);
   });
   ensureInflight.set(key, flight);
+  if (ownsEng) ensureInflight.set(ENGAGEMENT_KEY, flight);
   return flight;
 }
 
@@ -373,8 +479,21 @@ export async function ensureTables(tables: readonly string[]): Promise<void> {
  */
 export async function reloadEngagementTables(): Promise<void> {
   if (!isSupabaseConfigured) return;
-  const { db, tables: got } = await loadSnapshot({ tables: [...ENGAGEMENT_TABLES] });
-  applySnapshotPartial(db, got);
+  /*
+   * Ortak tek-uçuş: rota kapısı etkileşim tablolarını aynı anda indiriyorsa
+   * ona katıl — ikinci tam indirme yapılmaz. Katılım turu da sunucudan gelir
+   * ve tur sahibi uygular; tur başarısızsa hata buraya da taşınır.
+   */
+  const existing = ensureInflight.get(ENGAGEMENT_KEY);
+  if (existing) return existing;
+  const flight = (async () => {
+    const { db, tables: got } = await loadSnapshot({ tables: [...ENGAGEMENT_TABLES] });
+    applySnapshotPartial(db, got);
+  })().finally(() => {
+    ensureInflight.delete(ENGAGEMENT_KEY);
+  });
+  ensureInflight.set(ENGAGEMENT_KEY, flight);
+  return flight;
 }
 
 /* ============ YETKİ KONTROLLERİ ============ */
@@ -593,6 +712,10 @@ export function updateCompany(id: string, patch: Partial<CompanyDraft>, actor: A
   const db = getDB();
   const company = db.companies.find((c) => c.id === id);
   if (!company) throw new Error("Firma bulunamadı.");
+  // Özet satır eksik alanları boşaltırdı: düzenleme tam satır ister.
+  if (thinCompanyRows.has(company)) {
+    throw new Error("Firma satırı kısmi yüklendi; sayfayı yenileyip tekrar deneyin.");
+  }
   // Arşivli firma düzenlenebilir ama yayına alınamaz (0020 trigger'ı ile aynı kural).
   if (patch.published === true && company.archivedAt) {
     throw new Error("Arşivlenmiş firma yayına alınamaz; önce arşivden çıkarın.");
@@ -680,6 +803,9 @@ export function applyCompanyContent(id: string, text: string, actor: Actor): Com
   const db = getDB();
   const company = db.companies.find((c) => c.id === id);
   if (!company) throw new Error("Firma bulunamadı.");
+  if (thinCompanyRows.has(company)) {
+    throw new Error("Firma satırı kısmi yüklendi; sayfayı yenileyip tekrar deneyin.");
+  }
 
   const clean = text
     .replace(/[ \t]+/g, " ")
@@ -748,8 +874,19 @@ export async function setCompanyPublished(
 ): Promise<void> {
   requireAdmin(actor);
   const db = getDB();
-  const company = db.companies.find((c) => c.id === companyId);
-  if (!company) throw new Error("Firma bulunamadı.");
+  const found = db.companies.find((c) => c.id === companyId);
+  if (!found && !isSupabaseConfigured) throw new Error("Firma bulunamadı.");
+  // Özet satır yalnız 12 kolon taşır: yayın kararı ve scraper işareti için
+  // tam satır gerekir (aksi halde scraper istisnası yanlış reddedilirdi).
+  // Satır yerelde hiç yoksa da (scraper servisi doğrudan sunucuya yazdı)
+  // sunucudan çekilir. Flush ÖNCE: bekleyen yerel yazım tazeleme ile ezilmesin.
+  let company: Company;
+  if (!found || thinCompanyRows.has(found)) {
+    await flushPending("Firma satırı tazelenmeden");
+    company = await hydrateCompanyRow(companyId);
+  } else {
+    company = found;
+  }
   // Arşivli firma görünür hale getirilemez: önce arşivden çıkarılmalı.
   if (published && company.archivedAt) {
     throw new Error("Arşivlenmiş firma yayına alınamaz; önce arşivden çıkarın.");
@@ -772,7 +909,8 @@ export async function setCompanyPublished(
       p_published: published,
     });
     if (error) throw new Error(error.message || "Yayın durumu değiştirilemedi.");
-    if (options.refreshSnapshot !== false) await refreshFromServer();
+    // Yalnız bu satır değişti: 10 MB özet liste yeniden inmez.
+    if (options.refreshSnapshot !== false) await refreshCompanyRow(companyId);
     // SEO: yayın durumu sitemap'i etkiler (updateCompany'daki davranış korunur).
     scheduleSeoRebuild();
     return;
@@ -799,13 +937,40 @@ export async function setCompanyPublished(
 }
 
 /**
- * Toplu yayın/geri alma sonrası yerel görünümü sunucuyla TEK seferde hizalar.
- * `setCompanyPublished` her satır için RPC çağırır; snapshot yenilemesi
- * çağrı başına tekrarlanmasın diye döngüde kapatılır ve burada bir kez yapılır.
+ * Toplu yayın/geri alma öncesi ve sonrası satır tazeleme.
+ *
+ * `companyIds` verilirse yalnız o firmaların TAM satırları sunucudan iner
+ * (100 firma ~100 KB): yayın öncesi scraper firmaları yerelde hiç olmayabilir,
+ * yayın sonrası satırlar bayat kalmasın diye de aynı çekim yapılır. Kimlik
+ * verilmezse yüklü firma görünümü tazelenir (özet ya da tam liste).
+ *
+ * Önce bekleyen yerel yazım flush edilir; aksi halde çekilen sunucu gerçeği
+ * henüz yazılmamış bir değişikliği ezerdi (sessiz veri kaybı).
  */
-export async function refreshPublishSnapshot(): Promise<void> {
+export async function refreshPublishSnapshot(companyIds?: readonly string[]): Promise<void> {
   if (!isSupabaseConfigured) return;
-  await refreshFromServer();
+  await flushPending("Firma satırları tazelenmeden");
+  if (companyIds?.length) {
+    const rows = await fetchCompanyRowsByIds(companyIds);
+    for (const row of rows) storeCompanyRow(row);
+    return;
+  }
+  await refreshCompanySummaries();
+}
+
+/**
+ * Firma özet listesini sunucudan tazeler (yayın/arşiv sonrası).
+ * Tam `companies` yüklüyse davranış eskisi gibidir; yalnız özet yüklüyse
+ * ~25 MB tam tablo yerine ~5 MB özet yeniden iner.
+ */
+export async function refreshCompanySummaries(): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  if (loadedTables.has("companies") || !loadedTables.has(COMPANY_SUMMARY_TABLE)) {
+    await refreshFromServer();
+    return;
+  }
+  const rows = await fetchCompanySummaries();
+  applyCompanySummaries(rows, true);
 }
 
 /* ============ CANLI GÜNCELLEME — KISMI (INCREMENTAL) UYGULAMA ============ */
@@ -860,7 +1025,12 @@ export function applyRemoteChanges(patch: {
     // yalnız yüklenmiş sayfadaki satırları günceller; silinen pencere satırı
     // her iki taraftan da düşer. Demo modda sayfalama yoktur: yerel liste
     // zaten tamdır (aynı `missingTables` kuralı).
-    const onlyExisting = isSupabaseConfigured && !loadedTables.has("companies");
+    // Özet liste TÜM firmaları kapsar: yeni satır bildirimi çalışır. Yalnız
+    // sayfa penceresi bellekteyse (özet/tam liste yok) yeni satır eklenmez.
+    const onlyExisting =
+      isSupabaseConfigured &&
+      !loadedTables.has("companies") &&
+      !loadedTables.has(COMPANY_SUMMARY_TABLE);
     // Daralma (narrowing) closure içinde kaybolmasın diye satırlar önce alınır.
     const known = cache.companies;
     const upsert = onlyExisting
@@ -1140,8 +1310,17 @@ export async function setCompanyArchived(
 ): Promise<void> {
   requireAdmin(actor);
   const db = getDB();
-  const company = db.companies.find((c) => c.id === companyId);
-  if (!company) throw new Error("Firma bulunamadı.");
+  const found = db.companies.find((c) => c.id === companyId);
+  if (!found && !isSupabaseConfigured) throw new Error("Firma bulunamadı.");
+  // İnce satır (veya yerelde hiç olmayan satır) tam satırla tazelenir; flush
+  // önce yapılır ki bekleyen yerel yazım ezilmesin.
+  let company: Company;
+  if (!found || thinCompanyRows.has(found)) {
+    await flushPending("Firma satırı tazelenmeden");
+    company = await hydrateCompanyRow(companyId);
+  } else {
+    company = found;
+  }
   const already = archived ? Boolean(company.archivedAt) : !company.archivedAt;
   if (already) return;
 
@@ -1153,7 +1332,7 @@ export async function setCompanyArchived(
       p_archived: archived,
     });
     if (error) throw new Error(archiveMigrationHint(error));
-    await refreshFromServer();
+    await refreshCompanyRow(companyId);
     if (archived) scheduleSeoRebuild();
     return;
   }
@@ -2347,7 +2526,11 @@ async function refreshFromServer(): Promise<void> {
     applySnapshot(db);
     return;
   }
-  const { db } = await loadSnapshot({ tables: loaded });
+  // Özet işareti gerçek tablo değildir; sunucuya sorulmaz.
+  const remote = loaded.filter((t) => t !== COMPANY_SUMMARY_TABLE);
+  const { db } = remote.length
+    ? await loadSnapshot({ tables: remote })
+    : { db: emptyDB() };
   const prev = cache;
   if (prev) {
     // Alan → bağlı tablolar: cities/city_districts TEK alandır, biri eksikse
@@ -3202,27 +3385,38 @@ export function listEngagementNotifications(limit = 20): EngagementNotification[
  * Gerçek bir etkileşimi sayar. Yayında olmayan/bulunmayan firmada hiçbir
  * şey yapmaz (sahte kayıt üretilmez).
  *
- * SUPABASE MODU: sayaç ve eşik kararı sunucuda, tek transaction içinde
- * (`track_company_engagement` RPC) verilir — eşzamanlı ziyaretlerde sayaç
- * kaybolmaz ve aynı sayım için ikinci bildirim yazılamaz.
+ * SUPABASE MODU: istek `POST /api/track-engagement` (Netlify Function) ile
+ * SUNUCUYA gider; bot filtresi (Google FCrDNS + AI/arama tarayıcıları),
+ * 30 dk firma bazlı tekilleştirme, rate limit ve `count` + `filtered_count`
+ * artışı orada tek transaction'da yapılır. Tarayıcıdan anon RPC (v1) 0033
+ * ile kapatıldı — bu yüzden burada doğrudan RPC çağrılmaz.
  *
  * DİKKAT — yerel firma kaydı ARANMAZ: kamu görüntüsünde `companies` tablosu
- * bilinçli olarak inmez (firma verisi `catalog.ts` ile sayfalanır). Eski
- * "önce yerelde ara" kapısı bu yüzden kamu sayfalarında hiçbir sayım
- * yapmıyordu. Yayın denetimi sunucuda, RPC içinde yapılır.
+ * bilinçli olarak inmez (firma verisi `catalog.ts` ile sayfalanır). Yayın
+ * denetimi sunucuda, RPC içinde yapılır.
+ *
+ * Hata/503 durumunda sayım YAPILMAZ ama ziyaretçi akışı durmaz (null döner).
  * DEMO MOD: aynı kural `applyEngagementToDB` ile yerel veri kümesinde uygulanır.
  */
 export async function trackEngagement(
   companyId: string,
   kind: EngagementKind,
 ): Promise<EngagementNotification | null> {
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.rpc("track_company_engagement", {
-      p_company_id: companyId,
-      p_kind: kind,
-    });
-    // Ziyaretçi akışını engellemeyiz; hata yalnız konsola düşer.
-    if (error) console.warn(`track_company_engagement: ${error.message}`);
+  if (isSupabaseConfigured) {
+    try {
+      const response = await fetch("/api/track-engagement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId, kind }),
+        credentials: "omit",
+        // Sekme kapatılırken son istek kaybolmasın (tarayıcı izin verirse).
+        keepalive: true,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch {
+      // Ziyaretçi akışı engellenmez; sayım yapılmadı.
+    }
     return null;
   }
 
@@ -3233,6 +3427,41 @@ export async function trackEngagement(
   const notification = applyEngagementToDB(db, companyId, kind);
   persist();
   return notification;
+}
+
+/** 0033 gözlem sayaçları — salt okunur; hata sessizce boş döner. */
+export interface EngagementStats {
+  /** Dışlanan bot istekleri → neden başına birikimli sayı (ham IP/UA yok). */
+  bots: Array<{ reason: string; count: number }>;
+  /** Son 24 saatte rate-limit'e takılan istek sayısı (normalde ~0). */
+  rateDrops24h: number;
+}
+
+/**
+ * Panel için bot filtresi + rate-limit istatistikleri. 0033 henüz
+ * koşulmadıysa tablolar yoktur → hata yutulur, boş döner (panel açılışı
+ * engellenmez).
+ */
+export async function fetchEngagementStats(): Promise<EngagementStats> {
+  const empty: EngagementStats = { bots: [], rateDrops24h: 0 };
+  if (!supabase) return empty;
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const [bots, rate] = await Promise.all([
+    supabase.from("company_engagement_bot_filtered").select("reason,count"),
+    supabase.from("engagement_rate_stats").select("hits").gte("bucket", since),
+  ]);
+  if (bots.error || rate.error) return empty;
+  const toCount = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
+  return {
+    bots: ((bots.data ?? []) as Array<{ reason: string; count: unknown }>).map((row) => ({
+      reason: String(row.reason),
+      count: toCount(row.count),
+    })),
+    rateDrops24h: ((rate.data ?? []) as Array<{ hits: unknown }>).reduce(
+      (sum, row) => sum + toCount(row.hits),
+      0,
+    ),
+  };
 }
 
 /* ============ DENETİM KAYDI ============ */

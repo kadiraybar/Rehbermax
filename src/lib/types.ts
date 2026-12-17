@@ -28,9 +28,6 @@ export interface City {
   districts: string[];
 }
 
-/** Açıklamanın kaynağı (0022): elle yazım veya içerik motoru önerisi. */
-export type CompanyDescriptionSource = "manual" | "generated";
-
 export interface CompanyHours {
   weekday: string;
   saturday: string;
@@ -360,7 +357,13 @@ export type EngagementKind = "profil" | "telefon" | "whatsapp" | "yol" | "instag
 export interface EngagementCounter {
   companyId: string;
   kind: EngagementKind;
+  /** Tüm dönemlerin toplamı (0033 öncesi geçmiş dahil, değişmez). */
   count: number;
+  /**
+   * Yeni dönemin sayacı (0033 `filtered_count`). Eski dönem = count −
+   * filteredCount. 0033 öncesi satırlarda kolon yok → undefined/0.
+   */
+  filteredCount?: number;
   updatedAt: string;
 }
 

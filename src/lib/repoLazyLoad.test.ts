@@ -19,6 +19,15 @@ const h = vi.hoisted(() => ({
   order: [] as string[],
   writes: [] as Array<Record<string, unknown>>,
   sales: [] as Sale[],
+  /** Varsa loadSnapshot hata fırlatır — hata/tekrar deneme sınaması için. */
+  failLoad: false,
+  /** Sunucudaki firma satırları — tam satır okumalarının kaynağı. */
+  serverCompanies: {} as Record<string, Record<string, unknown>>,
+  rpc: vi.fn(async (fn: string, args: { p_company_id: string; p_published: boolean }) => {
+    const row = h.serverCompanies[args.p_company_id];
+    if (fn === "set_company_published" && row) row.published = args.p_published;
+    return { error: null };
+  }),
 }));
 
 vi.mock("./supabase", () => ({
@@ -55,8 +64,32 @@ vi.mock("./supabase", () => ({
             },
           };
         },
+        // Tam satır okuma: fetchCompanyById / fetchCompanyRowsByIds.
+        select() {
+          return {
+            in(_column: string, ids: string[]) {
+              return {
+                abortSignal: async () => ({
+                  data: ids.map((id) => h.serverCompanies[id]).filter(Boolean),
+                  error: null,
+                }),
+              };
+            },
+            eq(_column: string, id: string) {
+              return {
+                abortSignal: () => ({
+                  maybeSingle: async () => ({
+                    data: h.serverCompanies[id] ?? null,
+                    error: null,
+                  }),
+                }),
+              };
+            },
+          };
+        },
       };
     },
+    rpc: h.rpc,
   },
 }));
 
@@ -73,6 +106,7 @@ vi.mock("./dataSource", async (importOriginal) => {
       h.order.push("load");
       const tables = [...(opts?.tables ?? [])];
       h.loadCalls.push(tables);
+      if (h.failLoad) throw new Error("ağ hatası");
       const db = actual.emptyDB();
       if (tables.includes("sales")) db.sales = h.sales;
       return { db, tables };
@@ -80,9 +114,21 @@ vi.mock("./dataSource", async (importOriginal) => {
   };
 });
 
-import { applyCoreSnapshot, applyRemoteChanges, applySnapshot, ensureTables, getDB, missingTables, setCompanyWindow } from "./repo";
-import { emptyDB, flushNow, PANEL_CORE_TABLES, SESSION_CORE_TABLES } from "./dataSource";
-import type { Company } from "./types";
+import {
+  applyCoreSnapshot,
+  applyRemoteChanges,
+  applySnapshot,
+  companyRowIsThin,
+  ensureTables,
+  getDB,
+  missingTables,
+  refreshPublishSnapshot,
+  reloadEngagementTables,
+  setCompanyPublished,
+  setCompanyWindow,
+} from "./repo";
+import { COMPANY_SUMMARY_TABLE, emptyDB, flushNow, PANEL_CORE_TABLES, SESSION_CORE_TABLES } from "./dataSource";
+import type { Actor, Company, Payment } from "./types";
 
 const ANON4 = ["categories", "cities", "city_districts", "app_settings"];
 
@@ -102,6 +148,9 @@ beforeEach(() => {
   h.order = [];
   h.writes = [];
   h.sales = [];
+  h.failLoad = false;
+  h.serverCompanies = {};
+  h.rpc.mockClear();
   // Sıfır durum: cache boş, yüklü küme boş, baseline cache ile eşit.
   applySnapshot(emptyDB(), []);
 });
@@ -131,6 +180,13 @@ describe("kısmi yükleme — eksik tablo hesabı", () => {
     applySnapshot(emptyDB(), ANON4);
     expect(missingTables(["olmayan_tablo"])).toEqual(["olmayan_tablo"]);
     expect(missingTables([])).toEqual([]);
+  });
+
+  it("özet firma listesi tam companies yüklüyken istenmez", () => {
+    applySnapshot(emptyDB(), ["companies"]);
+    expect(missingTables([COMPANY_SUMMARY_TABLE])).toEqual([]);
+    applySnapshot(emptyDB(), []);
+    expect(missingTables([COMPANY_SUMMARY_TABLE])).toEqual([COMPANY_SUMMARY_TABLE]);
   });
 });
 
@@ -269,5 +325,147 @@ describe("setCompanyWindow — sayfalı firma listesi", () => {
     );
     applyRemoteChanges({ companies: { upsert: [windowCompany("uzak-1", "Uzak")] } });
     expect(getDB().companies.map((c) => c.id)).toEqual(["w-1", "uzak-1"]);
+  });
+});
+
+/* ============ TOPLU YAYIN — satır tazeleme ============ */
+
+const admin = { role: "admin" } as Actor;
+
+/** Sunucudan dönen TAM firma satırı (snake_case). */
+function fullRow(id: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    name: "Uzak Firma",
+    slug: id,
+    category_id: "cat-1",
+    city_id: "city-1",
+    district: "Merkez",
+    address: "Adres 9",
+    phone: "05000000000",
+    socials: {},
+    description: "Sunucudan gelen tam açıklama",
+    featured: false,
+    published: false,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    ...extra,
+  };
+}
+
+/** Yayına uygun firma: kesinleşmiş satış + onaylı ödeme. */
+function paidCompanyDB(companyId: string) {
+  const db = emptyDB();
+  db.sales = [{ ...sale("s-1"), companyId }];
+  const payment: Payment = {
+    id: "p-1",
+    saleId: "s-1",
+    amount: 1000,
+    provider: "hicbiri",
+    providerRef: "REF-1",
+    status: "onaylandi",
+    idempotencyKey: "REF-1",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  db.payments = [payment];
+  return db;
+}
+
+describe("toplu yayın — satır tazeleme", () => {
+  it("yalnız verilen firmaların tam satırını çeker, tüm listeyi indirmez", async () => {
+    applySnapshot(emptyDB(), [COMPANY_SUMMARY_TABLE]);
+    h.serverCompanies["uzak-1"] = fullRow("uzak-1");
+
+    await refreshPublishSnapshot(["uzak-1"]);
+
+    expect(h.order[0]).toBe("flush"); // bekleyen yazım tazelemeden önce
+    expect(h.loadCalls).toEqual([]); // tam/özet liste isteği yok
+    const row = getDB().companies.find((c) => c.id === "uzak-1");
+    expect(row?.description).toBe("Sunucudan gelen tam açıklama");
+    expect(row && companyRowIsThin(row)).toBe(false);
+  });
+
+  it("tazelenen satır sunucuya geri yazılmaz (cache ↔ baseline eşit)", async () => {
+    applySnapshot(emptyDB(), [COMPANY_SUMMARY_TABLE]);
+    h.serverCompanies["uzak-1"] = fullRow("uzak-1");
+    await refreshPublishSnapshot(["uzak-1"]);
+
+    h.writes = [];
+    await flushNow();
+    expect(h.writes).toEqual([]);
+  });
+
+  it("tazeleme öncesi bekleyen yerel yazım kaybolmaz", async () => {
+    const db = emptyDB();
+    db.sales = [sale("s-1")];
+    applySnapshot(db, [COMPANY_SUMMARY_TABLE, "sales"]);
+    h.serverCompanies["uzak-1"] = fullRow("uzak-1");
+    getDB().sales[0].amount = 2500;
+
+    h.writes = [];
+    await refreshPublishSnapshot(["uzak-1"]);
+
+    expect(h.writes).toContainEqual(expect.objectContaining({ op: "upsert", table: "sales" }));
+    expect(getDB().companies.some((c) => c.id === "uzak-1")).toBe(true);
+  });
+
+  it("yerelde olmayan firma yayına alınabilir: satır sunucudan çekilir", async () => {
+    applySnapshot(paidCompanyDB("uzak-1"), [COMPANY_SUMMARY_TABLE, "sales", "payments"]);
+    h.serverCompanies["uzak-1"] = fullRow("uzak-1");
+
+    await setCompanyPublished("uzak-1", true, admin);
+
+    expect(h.rpc).toHaveBeenCalledWith("set_company_published", {
+      p_company_id: "uzak-1",
+      p_published: true,
+    });
+    expect(getDB().companies.find((c) => c.id === "uzak-1")?.published).toBe(true);
+  });
+});
+
+/* ============ ETKİLEŞİM TABLOLARI — ORTAK TEK-UÇUŞ ============ */
+
+describe("etkileşim tabloları — ensureTables ↔ Yenile ortak in-flight", () => {
+  const ENG = ["company_engagement_counters", "company_engagement_notifications"] as const;
+  const engCalls = () => h.loadCalls.filter((t) => t.includes("company_engagement_counters"));
+
+  it("rota kapısı etkileşimi indirirken Yenile aynı turu paylaşır (tek indirme)", async () => {
+    // beforeEach: hiçbir tablo yüklü değil.
+    await Promise.all([ensureTables([...ENG]), reloadEngagementTables()]);
+    expect(engCalls()).toHaveLength(1);
+    expect(missingTables([...ENG])).toEqual([]);
+  });
+
+  it("Yenile sürerken rota kapısı etkileşimi tekrar indirmez, kendi tablolarını yükler", async () => {
+    applySnapshot(emptyDB(), ANON4); // yalnız katalog yüklü
+    const reloadP = reloadEngagementTables();
+    await ensureTables([...ENG, "leads"]);
+    await reloadP;
+    expect(engCalls()).toHaveLength(1);
+    expect(h.loadCalls.filter((t) => t.includes("leads"))).toHaveLength(1);
+    expect(missingTables([...ENG, "leads"])).toEqual([]);
+  });
+
+  it("arka plan yüklemesi (DigitalVisibility) rota kapısıyla aynı turu paylaşır", async () => {
+    // A: dashboard kritik turunda etkileşim yok; bileşen panel açıldıktan
+    // sonra tek başına ister. O sırada rota kapısı etkileşimli bir rotaya
+    // girerse aynı uçuşu bekler — veri bir kez iner.
+    const background = ensureTables([...ENG]);
+    await ensureTables([...ENG, "leads"]);
+    await background;
+    expect(engCalls()).toHaveLength(1);
+    expect(h.loadCalls.filter((t) => t.includes("leads"))).toHaveLength(1);
+    expect(missingTables([...ENG, "leads"])).toEqual([]);
+  });
+
+  it("arka plan yüklemesi başarısız olursa yeni deneme yeni tur başlatır", async () => {
+    // Hata turu düşer (anahtar temizlenir); "Tekrar dene" aynı yolu kullanır.
+    h.failLoad = true;
+    await expect(ensureTables([...ENG])).rejects.toThrow();
+    h.failLoad = false;
+    await ensureTables([...ENG]);
+    expect(engCalls()).toHaveLength(2);
+    expect(missingTables([...ENG])).toEqual([]);
   });
 });

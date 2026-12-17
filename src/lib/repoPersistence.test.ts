@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("./dataSource", () => ({
   bindSyncBridge: vi.fn(),
+  ENGAGEMENT_TABLES: ["company_engagement_counters", "company_engagement_notifications"],
   emptyDB: (): DB => ({
     categories: [],
     cities: [],

@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { serializeJsonLd, type OgImage } from "../lib/seo";
+import { locationOriginSafe, serializeJsonLd, type OgImage } from "../lib/seo";
+import { brandOgImage } from "../lib/seoBuild";
 import { getActiveBrand } from "../brand/useBrand";
 
 /*
@@ -31,7 +32,11 @@ export type SeoOptions = {
   ogDescription?: string;
   /** "/firma/x" gibi site-içi yol; mutlak URL location.origin'den üretilir. */
   canonicalPath?: string;
-  /** Mutlak HTTPS paylaşım görseli (boyut ve alt metinle birlikte). */
+  /**
+   * Mutlak HTTPS paylaşım görseli (boyut ve alt metinle birlikte).
+   * Verilmezse markanın kendi OG görseli kullanılır — prerender edilen statik
+   * <head> ile hydration sonrası etiketler aynı kalır, og:image kaybolmaz.
+   */
   ogImage?: OgImage;
   ogType?: "website" | "article";
   /** Yapılandırılmış veri düğümleri — her biri ayrı ld+json script'i olur. */
@@ -67,20 +72,23 @@ export function useSEO(options: SeoOptions): void {
     jsonLd,
     noindex,
   } = options;
-  // Marka host'tan bir kez çözülür; tüm meta etiketleri tek kaynaktan beslenir.
+  // Marka sabittir (Rehbermax); tüm meta etiketleri tek kaynaktan beslenir.
   const brand = getActiveBrand();
+
+  // Sayfa kendi görselini vermediyse markanın paylaşım görseli kullanılır —
+  // build-time prerender da marka görselini yazdığı için iki katman aynı kalır.
+  const image = ogImage ?? brandOgImage(locationOriginSafe(), brand);
 
   // Görsel nesnesi her render'da yeniden üretilebilir; effect bağımlılıkları
   // tek tek alanlardan kurulur ki gereksiz temizlik/yeniden yazım olmasın.
-  const imageUrl = ogImage?.url ?? "";
-  const imageWidth = ogImage?.width ?? 0;
-  const imageHeight = ogImage?.height ?? 0;
-  const imageAlt = ogImage?.alt ?? "";
-  const imageType = ogImage?.type ?? "";
+  const imageUrl = image?.url ?? "";
+  const imageWidth = image?.width ?? 0;
+  const imageHeight = image?.height ?? 0;
+  const imageAlt = image?.alt ?? "";
+  const imageType = image?.type ?? "";
 
   // useLayoutEffect: sekme başlığı/meta ilk boyamadan ÖNCE düzeltilir. Pre-render
-  // edilmiş HTML tek bir marka (RehberiX) ile üretildiği için, diğer alan adında
-  // yanlış marka bir kare bile görünmez.
+  // edilmiş HTML ve istemci aynı tek markayı (Rehbermax) kullanır.
   useLayoutEffect(() => {
     // 1) Önceki yönetilen düğümleri kaldır (idempotent upsert)
     document.head.querySelectorAll("[data-seo]").forEach((n) => n.remove());

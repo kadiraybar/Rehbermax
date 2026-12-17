@@ -446,9 +446,14 @@ export default function AdminBulkScan() {
         setPublishNote("Yayına uygun yeni firma yok (telefon ve adres bilgisi gerekir).");
         return;
       }
-      // Servis firmaları doğrudan Supabase'e yazdı; yayın öncesi yerel görünüm
-      // sunucuyla hizalanır ki set_company_published satırı bulabilsin.
-      await refreshPublishSnapshot();
+      // Servis firmaları doğrudan Supabase'e yazdı: bu satırlar yerelde hiç
+      // olmayabilir. Yayın öncesi YALNIZ aday firmalar sunucudan tazelenir
+      // (tüm liste inmez); set_company_published satırı ve scraper işareti
+      // böylece yerelde bulunur.
+      const candidateIds = candidates
+        .map((row) => row.company_id)
+        .filter((id): id is string => Boolean(id));
+      await refreshPublishSnapshot(candidateIds);
       const publishedIds: string[] = [];
       let failed = 0;
       let firstError = "";
@@ -464,7 +469,9 @@ export default function AdminBulkScan() {
       }
       if (publishedIds.length) {
         await markPublished(runId, publishedIds);
-        await refreshPublishSnapshot();
+        // Yayın sonrası yalnız değişen satırlar tazelenir: sayfa bayat
+        // "yayın dışı" satır göstermez, tüm firma tablosu inmez.
+        await refreshPublishSnapshot(publishedIds);
       }
       setPublishNote(
         `${publishedIds.length} firma yayına alındı.` +

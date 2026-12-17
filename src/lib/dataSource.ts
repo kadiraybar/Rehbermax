@@ -8,6 +8,7 @@ import type {
   CompanyHours,
   DB,
   EngagementCounter,
+  EngagementKind,
   EngagementNotification,
   EngagementRule,
   Lead,
@@ -30,7 +31,7 @@ import { nowISO } from "./engine";
 import { normalizeCoordinates, toFiniteNumber } from "./coordinates";
 import { encodeLeadNote, parseLeadNote } from "./leadLocation";
 import type { PackageKey } from "./packages";
-import { ENGAGEMENT_DEFAULTS, isEngagementKind } from "./engagement";
+import { ENGAGEMENT_DEFAULTS, ENGAGEMENT_KINDS, isEngagementKind } from "./engagement";
 
 /**
  * SUPABASE VERİ KAYNAĞI KATMANI (P-1 bağlantı turu)
@@ -239,6 +240,198 @@ export function companyFromRow(row: Record<string, unknown>): Company {
     createdAt: sv(row, "created_at"),
     updatedAt: sv(row, "updated_at"),
   };
+}
+
+/* =========================================================
+   PANEL FİRMA ÖZETİ (ince kolon okuması)
+   =========================================================
+   Panelin çoğu sayfası firmadan yalnız kimlik/ad/durum/konum ister.
+   Tam satır ~1 KB (açıklama, adres, saatler…); özet satır ~200 bayt.
+   24.615 firmada tam tablo ~25 MB, özet ~5 MB iner — ve yalnız BİR kez.
+*/
+
+/** Rota kapısının "özet firma listesi" işareti (gerçek tablo adı değil). */
+export const COMPANY_SUMMARY_TABLE = "company_summaries";
+
+/** Özet okumasında istenen kolonlar — alan eşlemesi `companySummaryFromRow`. */
+export const COMPANY_SUMMARY_COLUMNS =
+  "id,name,slug,phone,district,featured,published,city_id,category_id,sales_rep_id,archived_at,updated_at";
+
+/**
+ * Özet satırını `Company` biçimine çevirir; özet dışı alanlar boş kalır.
+ * Bu nesneler repo'da "ince satır" olarak işaretlenir ve yayın/arşiv gibi
+ * mutasyonlardan önce tam satırla tazelenir.
+ */
+export function companySummaryFromRow(row: Record<string, unknown>): Company {
+  const updatedAt = sv(row, "updated_at");
+  return {
+    id: sv(row, "id"),
+    name: sv(row, "name"),
+    slug: sv(row, "slug"),
+    categoryId: sv(row, "category_id"),
+    cityId: sv(row, "city_id"),
+    district: sv(row, "district"),
+    address: "",
+    phone: sv(row, "phone"),
+    socials: {},
+    description: "",
+    images: [],
+    hours: { weekday: "", saturday: "", sunday: "" },
+    featured: Boolean(row["featured"]),
+    published: Boolean(row["published"]),
+    archivedAt: sopt(row, "archived_at"),
+    repId: sopt(row, "sales_rep_id"),
+    createdAt: updatedAt,
+    updatedAt,
+  };
+}
+
+/**
+ * TÜM firmaların özet satırları — sayfalı, tekilleştirilmiş okuma (tek deneme).
+ * `selectAll` ile aynı `Range` deseni ve aynı doğrulama: eksik yanıt
+ * `mismatch` döner (`fetchCompanySummaries` bir kez baştan dener), kısmi
+ * liste fırlatılmaz.
+ */
+async function fetchCompanySummariesOnce(): Promise<{
+  rows: Company[];
+  mismatch: string | null;
+}> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const seen = new Set<string>();
+  const rows: Company[] = [];
+  const append = (data: unknown): void => {
+    for (const raw of (data ?? []) as Record<string, unknown>[]) {
+      const row = companySummaryFromRow(raw);
+      if (!row.id || seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+  };
+
+  const first = await supabase
+    .from("companies")
+    .select(COMPANY_SUMMARY_COLUMNS, { count: "exact" })
+    // Kararlı sayfalama: sayfa sınırları kayarsa satır yinelenir/atlanır.
+    .order("id", { ascending: true })
+    .range(0, SNAPSHOT_PAGE_SIZE - 1)
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (first.error) throw new Error(`companies: ${first.error.message}`);
+  append(first.data);
+  const firstRows = (first.data ?? []) as Record<string, unknown>[];
+  const total = first.count;
+
+  if (typeof total === "number") {
+    const starts: number[] = [];
+    for (let from = SNAPSHOT_PAGE_SIZE; from < total; from += SNAPSHOT_PAGE_SIZE) starts.push(from);
+    for (let offset = 0; offset < starts.length; offset += SNAPSHOT_PAGE_CONCURRENCY) {
+      const pages = await Promise.all(
+        starts.slice(offset, offset + SNAPSHOT_PAGE_CONCURRENCY).map(async (from) =>
+          supabase!
+            .from("companies")
+            .select(COMPANY_SUMMARY_COLUMNS)
+            .order("id", { ascending: true })
+            .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+            .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS)),
+        ),
+      );
+      const failed = pages.find((page) => page.error);
+      if (failed?.error) throw new Error(`companies: ${failed.error.message}`);
+      for (const page of pages) append(page.data);
+    }
+
+    // `selectAll` ile aynı tavan koruması: eşzamanlı INSERT sayfa sınırlarını
+    // kaydırmışsa tavanı aşan satırlar okunana kadar kısa sayfa gelene kadar
+    // sürdürülür (kayıt atlanmaz).
+    const ceiling = Math.ceil(total / SNAPSHOT_PAGE_SIZE) * SNAPSHOT_PAGE_SIZE;
+    if (ceiling > 0 && rows.length === ceiling) {
+      for (let from = ceiling; ; from += SNAPSHOT_PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from("companies")
+          .select(COMPANY_SUMMARY_COLUMNS)
+          .order("id", { ascending: true })
+          .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+          .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+        if (error) throw new Error(`companies: ${error.message}`);
+        const page = (data ?? []) as Record<string, unknown>[];
+        append(page);
+        if (page.length < SNAPSHOT_PAGE_SIZE) break;
+      }
+    }
+  } else if (firstRows.length === SNAPSHOT_PAGE_SIZE) {
+    for (let from = SNAPSHOT_PAGE_SIZE; ; from += SNAPSHOT_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("companies")
+        .select(COMPANY_SUMMARY_COLUMNS)
+        .order("id", { ascending: true })
+        .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+        .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+      if (error) throw new Error(`companies: ${error.message}`);
+      const page = (data ?? []) as Record<string, unknown>[];
+      append(page);
+      if (page.length < SNAPSHOT_PAGE_SIZE) break;
+    }
+  }
+
+  // rows < toplam → kayıp (silme/ kırpma): mismatch. rows > toplam → okuma
+  // sırasında INSERT: kırpma yalnız eksiltir, fazlaya yol açmaz → başarı.
+  if (typeof total === "number" && rows.length < total) {
+    return { rows: [], mismatch: `companies: yanıt eksik/ kırpılmış (${rows.length}/${total})` };
+  }
+  return { rows, mismatch: null };
+}
+
+/**
+ * TÜM firmaların özet satırları — eksik yanıt bir kez baştan denenir;
+ * ikinci denemede de eksiklik varsa `— deneme 2` ekiyle fırlatılır (yarım
+ * liste panelle karışmasın). Büyüme (eşzamanlı firma ekleme) hata değildir.
+ */
+export async function fetchCompanySummaries(): Promise<Company[]> {
+  const first = await fetchCompanySummariesOnce();
+  if (!first.mismatch) return first.rows;
+  console.warn(`${first.mismatch} → yeniden deneniyor`);
+  const retry = await fetchCompanySummariesOnce();
+  if (retry.mismatch) throw new Error(`${retry.mismatch} — deneme 2`);
+  return retry.rows;
+}
+
+/** Tek firmanın TAM satırı — özet satır bir mutasyon öncesi bununla tazelenir. */
+export async function fetchCompanyById(id: string): Promise<Company | null> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const { data, error } = await supabase
+    .from("companies")
+    .select("*")
+    .eq("id", id)
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS))
+    .maybeSingle();
+  if (error) throw new Error(`companies: ${error.message}`);
+  return data ? companyFromRow(data as Record<string, unknown>) : null;
+}
+
+/** `in` sorgusu URL'yi şişirmesin: tek istekte en çok bu kadar kimlik. */
+const COMPANY_ID_CHUNK = 100;
+
+/**
+ * Verilen firmaların TAM satırları — toplu yayın öncesi/sonrası tazeleme.
+ *
+ * Tüm tablo yerine yalnız istenen satırlar iner: 100 firma ~100 KB. Sunucuda
+ * bulunmayan kimlik sessizce atlanır (çağıran "Firma bulunamadı" görür).
+ */
+export async function fetchCompanyRowsByIds(ids: readonly string[]): Promise<Company[]> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const unique = [...new Set(ids.filter(Boolean))];
+  const rows: Company[] = [];
+  for (let i = 0; i < unique.length; i += COMPANY_ID_CHUNK) {
+    const { data, error } = await supabase
+      .from("companies")
+      .select("*")
+      .in("id", unique.slice(i, i + COMPANY_ID_CHUNK))
+      .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+    if (error) throw new Error(`companies: ${error.message}`);
+    for (const raw of (data ?? []) as Record<string, unknown>[]) {
+      rows.push(companyFromRow(raw));
+    }
+  }
+  return rows;
 }
 
 export function repFromRow(row: Record<string, unknown>): SalesRep {
@@ -747,6 +940,11 @@ export function engagementCounterFromRow(row: Record<string, unknown>): Engageme
     companyId,
     kind,
     count: Math.max(0, Math.floor(num(row, "count"))),
+    // 0033 öncesi şemada kolon yok → undefined: panel eski dönemdeki gibi
+    // `count` gösterir (migration henüz koşulmadı).
+    ...(row["filtered_count"] === undefined
+      ? {}
+      : { filteredCount: Math.max(0, Math.floor(num(row, "filtered_count"))) }),
     updatedAt: sv(row, "updated_at"),
   };
 }
@@ -789,8 +987,12 @@ export const QUERY_TIMEOUT_MS = 10_000;
 
 /** PostgREST/Supabase varsayılan satır sınırı — güvenilir sayfa boyu. */
 const SNAPSHOT_PAGE_SIZE = 1000;
-/** Büyük tabloları birkaç isteklik gruplarla al; tek tek ağ turu bekleme. */
-const SNAPSHOT_PAGE_CONCURRENCY = 3;
+/**
+ * Büyük tabloları birkaç isteklik gruplarla al; tek tek ağ turu bekleme.
+ * 6 seçildi: firma tablosu ~25 sayfa (24.615 satır) — 3 iken yönetim paneli
+ * açılışı 9 tur, 6 iken 5 tur bekliyordu. Ölçüm: 1.000 satır ~0,45 sn.
+ */
+const SNAPSHOT_PAGE_CONCURRENCY = 6;
 
 /** Sayfalama tekilleştirme anahtarı: id varsa id, yoksa satırın kendisi. */
 function snapshotRowKey(row: Record<string, unknown>): string {
@@ -799,14 +1001,37 @@ function snapshotRowKey(row: Record<string, unknown>): string {
 }
 
 /**
- * Bir tabloyu `Range` ile sayfalayarak TÜM satırları okur.
+ * Kararlı sayfalama çapası: `ORDER BY` verilmezse PostgREST satır sırası
+ * plancıya bağlıdır; eşzamanlı yazım sayfa sınırlarını kaydırınca satır
+ * yinelenir/atlanır. `id` OLMAYAN kaynaklar birincil anahtarlarıyla sıralanır.
+ */
+const STABLE_ORDER: Readonly<Record<string, readonly string[]>> = {
+  city_districts: ["city_id", "district"], // PK (city_id, district)
+  company_engagement_counters: ["company_id", "kind"], // PK (company_id, kind)
+  teams_overview: ["team_id"], // görünüm — `id` kolonu yok
+};
+
+/** Sorguya kararlı sıralamayı ekler (sayfa aralığından ÖNCE uygulanır). */
+function orderStable(q: CompanySelectBuilder, table: string): CompanySelectBuilder {
+  let cur = q;
+  for (const col of STABLE_ORDER[table] ?? ["id"]) {
+    cur = cur.order(col, { ascending: true });
+  }
+  return cur;
+}
+
+/** Uyuşmazlık = eksik yanıt (silme/ kırpılma); `selectAll` bir kez baştan dener. */
+type SelectAllResult = QueryOut & { mismatch?: boolean };
+
+/**
+ * Bir tabloyu `Range` ile sayfalayarak TÜM satırları okur (tek deneme).
  *
  * PostgREST tek istekte varsayılan 1000 satır döndürür; son sayfa eksik
  * dolana kadar devam edilir. Sayfalar arası yinelenen satırlar tekilleştirilir.
  * Herhangi bir sayfa hata verirse önceki sayfalar DAHİL edilmez: `error`
  * döner ve `loadSnapshot` mevcut kritik/kamu tablo ayrımını uygular.
  */
-async function selectAll(table: string): Promise<QueryOut> {
+async function selectAllOnce(table: string): Promise<SelectAllResult> {
   if (!supabase) return { rows: [], error: "Supabase istemcisi yapılandırılmadı.", table };
 
   const rows: Record<string, unknown>[] = [];
@@ -820,9 +1045,10 @@ async function selectAll(table: string): Promise<QueryOut> {
     }
   };
 
-  const first = await supabase
-    .from(table)
-    .select("*", { count: "exact" })
+  const first = await orderStable(
+    supabase.from(table).select("*", { count: "exact" }),
+    table,
+  )
     .range(0, SNAPSHOT_PAGE_SIZE - 1)
     .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
   if (first.error) return { rows: [], error: `${table}: ${first.error.message}`, table };
@@ -840,9 +1066,7 @@ async function selectAll(table: string): Promise<QueryOut> {
       const batch = starts.slice(offset, offset + SNAPSHOT_PAGE_CONCURRENCY);
       const pages = await Promise.all(
         batch.map(async (from) =>
-          supabase!
-            .from(table)
-            .select("*")
+          orderStable(supabase!.from(table).select("*"), table)
             .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
             .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS)),
         ),
@@ -853,12 +1077,30 @@ async function selectAll(table: string): Promise<QueryOut> {
       }
       for (const page of pages) appendPage((page.data ?? null) as Record<string, unknown>[] | null);
     }
+
+    /*
+     * Tavan doluysa eşzamanlı INSERT sayfa sınırlarını kaydırmıştır: tavanı
+     * aşan satırlar (orijinal kayıtlar dahil) planlanmış hiçbir sayfaya
+     * düşmez. Kısa sayfa gelene kadar sürdür — kayıt atlama kapanır.
+     * (Tablo boyutu tam 1000'in katıysa bu, boş da olsa bir ek istek demektir:
+     * doğruluk için vazgeçilemez.)
+     */
+    const ceiling = Math.ceil(total / SNAPSHOT_PAGE_SIZE) * SNAPSHOT_PAGE_SIZE;
+    if (ceiling > 0 && rows.length === ceiling) {
+      for (let from = ceiling; ; from += SNAPSHOT_PAGE_SIZE) {
+        const { data, error } = await orderStable(supabase.from(table).select("*"), table)
+          .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
+          .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+        if (error) return { rows: [], error: `${table}: ${error.message}`, table };
+        const page = (data ?? []) as Record<string, unknown>[];
+        appendPage(page);
+        if (page.length < SNAPSHOT_PAGE_SIZE) break;
+      }
+    }
   } else if (firstRows.length === SNAPSHOT_PAGE_SIZE) {
     // Count başlığı yoksa PostgREST son sayfa eksik dolana kadar sırayla sürdür.
     for (let from = SNAPSHOT_PAGE_SIZE; ; from += SNAPSHOT_PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from(table)
-        .select("*")
+      const { data, error } = await orderStable(supabase.from(table).select("*"), table)
         .range(from, from + SNAPSHOT_PAGE_SIZE - 1)
         .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
       if (error) return { rows: [], error: `${table}: ${error.message}`, table };
@@ -868,12 +1110,45 @@ async function selectAll(table: string): Promise<QueryOut> {
     }
   }
 
-  // Eksik/kırpılmış sonuç başarı sayılmaz (SEO katmanıyla aynı kural).
-  if (typeof total === "number" && rows.length !== total) {
-    return { rows: [], error: `${table}: yanıt eksik/ kırpılmış (${rows.length}/${total})`, table };
+  /*
+   * `total`, İLK sayfanın `count: exact` anındaki değeridir.
+   *   rows <  total → satır KAYBI: silme ya da kırpılmış yanıt. `mismatch`
+   *     olarak işaretlenir; `selectAll` bir kez baştan dener, ikinci denemede
+   *     de eksiklik varsa sert hata döner — kısmi liste asla başarı sayılmaz.
+   *   rows >  total → okuma penceresi içinde INSERT (canlı sayaç tablosu gibi
+   *     sürekli yazılan kaynak). Kırpma yalnız eksiltir, fazlaya yol açmaz;
+   *     INSERT'in sayfa sınırından kaydırması da yukarıdaki tavan kontrolüyle
+   *     kapatıldı → başarı sayılır, yeniden denenmez.
+   */
+  if (typeof total === "number" && rows.length < total) {
+    return {
+      rows: [],
+      error: `${table}: yanıt eksik/ kırpılmış (${rows.length}/${total})`,
+      table,
+      mismatch: true,
+    };
   }
 
   return { rows, error: null, table };
+}
+
+/**
+ * Bir tabloyu `Range` ile sayfalayarak TÜM satırları okur.
+ *
+ * Eksik yanıt (sayım ↔ toplanan satır) bir kez baştan denenir; ikinci
+ * denemede de eksiklik varsa aynı sert hata `— deneme 2` ekiyle döner —
+ * kısmi satır asla başarı sayılmaz. Büyüme (eşzamanlı INSERT) hata değildir.
+ * Diğer hatalar denenmez (ağ/zaman aşımı çağırana ait).
+ */
+async function selectAll(table: string): Promise<QueryOut> {
+  if (!supabase) return { rows: [], error: "Supabase istemcisi yapılandırılmadı.", table };
+  const first = await selectAllOnce(table);
+  if (!first.mismatch) return first;
+  // İlk denemenin sayımları konsola düşer: hangi denemenin düştüğü sonra anlaşılsın.
+  console.warn(`${first.error} → yeniden deneniyor`);
+  const retry = await selectAllOnce(table);
+  if (retry.mismatch) return { rows: [], error: `${retry.error} — deneme 2`, table: retry.table };
+  return { rows: retry.rows, error: retry.error, table: retry.table };
 }
 
 /** Bellekte tutulan azami denetim kaydı — sınırsız büyümeyi önler. */
@@ -958,18 +1233,6 @@ export const ANON_PUBLIC_TABLES = [
 
 /** Boot kapsamı: anon = kamu sayfaları, session = panel (oturum sahibi). */
 export type SnapshotScope = "anon" | "session";
-
-/**
- * Kamu açılışında okunan küçük tablolar: kategori, il, ilçe ve ayarlar.
- * Firma tablosu BİLİNÇLİ olarak yoktur — kamu firma verisi talep üzerine
- * `catalog.ts` ile sayfalanır (bkz. SnapshotOptions.includeCompanies).
- */
-export const PUBLIC_BOOT_TABLES = [
-  "categories",
-  "cities",
-  "city_districts",
-  "app_settings",
-] as const;
 
 /** Okunacak tablo listesi — kapsam ve sayaç tablolarına göre belirlenir. */
 export function snapshotTables(includeEngagement: boolean, scope: SnapshotScope = "session"): string[] {
@@ -1779,4 +2042,155 @@ export async function fetchCompanyDistrictValues(cityId: string): Promise<string
     if (rows.length < size) break;
   }
   return [...seen];
+}
+
+/* ============ AYARLAR — ETKİLEŞİM SAYAÇLARI (SUNUCU TARAFLI SAYFALAMA) ============ */
+
+/** Ayarlar sayfasındaki sayaç tablosu için sayfa boyu seçenekleri. */
+export const ENGAGEMENT_PAGE_SIZE_OPTIONS = [50, 100] as const;
+export const DEFAULT_ENGAGEMENT_PAGE_SIZE = ENGAGEMENT_PAGE_SIZE_OPTIONS[0];
+
+/** Sayaç tablosunun bir satırı: firma kimliği + ad + tür bazlı sayaçlar. */
+export interface EngagementCounterAdminRow {
+  companyId: string;
+  name: string;
+  published: boolean;
+  counts: Record<EngagementKind, number>;
+}
+
+export interface EngagementCountersPageResult {
+  rows: EngagementCounterAdminRow[];
+  /** Yalnız `withCount` isteğinde gelir; sayfa geçişinde tekrar sorulmaz. */
+  total: number | null;
+}
+
+export interface EngagementCountersPageFilters {
+  q?: string;
+}
+
+export interface EngagementNotificationAdminRow {
+  notification: EngagementNotification;
+  companyName: string;
+}
+
+function emptyEngagementCounts(): Record<EngagementKind, number> {
+  const counts = {} as Record<EngagementKind, number>;
+  for (const kind of ENGAGEMENT_KINDS) counts[kind] = 0;
+  return counts;
+}
+
+/** Dış istek iptali + sorgu zaman aşımını tek sinyalde birleştirir. */
+function adminQuerySignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(QUERY_TIMEOUT_MS);
+  if (!signal) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeout]);
+  return signal;
+}
+
+/**
+ * Ayarlar — firma etkileşim sayaçları: SUNUCU TARAFLI sayfalama ve arama.
+ *
+ * Eski yol tüm firmaları (~24 bin) ve tüm sayaç tablosunu belleğe alıp
+ * React içinde firma × sayaç taraması yapıyordu. Burada yalnız istenen sayfa
+ * kadar firma (id, name, published) ve yalnız o firmaların sayaçları
+ * (company_id, kind, count) okunur. Toplam sayı yalnız filtre değişince
+ * `count: exact` ile sorulur; sayfa geçişinde tekrar hesaplanmaz.
+ */
+export async function fetchEngagementCountersPage(
+  filters: EngagementCountersPageFilters,
+  page: number,
+  pageSize: number,
+  options: { withCount?: boolean; signal?: AbortSignal } = {},
+): Promise<EngagementCountersPageResult> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const maxSize = ENGAGEMENT_PAGE_SIZE_OPTIONS[ENGAGEMENT_PAGE_SIZE_OPTIONS.length - 1];
+  const size = Math.min(Math.max(1, Math.floor(pageSize) || DEFAULT_ENGAGEMENT_PAGE_SIZE), maxSize);
+  const from = (Math.max(1, Math.floor(page)) - 1) * size;
+
+  let query: CompanySelectBuilder = supabase
+    .from("companies")
+    .select("id,name,published", options.withCount ? { count: "exact" } : undefined);
+  const folded = foldCompanyQuery(filters.q ?? "");
+  if (folded) {
+    const parts = companyQueryVariants(folded).map((variant) => `name.ilike.*${variant}*`);
+    query = query.or(parts.join(","));
+  }
+  const { data, error, count } = await query
+    .order("name", { ascending: true })
+    .order("id", { ascending: true })
+    .range(from, from + size - 1)
+    .abortSignal(adminQuerySignal(options.signal));
+  if (error) throw new Error(`companies: ${error.message}`);
+
+  const rows: EngagementCounterAdminRow[] = (
+    (data ?? []) as Record<string, unknown>[]
+  ).map((row) => ({
+    companyId: sv(row, "id"),
+    name: sv(row, "name"),
+    published: row["published"] === true,
+    counts: emptyEngagementCounts(),
+  }));
+
+  const ids = rows.map((row) => row.companyId).filter(Boolean);
+  if (ids.length) {
+    const counterResult = await supabase
+      .from("company_engagement_counters")
+      .select("company_id,kind,count")
+      .in("company_id", ids)
+      .abortSignal(adminQuerySignal(options.signal));
+    if (counterResult.error) {
+      throw new Error(`company_engagement_counters: ${counterResult.error.message}`);
+    }
+    const byCompany = new Map(rows.map((row) => [row.companyId, row]));
+    for (const raw of (counterResult.data ?? []) as Record<string, unknown>[]) {
+      const row = byCompany.get(sv(raw, "company_id"));
+      if (!row) continue;
+      const kind = raw["kind"];
+      if (!isEngagementKind(kind)) continue;
+      row.counts[kind] = Math.max(0, Math.floor(num(raw, "count")));
+    }
+  }
+
+  return { rows, total: options.withCount ? (count ?? rows.length) : null };
+}
+
+/**
+ * Ayarlar — son eşik bildirimleri: yalnız en yeni `limit` kayıt ve bu
+ * kayıtların firma adları okunur (tüm bildirim/firma tablosu inmez).
+ */
+export async function fetchEngagementNotificationsRecent(
+  limit = 12,
+  options: { signal?: AbortSignal } = {},
+): Promise<EngagementNotificationAdminRow[]> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const max = Math.min(Math.max(1, Math.floor(limit) || 12), 50);
+  const { data, error } = await supabase
+    .from("company_engagement_notifications")
+    .select("id,company_id,kind,count,threshold,tier,tier1_also,created_at")
+    .order("created_at", { ascending: false })
+    .limit(max)
+    .abortSignal(adminQuerySignal(options.signal));
+  if (error) throw new Error(`company_engagement_notifications: ${error.message}`);
+
+  const notifications = ((data ?? []) as Record<string, unknown>[])
+    .map(engagementNotificationFromRow)
+    .filter((notification): notification is EngagementNotification => notification !== null);
+  if (!notifications.length) return [];
+
+  const ids = [...new Set(notifications.map((notification) => notification.companyId))];
+  const { data: companyData, error: companyError } = await supabase
+    .from("companies")
+    .select("id,name")
+    .in("id", ids)
+    .abortSignal(adminQuerySignal(options.signal));
+  if (companyError) throw new Error(`companies: ${companyError.message}`);
+
+  const names = new Map<string, string>();
+  for (const raw of (companyData ?? []) as Record<string, unknown>[]) {
+    names.set(sv(raw, "id"), sv(raw, "name"));
+  }
+  return notifications.map((notification) => ({
+    notification,
+    companyName: names.get(notification.companyId) || "Silinmiş firma",
+  }));
 }

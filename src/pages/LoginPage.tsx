@@ -201,6 +201,10 @@ export function LoginPage() {
                     </div>
                   </div>
 
+                  <Link className="lg-forgot" to="/sifremi-unuttum">
+                    Şifremi unuttum?
+                  </Link>
+
                   <button className="lg-submit" type="submit" disabled={pending}>
                     {pending ? "Giriş yapılıyor…" : "Giriş yap"}
                     {!pending && <ArrowRight size={18} strokeWidth={2.2} aria-hidden="true" />}

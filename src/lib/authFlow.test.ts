@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppUser } from "./types";
 import { createAuthEventHandler, runBootstrap, runLogin, runLogout } from "./authFlow";
 import type { AuthPhase, AuthSink } from "./authFlow";
@@ -19,6 +19,7 @@ import { PANEL_CORE_TABLES } from "./dataSource";
 const mock = vi.hoisted(() => ({
   authUser: { id: "u-1", email: "admin@x.com" } as { id: string; email: string } | null,
   getUserError: null as string | null,
+  getUserCalls: 0,
   signInError: null as string | null,
   signOutCalls: 0,
   profile: { full_name: "Admin", role: "admin", sales_rep_id: null } as {
@@ -28,6 +29,8 @@ const mock = vi.hoisted(() => ({
   } | null,
   snapshotCalls: [] as Array<Record<string, unknown>>,
   snapshotError: null as string | null,
+  /** Varsa `loadSnapshot` bu kapıdan geçer — paralellik sınaması için. */
+  snapshotGate: null as Promise<void> | null,
   flushCalls: 0,
   flushError: null as string | null,
   events: [] as Array<(event: string) => void>,
@@ -37,10 +40,12 @@ vi.mock("./supabase", () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {
-      getUser: async () =>
-        mock.getUserError
+      getUser: async () => {
+        mock.getUserCalls++;
+        return mock.getUserError
           ? { data: { user: null }, error: { message: mock.getUserError } }
-          : { data: { user: mock.authUser }, error: null },
+          : { data: { user: mock.authUser }, error: null };
+      },
       signInWithPassword: async () =>
         mock.signInError ? { error: { message: mock.signInError } } : { error: null },
       setSession: async () => ({ error: null }),
@@ -77,6 +82,7 @@ vi.mock("./dataSource", () => ({
   SESSION_CORE_TABLES: ["companies", "leads", "sales_reps"],
   loadSnapshot: vi.fn(async (opts?: Record<string, unknown>) => {
     mock.snapshotCalls.push(opts ?? {});
+    if (mock.snapshotGate) await mock.snapshotGate;
     if (mock.snapshotError) throw new Error(mock.snapshotError);
     return {
       db: { seq: mock.snapshotCalls.length },
@@ -134,14 +140,20 @@ function makeSink(phase: AuthPhase = "booting") {
 /** `defer(setTimeout 0)` ile ertelenen işin çalışması için makara. */
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
   mock.authUser = { id: "u-1", email: "admin@x.com" };
   mock.getUserError = null;
+  mock.getUserCalls = 0;
   mock.signInError = null;
   mock.signOutCalls = 0;
   mock.profile = { full_name: "Admin", role: "admin", sales_rep_id: null };
   mock.snapshotCalls = [];
   mock.snapshotError = null;
+  mock.snapshotGate = null;
   mock.flushCalls = 0;
   mock.flushError = null;
   mock.events = [];
@@ -161,7 +173,7 @@ describe("bootstrap (runBootstrap)", () => {
     expect(mock.snapshotCalls).toHaveLength(1);
   });
 
-  it("kamu görüntüsü kritik hatası → phase=error, ikinci adım hiç başlamaz", async () => {
+  it("kamu görüntüsü kritik hatası → phase=error; paralel profil sonucu uygulanmaz", async () => {
     mock.snapshotError = "ağ yok";
     const { state, sink } = makeSink();
     await runBootstrap(sink, () => true);
@@ -169,6 +181,29 @@ describe("bootstrap (runBootstrap)", () => {
     expect(state.publicReady).toBe(false);
     expect(state.bootError).toMatch(/ağ yok/);
     expect(mock.snapshotCalls).toHaveLength(1);
+    // B: profil okuması paralel başlar ama kamu görüntüsü hatasında
+    // sonuç uygulanmaz — panel kapısı açılmaz, kullanıcı set edilmez.
+    expect(mock.getUserCalls).toBe(1);
+    expect(state.user).toBeNull();
+  });
+
+  it("profil okuması kamu görüntüsünü beklemez (paralel — B)", async () => {
+    let releasePublic: () => void = () => {};
+    mock.snapshotGate = new Promise<void>((resolve) => {
+      releasePublic = resolve;
+    });
+    const { state, sink } = makeSink();
+    const boot = runBootstrap(sink, () => true);
+    await tick();
+    // Kamu görüntüsü hâlâ kapalıyken profil okuması çoktan başladı.
+    expect(mock.getUserCalls).toBe(1);
+    expect(state.publicReady).toBe(false);
+    expect(state.phase).toBe("booting");
+    releasePublic();
+    await boot;
+    expect(state.publicReady).toBe(true);
+    expect(state.phase).toBe("ready");
+    expect(state.user?.role).toBe("admin");
   });
 
   it("unmount sonrası yazım yapılmaz (isAlive=false)", async () => {
@@ -212,6 +247,75 @@ describe("R3 — boot hatasından sonra giriş", () => {
     expect(state.phase).toBe("error");
     expect(state.user).toBeNull();
     expect(mock.snapshotCalls).toHaveLength(0);
+  });
+});
+
+describe("telefon girişi (runLogin /api/phone-login)", () => {
+  it("401 yanıtında sunucunun genel mesajını gösterir", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ message: "Telefon veya şifre hatalı." }), { status: 401 }),
+      ),
+    );
+    const { state, sink } = makeSink("ready");
+    const res = await runLogin(sink, "05526767477", "yanlis");
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe("Telefon veya şifre hatalı.");
+    expect(state.user).toBeNull();
+  });
+
+  it("503 yanıtında mesaj yoksa sunucu hatası mesajı gösterir", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+    const { sink } = makeSink("ready");
+    const res = await runLogin(sink, "05526767477", "sifre");
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe("Giriş servisi şu an yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.");
+  });
+
+  it("502 yanıtındaki sunucu mesajını yanlış şifre mesajına çevirmez", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ message: "Giriş servisi hatası." }), { status: 502 }),
+      ),
+    );
+    const { sink } = makeSink("ready");
+    const res = await runLogin(sink, "05526767477", "sifre");
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe("Giriş servisi hatası.");
+  });
+
+  it("ağ hatasında bağlantı mesajı gösterir", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    const { sink } = makeSink("ready");
+    const res = await runLogin(sink, "05526767477", "sifre");
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe("Ağ hatası; bağlantınızı kontrol edin.");
+  });
+
+  it("doğru yanıt: tokenlarla oturum açılır ve kullanıcı hazır olur", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ access_token: "a", refresh_token: "r" }),
+          { status: 200 },
+        ),
+      ),
+    );
+    const { state, sink } = makeSink("booting");
+    const res = await runLogin(sink, "05526767477", "dogru-sifre");
+    expect(res.ok).toBe(true);
+    expect(res.role).toBe("admin");
+    expect(state.phase).toBe("ready");
+    expect(state.publicReady).toBe(true);
+    expect(state.user?.role).toBe("admin");
   });
 });
 

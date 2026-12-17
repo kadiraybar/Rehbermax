@@ -36,6 +36,7 @@ import { formatTRY } from "../lib/format";
 import { membershipPackages, type PackageKey } from "../lib/packages";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { useCatalogStats, useShowcaseCompanies } from "../lib/useCatalog";
+import { useReducedMotion } from "../lib/useMediaQuery";
 import { useBrand } from "../brand/useBrand";
 import "./contact.css";
 
@@ -72,21 +73,6 @@ const CT_HERO_WORD_MS = 2600;
  * taşmadan küçülür; pencere yüksekliği değişmediği için yerleşim kaymaz.
  */
 const CT_FIT_PER_CHAR = 0.52;
-
-/** Hareket azaltma tercihi: döngü durur, ilk kelime sabit kalır. */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReduced(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-
-  return reduced;
-}
 
 /* Sosyal kanıt daireleri — rehberdeki ilk firmaların baş harfleri (dekoratif). */
 function firmInitials(name: string): string {

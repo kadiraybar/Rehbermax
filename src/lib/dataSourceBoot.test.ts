@@ -20,6 +20,7 @@ vi.mock("./supabase", () => ({
       return {
         select() {
           type BootQuery = {
+            order: (col: string, opts?: { ascending?: boolean }) => BootQuery;
             range: () => BootQuery;
             abortSignal: (signal: AbortSignal) => Promise<{
               data: Record<string, unknown>[] | null;
@@ -27,7 +28,10 @@ vi.mock("./supabase", () => ({
             }>;
           };
           const query: BootQuery = {
-            // selectAll artık Range ile sayfalar; tek sayfa yeten mock yeterli.
+            // selectAll kararlı sıralama + Range ile sayfalar; mock yeterli.
+            order() {
+              return query;
+            },
             range() {
               return query;
             },

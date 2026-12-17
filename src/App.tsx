@@ -37,6 +37,12 @@ const TermsPage = lazy(() =>
 const LoginPage = lazy(() =>
   import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })),
 );
+const ForgotPasswordPage = lazy(() =>
+  import("./pages/PasswordResetPages").then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("./pages/PasswordResetPages").then((m) => ({ default: m.ResetPasswordPage })),
+);
 const NotFoundPage = lazy(() =>
   import("./pages/StaticPages").then((m) => ({ default: m.NotFoundPage })),
 );
@@ -53,6 +59,7 @@ const AdminCategories = lazy(() => import("./admin/Categories"));
 const AdminCities = lazy(() => import("./admin/Cities"));
 const AdminReps = lazy(() => import("./admin/Reps"));
 const AdminNewStaff = lazy(() => import("./admin/NewStaff"));
+const AdminStaffPasswordReset = lazy(() => import("./admin/StaffPasswordReset"));
 const AdminTeams = lazy(() => import("./admin/Teams"));
 const AdminTeamDetail = lazy(() => import("./admin/TeamDetail"));
 const AdminApplications = lazy(() => import("./admin/Applications"));
@@ -224,6 +231,9 @@ export default function App() {
 
               {/* ===== Ortak giriş — snapshot'sız açılır ===== */}
               <Route path="giris" element={<LoginPage />} />
+              {/* Şifre yenileme — oturum/panel verisi beklemez */}
+              <Route path="sifremi-unuttum" element={<ForgotPasswordPage />} />
+              <Route path="sifre-yenile" element={<ResetPasswordPage />} />
 
               {/* ===== Yönetim paneli (yalnızca admin rolü) ===== */}
               <Route path="yonetim" element={<PanelBoot><RequireRole role="admin"><AdminLayout /></RequireRole></PanelBoot>}>
@@ -240,6 +250,7 @@ export default function App() {
                 <Route path="ekipler/:teamId" element={<AdminTeamDetail />} />
                 <Route path="basvurular" element={<AdminApplications />} />
                 <Route path="personel-ekle" element={<AdminNewStaff />} />
+                <Route path="sifre-sifirlama" element={<AdminStaffPasswordReset />} />
                 <Route path="adaylar" element={<AdminLeads />} />
                 <Route path="satislar" element={<AdminSales />} />
                 <Route path="odemeler" element={<AdminPayments />} />

@@ -36,6 +36,9 @@ interface CreateStaffBody {
 
 export const config = { path: "/api/admin-create-user" };
 
+/** Sunucu fonksiyonları Realtime kullanmaz; Node 20'de WebSocket zorunluluğu olmasın. */
+const serverRealtime = { transport: class {} as never };
+
 /** Telefonu TR E.164 (+90XXXXXXXXXX) biçimine indirger. */
 function toE164TR(raw: string): string | null {
   let digits = raw.replace(/\D/g, "");
@@ -137,7 +140,7 @@ export default async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json({ message: "Yalnızca POST." }, 405);
 
   const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
 
   if (!serviceRole || !supabaseUrl || !anonKey) {
@@ -164,6 +167,7 @@ export default async (req: Request): Promise<Response> => {
     //    bu yüzden access_token doğrudan getUser(token) ile doğrulanır.
     const tempClient = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      realtime: serverRealtime,
     });
     const userRes = await tempClient.auth.getUser(token);
     if (userRes.error || !userRes.data.user) {
@@ -174,6 +178,7 @@ export default async (req: Request): Promise<Response> => {
     // 2. Admin rolünü profiles tablosundan doğrula (service role ile)
     const adminClient = createClient(supabaseUrl, serviceRole, {
       auth: { persistSession: false, autoRefreshToken: false },
+      realtime: serverRealtime,
     });
     const profRes = await adminClient.from("profiles").select("role").eq("id", userId).maybeSingle();
     if (profRes.error) {

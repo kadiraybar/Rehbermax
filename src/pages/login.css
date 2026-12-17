@@ -341,6 +341,26 @@
   cursor: progress;
 }
 
+/* Şifremi unuttum — şifre alanının altında, sağa yaslı. */
+.lg-forgot {
+  display: block;
+  margin: -6px 0;
+  font-size: 0.8rem;
+  text-align: right;
+  color: #64748b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lg-forgot:hover {
+  color: var(--primary);
+}
+
+/* Şifre yenileme ekranlarında birincil eylem <Link> olarak kullanılır. */
+a.lg-submit {
+  text-decoration: none;
+}
+
 /* Ayırıcı + ikincil eylem */
 .lg-divider {
   display: flex;

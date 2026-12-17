@@ -7,6 +7,7 @@ import { createPublicApplication } from "../lib/repo";
 import { useBrand } from "../brand/useBrand";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { submitRepApplication } from "../lib/dataSource";
+import { ABOUT_DESCRIPTION } from "../lib/seoBuild";
 
 /* ============ PERSONEL BAŞVURUSU (referans bağlantısı) ============ */
 
@@ -165,22 +166,35 @@ export function BasvuruPage() {
 export function HakkindaPage() {
   const brand = useBrand();
   return (
-    <SEO title={`Hakkımızda | ${brand.name}`}>
+    <SEO title={`Hakkımızda | ${brand.name}`} description={ABOUT_DESCRIPTION}>
       <div className="section container" style={{ maxWidth: 760 }}>
         <div className="page-head">
           <h2>Hakkımızda</h2>
         </div>
         <div className="card card__pad">
           <p style={{ lineHeight: 1.7 }}>
-            <strong>{brand.name}</strong>; küçük ve orta ölçekli işletmelerin internette
-            bulunabilirliğini artırmak amacıyla tasarlanmış bir yerel firma rehberi platformudur.
-            İlk olarak Afyonkarahisar'da faaliyete geçmiştir; kısa sürede Türkiye genelinde il, ilçe
-            ve kategori bazında yaygınlaşma hedefindedir.
+            <strong>{brand.name}</strong>; Türkiye genelindeki firma, işletme, kategori ve
+            yerel hizmetleri tek bir çevrim içi rehberde toplayan bağımsız bir platformdur.
+            Yayın adresi <strong>{brand.domain}</strong> adresidir. {brand.name} bağımsız bir
+            markadır; benzer ad taşıyan başka sitelerle ortaklığı veya bağlantısı yoktur.
           </p>
-          <p style={{ lineHeight: 1.7 }} className="mt-14">
-            Platform her işletmeye ayrıca paylaşılabilir ve arama motorlarında taranabilir bir sayfa
-            sunar. İşletmeler kategoriye göre sıralanır; müşteriler telefon, adres, çalışma saatleri
-            ve yol tarifi bilgilerine tek yerden erişir.
+          <h3 style={{ fontWeight: 800, margin: "18px 0 6px" }}>Ne yapar?</h3>
+          <p className="text-muted" style={{ lineHeight: 1.7 }}>
+            Amaç basittir: kullanıcı doğru işletmeyi hızlı bulsun. Arama; il, ilçe, kategori ve
+            firma adıyla yapılır. Her işletmenin kendi sayfası vardır ve bu sayfa telefon, adres,
+            çalışma saatleri ile yol tarifi bilgisini tek yerde sunar. Ziyaretçi aracıya gerek
+            kalmadan doğrudan işletmeye ulaşır.
+          </p>
+          <h3 style={{ fontWeight: 800, margin: "18px 0 6px" }}>Nasıl çalışır?</h3>
+          <p className="text-muted" style={{ lineHeight: 1.7 }}>
+            Kayıtlar açık kaynaklardan ve işletmelerin kendi başvurularından toplanır; yönetici
+            onayından sonra yayına alınır. İşletme sahipleri bilgilerinin güncellenmesini veya
+            kaldırılmasını talep edebilir. Rehberi keşfetmek ve işletmelere ulaşmak ücretsizdir.
+          </p>
+          <h3 style={{ fontWeight: 800, margin: "18px 0 6px" }}>Kapsam</h3>
+          <p className="text-muted" style={{ lineHeight: 1.7 }}>
+            Rehber illere, ilçelere ve hizmet kategorilerine göre büyür. Hedef, Türkiye'nin her
+            ilinde yerel işletmelerin iletişim bilgisine ulaşılan güvenilir bir kaynak olmaktır.
           </p>
         </div>
       </div>

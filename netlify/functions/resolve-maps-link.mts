@@ -55,7 +55,7 @@ async function followRedirects(start: string): Promise<string> {
         redirect: "manual",
         headers: {
           // Kimlik açıkça belirtilir; sayfa içeriği kullanılmaz.
-          "User-Agent": "RehberiX/1.0 (+https://firma5.netlify.app) maps-link-resolver",
+          "User-Agent": "Rehbermax/1.0 (+https://rehbermax.net) maps-link-resolver",
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "tr",
         },

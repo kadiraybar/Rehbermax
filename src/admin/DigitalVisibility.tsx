@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -10,9 +10,19 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatDateTime } from "../lib/format";
-import { companyIndex, listEngagementCounters, reloadEngagementTables } from "../lib/repo";
+import { ENGAGEMENT_TABLES } from "../lib/dataSource";
+import { isSupabaseConfigured } from "../lib/supabase";
+import {
+  companyIndex,
+  ensureTables,
+  fetchEngagementStats,
+  getLoadedTables,
+  listEngagementCounters,
+  reloadEngagementTables,
+} from "../lib/repo";
+import type { EngagementStats } from "../lib/repo";
 import { ENGAGEMENT_KINDS } from "../lib/engagement";
-import type { EngagementKind } from "../lib/types";
+import type { EngagementCounter, EngagementKind } from "../lib/types";
 
 /*
  * DİJİTAL GÖRÜNÜRLÜK — İşlem Merkezi'nin kompakt ölçüm şeridi
@@ -34,6 +44,14 @@ import type { EngagementKind } from "../lib/types";
 const numberFormat = new Intl.NumberFormat("tr-TR");
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
+/** 0033 bot dışlama nedenleri → panel etiketi (yalnız sayı saklanır). */
+const BOT_REASON_LABELS: Record<string, string> = {
+  verified: "Google doğrulandı",
+  unverified: "doğrulanamayan Google UA",
+  dns_timeout: "DNS zaman aşımı",
+  known_crawler: "bilinen AI/arama tarayıcısı",
+};
+
 interface TopRow {
   id: string;
   name: string;
@@ -48,11 +66,63 @@ function emptyTotals(): Record<EngagementKind, number> {
 }
 
 export default function DigitalVisibility() {
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  /** 0033 gözlem sayaçları: bot filtresi + rate-limit aşımı (opsiyonel). */
+  const [stats, setStats] = useState<EngagementStats | null>(null);
   /** Bu görünümün sunucudan okunduğu an — "son sayım" tarihinden ayrıdır. */
   const [readAt, setReadAt] = useState(() => new Date());
+  /*
+   * A — ARKA PLAN YÜKLEME: dashboard'un kritik veri turunda etkileşim
+   * tabloları yok (routeTables). Sayaçlar gelene kadar iskelet gösterilir;
+   * böylece "yüklenmedi" ile "gerçek 0" birbirinden ayrılır. `ensureTables`
+   * tek-uçuşu sayesinde /yonetim/etkilesimler kapısı bu turu paylaşır —
+   * veri iki kez inmez. Hata durumunda "Tekrar dene" aynı yolu kullanır.
+   */
+  const engagementLoaded = () =>
+    !isSupabaseConfigured || getLoadedTables().includes(ENGAGEMENT_TABLES[0]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(() =>
+    engagementLoaded() ? "ready" : "loading",
+  );
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    if (engagementLoaded()) return;
+    let alive = true;
+    ensureTables(ENGAGEMENT_TABLES)
+      .then(() => {
+        if (!alive) return;
+        setReadAt(new Date());
+        setLoadState("ready");
+        setTick((tick) => tick + 1);
+      })
+      .catch(() => {
+        // Hata yalnız bu görünüme düşer: panel açılışı engellenmez.
+        if (alive) setLoadState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [loadAttempt]);
+
+  /*
+   * 0033 gözlem sayaçları (bot filtresi + rate-limit aşımı). Ayrı tur:
+   * sayaç tabloları yüklenmeden de denenebilir, hata paneli düşürmez
+   * (0033 henüz koşulmadıysa tablolar yok → boş döner).
+   */
+  useEffect(() => {
+    if (loadState !== "ready") return;
+    let alive = true;
+    fetchEngagementStats()
+      .then((value) => {
+        if (alive) setStats(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [loadState, loadAttempt, tick]);
 
   /*
    * "Yenile" SUNUCUDAN okur (repo.reloadEngagementTables): yalnız yeniden
@@ -115,6 +185,29 @@ export default function DigitalVisibility() {
   const share = (value: number) =>
     interactionTotal > 0 ? Math.round((value / interactionTotal) * 100) : 0;
 
+  /*
+   * 0033 DÖNEM AYRIMI — iki dönem ASLA toplanmaz:
+   *   yeni   = filtered_count (0033 sonrası; yeni eşikler bundan sayılır),
+   *   eski   = count − filtered_count (0033 öncesi geçmiş, değişmez).
+   * 0033 henüz koşulmadıysa (kolon yok) sayaçlar tek dönemde gösterilir.
+   */
+  const hasFiltered = counters.some((counter) => counter.filteredCount !== undefined);
+  const newValue = (counter: EngagementCounter) =>
+    hasFiltered ? counter.filteredCount ?? 0 : counter.count;
+  const legacyValue = (counter: EngagementCounter) =>
+    hasFiltered ? Math.max(0, counter.count - (counter.filteredCount ?? 0)) : 0;
+  const sumWhere = (value: (counter: EngagementCounter) => number, only?: EngagementKind) =>
+    counters.reduce((sum, counter) => (only && counter.kind !== only ? sum : sum + value(counter)), 0);
+  const eraNew = { profil: sumWhere(newValue, "profil"), total: sumWhere(newValue) };
+  const eraOld = { profil: sumWhere(legacyValue, "profil"), total: sumWhere(legacyValue) };
+
+  /* 0033 gözlem satırı: bot dışlamaları + rate-limit aşımı (ham IP/UA yok). */
+  const botTotal = stats?.bots.reduce((sum, row) => sum + row.count, 0) ?? 0;
+  const botReasons = (stats?.bots ?? [])
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .map((row) => `${BOT_REASON_LABELS[row.reason] ?? row.reason}: ${numberFormat.format(row.count)}`);
+
   return (
     <section className="dv dv--compact" aria-labelledby="dv-title">
       <header className="dv__head">
@@ -132,8 +225,8 @@ export default function DigitalVisibility() {
             type="button"
             className={`dv__refresh${refreshing ? " dv__refresh--busy" : ""}`}
             onClick={() => void refresh()}
-            disabled={refreshing}
-            aria-busy={refreshing}
+            disabled={refreshing || loadState === "loading"}
+            aria-busy={refreshing || loadState === "loading"}
             title="Sayaçları sunucudan yeniden oku"
           >
             <RefreshCw size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -146,12 +239,33 @@ export default function DigitalVisibility() {
         </div>
       </header>
 
-      {refreshError ? (
+      {loadState === "error" ? (
+        <p className="dv__refresh-error" role="status">
+          Etkileşim sayaçları yüklenemedi.{" "}
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => setLoadAttempt((n) => n + 1)}
+          >
+            Tekrar dene
+          </button>
+        </p>
+      ) : refreshError ? (
         <p className="dv__refresh-error" role="status">
           {refreshError}
         </p>
       ) : null}
 
+      {loadState === "loading" ? (
+        /* A: sayaçlar gelene kadar iskelet — yüklenmemiş veri gerçek 0 sayılmaz. */
+        <div className="dv__loading" role="status" aria-busy="true">
+          <span className="sr-only">Etkileşim verileri yükleniyor</span>
+          <span className="dv__loading-bar" style={{ width: "44%" }} />
+          <span className="dv__loading-bar" style={{ width: "78%" }} />
+          <span className="dv__loading-bar" style={{ width: "58%" }} />
+        </div>
+      ) : (
+        <>
       {/* Dört sayaç — tek satırda, sıfır veride de aynı yükseklik. */}
       <div className="dv__strip">
         <div className="dv__stat">
@@ -207,6 +321,27 @@ export default function DigitalVisibility() {
         </div>
       </div>
 
+      {/* 0033 dönem ayrımı — iki dönem asla toplanmaz. */}
+      <div className="dv__eras">
+        {hasFiltered ? (
+          <>
+            <span>
+              <strong>Yeni dönem:</strong> {numberFormat.format(eraNew.profil)} profil ·{" "}
+              {numberFormat.format(eraNew.total)} etkileşim
+            </span>
+            <span>
+              <strong>Eski dönem (0033 öncesi):</strong> {numberFormat.format(eraOld.profil)}{" "}
+              profil · {numberFormat.format(eraOld.total)} etkileşim
+            </span>
+            <span className="dv__eras-note">
+              İki dönem toplanmaz; yeni eşikler yalnız yeni dönemden sayılır.
+            </span>
+          </>
+        ) : (
+          <span>Dönem ayrımı henüz uygulanmadı (0033); sayaçlar tek dönemde.</span>
+        )}
+      </div>
+
       {leaders.length === 0 ? (
         <p className="dv__zero">
           Henüz ziyaret sayımı yok. Yayındaki firma profilleri görüntülendikçe burada listelenir.
@@ -257,7 +392,16 @@ export default function DigitalVisibility() {
           {lastUpdated ? <> Son sayım: {formatDateTime(lastUpdated)}.</> : null} Bu görünüm{" "}
           {timeFormat.format(readAt)} itibarıyla okundu.
         </p>
+        <p>
+          Bot/filtresi: {numberFormat.format(botTotal)} istek dışlandı
+          {botReasons.length ? ` (${botReasons.join(" · ")})` : ""}. Yalnız sayı saklanır; ham IP
+          veya kullanıcı aracısı tutulmaz. Son 24 saatte limit aşımı:{" "}
+          {numberFormat.format(stats?.rateDrops24h ?? 0)} — normalde ~0'dır; sürekli büyüme gerçek
+          bir kullanıcının engellendiğini gösterir.
+        </p>
       </details>
+        </>
+      )}
     </section>
   );
 }

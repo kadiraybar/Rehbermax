@@ -11,7 +11,7 @@ import type { Company } from "./types";
 
 const BASE = "https://project.supabase.test";
 const KEY = "test-anon-key-DEĞERİ";
-const SITE = "https://firma5.netlify.app";
+const SITE = "https://rehbermax.net";
 
 type MockRoute = { rows: unknown[]; total?: number; status?: number; noRange?: boolean };
 
@@ -260,6 +260,72 @@ describe("selectRows sayfalama (1000 satır sınırı)", () => {
 
     const data = await fetchSeoData({ baseUrl: BASE, anonKey: KEY, fetchImpl });
     expect(data.companies.map((c) => c.slug)).toEqual(["a", "b", "c"]);
+  });
+
+  it("kararlı sıralama: her sorgu id/PK order çapası taşır", async () => {
+    const log: string[] = [];
+    await fetchSeoData({ baseUrl: BASE, anonKey: KEY, fetchImpl: makeFetch(baseRoutes(), log) });
+    expect(log.find((u) => u.includes("companies?"))).toContain("order=id.asc");
+    expect(log.find((u) => u.includes("categories?"))).toContain("order=id.asc");
+    expect(log.find((u) => u.includes("cities?"))).toContain("order=id.asc");
+    // city_districts'te `id` yok → PK (city_id, district) çapası.
+    expect(log.find((u) => u.includes("city_districts?"))).toContain(
+      "order=city_id.asc,district.asc",
+    );
+  });
+
+  it("okuma sırasında INSERT (toplam artarsa) build'i durdurmaz", async () => {
+    // N=1001: ilk sayfadan SONRA index 500'e INSERT → 2. sayfa 1 satır
+    // kaymış başlar, content-range toplamı 1001 → 1002 olur.
+    const rows = companyRows(1001);
+    const page = (data: unknown[], total: number): Response =>
+      new Response(JSON.stringify(data), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-range": data.length === 0 ? `*/${total}` : `0-${data.length - 1}/${total}`,
+        },
+      });
+    let calls = 0;
+    const fallback = makeFetch(baseRoutes({ companies: { rows: [] } }));
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes("companies?")) return fallback(input, init);
+      if (init?.signal == null) throw new Error("istekte signal yok — timeout eklenmemiş");
+      if (calls++ === 0) return page(rows.slice(0, 1000), rows.length); // 0-999/1001
+      rows.splice(500, 0, companyRow({ id: "c-yeni", slug: "yeni-firma" }));
+      return page(rows.slice(1000, 2000), rows.length); // 1000-1001/1002
+    }) as typeof fetch;
+
+    const data = await fetchSeoData({ baseUrl: BASE, anonKey: KEY, fetchImpl });
+    // Büyüme hata değil: 1001 orijinal eksiksiz, yeni satır girmeyebilir
+    // (tutarlı snapshot) — build devam eder.
+    expect(data.companies).toHaveLength(1001);
+    expect(data.companies.map((c) => c.slug)).toContain("firma-1001");
+    expect(data.companies.map((c) => c.slug)).not.toContain("yeni-firma");
+  });
+
+  it("toplam azalırsa (silme/yayından kaldırma) build durur", async () => {
+    const rows = companyRows(1000);
+    const page = (data: unknown[], total: number): Response =>
+      new Response(JSON.stringify(data), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-range": data.length === 0 ? `*/${total}` : `0-${data.length - 1}/${total}`,
+        },
+      });
+    let calls = 0;
+    const fallback = makeFetch(baseRoutes({ companies: { rows: [] } }));
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes("companies?")) return fallback(input, init);
+      if (init?.signal == null) throw new Error("istekte signal yok — timeout eklenmemiş");
+      // 1. sayfa /1001, 2. sayfa /1000 → toplam azaldı → sert hata.
+      return calls++ === 0 ? page(rows.slice(0, 1000), 1001) : page([], 1000);
+    }) as typeof fetch;
+
+    await expect(fetchSeoData({ baseUrl: BASE, anonKey: KEY, fetchImpl })).rejects.toThrow(
+      /\[seo-fetch\] companies: sayfalama sırasında toplam değişti \(1001 → 1000\)/,
+    );
   });
 });
 

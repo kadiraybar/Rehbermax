@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ABOUT_DESCRIPTION,
   buildFirmDetailSeo,
   buildHomeSeo,
   buildListPageSeo,
@@ -11,7 +12,7 @@ import type { PageSeo } from "./seoBuild";
 import type { ListBreadcrumbPage } from "./seo";
 import type { Company } from "./types";
 
-const SITE = "https://firma5.netlify.app";
+const SITE = "https://rehbermax.net";
 
 type Crumb = { "@type": string; position: number; name: string; item?: string };
 
@@ -36,7 +37,7 @@ describe("buildListPageSeo", () => {
 
   it("/firmalar: lokasyonlu başlık + Ana Sayfa → Firmalar (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "firmalar" }, 84);
-    expect(seo.title).toBe("Türkiye'deki Tüm Firmalar | Rehberix");
+    expect(seo.title).toBe("Türkiye'deki Tüm Firmalar | Rehbermax");
     expect(seo.description).toBe(
       "Türkiye genelinde 84 firmayı kategori, şehir ve ilçe filtreleriyle arayın; telefon, çalışma saatleri ve yol tarifi bilgilerine ulaşın.",
     );
@@ -50,7 +51,7 @@ describe("buildListPageSeo", () => {
 
   it("/kategori/:catSlug: kategori adı + lokasyon + Kategoriler ara öğesi URL'siz (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "kategori", name: "Kuyumculuk", slug: "kuyumculuk" }, 5);
-    expect(seo.title).toBe("Kuyumculuk Firmaları | Rehberix");
+    expect(seo.title).toBe("Kuyumculuk Firmaları | Rehbermax");
     // Kuyumculuk harita dışı → düşen açıklama: sayı parametre olarak görünür
     expect(seo.description).toBe(
       "Kuyumculuk kategorisinde 5 firma: telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle.",
@@ -66,7 +67,7 @@ describe("buildListPageSeo", () => {
 
   it("/sehir/:citySlug: şehir adı (Faz 2B)", () => {
     const seo = buildListPageSeo(SITE, { kind: "sehir", name: "Afyonkarahisar", slug: "afyonkarahisar" }, 84);
-    expect(seo.title).toBe("Afyonkarahisar Firmaları | Rehberix");
+    expect(seo.title).toBe("Afyonkarahisar Firmaları | Rehbermax");
     expect(seo.description).toBe(
       "Afyonkarahisar genelinde 84 firma: kategori ve ilçelere göre filtreleyin; telefon ve yol tarifi bilgilerine kolayca ulaşın.",
     );
@@ -87,7 +88,7 @@ describe("buildListPageSeo", () => {
       },
       7,
     );
-    expect(seo.title).toBe("Afyonkarahisar İhsaniye Firmaları | Rehberix");
+    expect(seo.title).toBe("Afyonkarahisar İhsaniye Firmaları | Rehbermax");
     expect(seo.description).toBe(
       "Afyonkarahisar İhsaniye bölgesinde 7 firma: telefon, adres ve çalışma saatleri bilgileriyle firmalara ulaşın.",
     );
@@ -131,7 +132,7 @@ describe("buildFirmDetailSeo", () => {
 
   it("başlık/açıklama/canonical FirmDetailPage kalıbıyla aynı", () => {
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
-    expect(seo.title).toBe("Örnek Firma | Rehberix");
+    expect(seo.title).toBe("Örnek Firma | Rehbermax");
     expect(seo.description).toBe(
       "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Test açıklaması Telefon: 0272 000 00 00",
     );
@@ -183,17 +184,17 @@ describe("buildFirmDetailSeo", () => {
   it("yayımlanmamış firma → noindex, canonical ve JSON-LD yok", () => {
     const seo = buildFirmDetailSeo(SITE, { company: { ...base, published: false }, category, city });
     expect(seo.noindex).toBe(true);
-    expect(seo.title).toBe("Firma bulunamadı | Rehberix");
+    expect(seo.title).toBe("Firma bulunamadı | Rehbermax");
     expect(seo.canonicalPath).toBeUndefined();
     expect(seo.jsonLd).toEqual([]);
   });
 
   /* Faz C — WhatsApp/sosyal paylaşım etiketleri. */
-  it("og:title 'Ad – İlçe', og:description kısa açıklama (Rehberix'te görsel tanımsız)", () => {
+  it("og:title 'Ad – İlçe', og:description kısa açıklama ve Rehbermax görseli", () => {
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
     expect(seo.ogTitle).toBe("Örnek Firma – Merkez");
     expect(seo.ogDescription).toBe("Test açıklaması");
-    expect(seo.ogImage).toBeUndefined();
+    expect(seo.ogImage?.url).toBe(`${SITE}/og/rehbermax-og-v2.jpg`);
   });
 
   it("Rehbermax: mutlak HTTPS, 1200×630 marka görseli ve alt metin", () => {
@@ -244,29 +245,30 @@ describe("buildFirmDetailSeo", () => {
 describe("buildStaticPageSeo", () => {
   it("statik sayfa metinleri StaticPages ile birebir aynı", () => {
     expect(buildStaticPageSeo("/iletisim")).toEqual({
-      title: "İletişim | Rehberix",
+      title: "İletişim | Rehbermax",
       description: "Firmanızı rehbere ekletmek veya destek için bize ulaşın.",
       canonicalPath: "/iletisim/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/hakkimizda")).toEqual({
-      title: "Hakkımızda | Rehberix",
+      title: "Hakkımızda | Rehbermax",
+      description: ABOUT_DESCRIPTION,
       canonicalPath: "/hakkimizda/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/kvkk")).toEqual({
-      title: "KVKK Aydınlatma Metni | Rehberix",
+      title: "KVKK Aydınlatma Metni | Rehbermax",
       canonicalPath: "/kvkk/",
       jsonLd: [],
     });
     expect(buildStaticPageSeo("/kullanim-kosullari")).toEqual({
-      title: "Kullanım Koşulları | Rehberix",
+      title: "Kullanım Koşulları | Rehbermax",
       canonicalPath: "/kullanim-kosullari/",
       jsonLd: [],
     });
     // /fiyatlar — Fiyatlar sayfası da statik SEO katmanında (indexable, noindex değil)
     expect(buildStaticPageSeo("/fiyatlar")).toEqual({
-      title: "Fiyatlar | Rehberix",
+      title: "Fiyatlar | Rehbermax",
       description:
         "Üyelik paketleri ve fiyatları: Normal Paket, Öne Çıkan Paket ve işletmenize özel web sitesi içeren Web Sitesi Paketi.",
       canonicalPath: "/fiyatlar/",
@@ -284,9 +286,9 @@ describe("buildStaticPageSeo", () => {
 describe("buildHomeSeo", () => {
   it("ana sayfa başlığı/açıklaması HomePage ile aynı; canonical /", () => {
     const seo = buildHomeSeo(SITE);
-    expect(seo.title).toBe("Rehberix — Türkiye'nin Yerel Firma Rehberi");
+    expect(seo.title).toBe("Rehbermax | Türkiye'nin Dijital Firma Rehberi");
     expect(seo.description).toBe(
-      "Türkiye genelindeki firmaları Rehberix’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
+      "Şehir, ilçe ve kategori seçerek Türkiye'nin her yerindeki işletmeleri bulun. Rehbermax her firma için telefon, adres, çalışma saatleri ve yol tarifini tek sayfada toplar; aracıya gerek kalmadan doğrudan iletişim kurarsınız.",
     );
     expect(seo.canonicalPath).toBe("/");
     expect(seo.noindex).toBeUndefined();
@@ -303,7 +305,7 @@ describe("buildHomeSeo", () => {
   });
 });
 
-describe("marka kaynağı (site adresinin host'u)", () => {
+describe("tek marka (Rehbermax)", () => {
   const MAX = "https://rehbermax.net";
 
   it("Rehbermax adresinde başlık ve JSON-LD adı Rehbermax olur", () => {
@@ -312,11 +314,20 @@ describe("marka kaynağı (site adresinin host'u)", () => {
     );
     expect(buildStaticPageSeo("/hakkimizda", MAX)?.title).toBe("Hakkımızda | Rehbermax");
     const home = buildHomeSeo(MAX);
-    expect(home.title).toBe("Rehbermax — Yakınındaki firmayı tek dokunuşta bul");
+    expect(home.title).toBe("Rehbermax | Türkiye'nin Dijital Firma Rehberi");
     expect(home.description).toBe(
-      "Türkiye genelindeki firmaları Rehbermax’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın.",
+      "Şehir, ilçe ve kategori seçerek Türkiye'nin her yerindeki işletmeleri bulun. Rehbermax her firma için telefon, adres, çalışma saatleri ve yol tarifini tek sayfada toplar; aracıya gerek kalmadan doğrudan iletişim kurarsınız.",
     );
     expect((home.jsonLd[0] as { name: string }).name).toBe("Rehbermax");
+  });
+
+  it("farklı bir host veya siteUrl markayı değiştirmez", () => {
+    expect(buildListPageSeo("https://rehbermax.netlify.app", { kind: "firmalar" }, 10).title).toBe(
+      "Türkiye'deki Tüm Firmalar | Rehbermax",
+    );
+    expect(buildHomeSeo("https://yanlis-ornek.invalid").title).toBe(
+      "Rehbermax | Türkiye'nin Dijital Firma Rehberi",
+    );
   });
 });
 
@@ -385,10 +396,10 @@ describe("Faz 2B: 15 indekslenebilir liste sayfası metinleri", () => {
     }
     // Kategori başlığı şehirden bağımsızdır (şehir genişlemesi).
     expect(listSeoText({ kind: "kategori", name: "Tur ve Gezi Organizasyonları", slug: "tur-ve-gezi-organizasyonlari" }, 1).title).toBe(
-      "Tur ve Gezi Organizasyonları Firmaları | Rehberix",
+      "Tur ve Gezi Organizasyonları Firmaları | Rehbermax",
     );
     expect(listSeoText({ kind: "kategori", name: "Spor ve Fitness Merkezleri ve Kursları", slug: "spor-ve-fitness" }, 1).title).toBe(
-      "Spor ve Fitness Merkezleri ve Kursları Firmaları | Rehberix",
+      "Spor ve Fitness Merkezleri ve Kursları Firmaları | Rehbermax",
     );
   });
 

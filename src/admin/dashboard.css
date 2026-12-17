@@ -655,6 +655,35 @@
   line-height: 1.45;
 }
 
+/* A — arka plan etkileşim yüklemesi: sayaçlar gelene kadar iskelet.
+   Yüklenmemiş veri gerçek 0 ile karıştırılmasın. */
+.dv__loading {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--adm-line);
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.dv__loading-bar {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--adm-line);
+  animation: dv-loading-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dv-loading-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv__loading-bar {
+    animation: none;
+  }
+}
+
 .dv__all {
   display: inline-flex;
   align-items: center;
@@ -1326,6 +1355,29 @@
   line-height: 1.45;
 }
 
+/* 0033 dönem ayrımı — yeni ve eski dönem tek satırda, asla toplanmaz. */
+.dv__eras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 9px 15px;
+  border-bottom: 1px solid var(--adm-line);
+  background: rgba(253, 247, 238, 0.55);
+  color: var(--adm-ink-2);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.dv__eras strong {
+  color: var(--adm-ink);
+  font-weight: 700;
+}
+
+.dv__eras-note {
+  color: var(--adm-ink-3);
+}
+
 .dv--compact .dv__top {
   padding: 13px 18px;
   background: transparent;
@@ -1824,6 +1876,10 @@
 
 .dv__zero {
   padding: 12px 22px;
+}
+
+.dv__eras {
+  padding: 10px 22px;
 }
 
 .dv--compact .dv__top {

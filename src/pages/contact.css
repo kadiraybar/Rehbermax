@@ -112,10 +112,6 @@
   color: var(--ct-ink);
 }
 
-.ct-h1__accent {
-  color: var(--ct-blue);
-}
-
 /* ---- Hero başlığı: maskeli kelime rotoru ----
    Rotor tek satırlık sabit yükseklikte bir pencere: kelimeler bu pencerede
    aşağıdan girip yukarıdan çıkar; yükseklik değişmediği için başlık
@@ -628,24 +624,6 @@
   flex: none;
   margin-top: 2px;
   color: var(--ct-green);
-}
-
-.ct-feats__note {
-  margin: 14px 0 0;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--ct-muted);
-}
-
-.ct-card__title {
-  margin: 0;
-  font-size: 19px;
-}
-
-.ct-pricing__cta {
-  display: flex;
-  justify-content: center;
-  margin-top: 34px;
 }
 
 .ct-card {

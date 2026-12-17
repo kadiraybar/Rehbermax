@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useBrand } from "../brand/useBrand";
 
 export interface PageTab {
   to: string;
@@ -43,6 +44,7 @@ export const STAFF_TABS: readonly PageTab[] = [
   { to: "/yonetim/ekipler", label: "Ekipler" },
   { to: "/yonetim/basvurular", label: "Başvurular" },
   { to: "/yonetim/personel-ekle", label: "Personel Ekle" },
+  { to: "/yonetim/sifre-sifirlama", label: "Şifre Sıfırlama" },
 ];
 
 export const FIRM_TABS: readonly PageTab[] = [
@@ -53,7 +55,11 @@ export const FIRM_TABS: readonly PageTab[] = [
 ];
 
 export function StaffTabs() {
-  return <PageTabs label="Personel görünümleri" items={STAFF_TABS} />;
+  const brand = useBrand();
+  const items = brand.id === "rehbermax"
+    ? STAFF_TABS
+    : STAFF_TABS.filter((tab) => tab.to !== "/yonetim/sifre-sifirlama");
+  return <PageTabs label="Personel görünümleri" items={items} />;
 }
 
 export function FirmTabs() {

@@ -14,6 +14,9 @@ import { createClient } from "@supabase/supabase-js";
 
 export const config = { path: "/api/check-company-duplicate" };
 
+/** Sunucu fonksiyonları Realtime kullanmaz; Node 20'de WebSocket zorunluluğu olmasın. */
+const serverRealtime = { transport: class {} as never };
+
 const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
     status,
@@ -50,7 +53,7 @@ function escapeLike(value: string): string {
 export default async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json({ message: "Yalnızca POST." }, 405);
 
-  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
 
@@ -64,6 +67,7 @@ export default async (req: Request): Promise<Response> => {
 
   const authClient = createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    realtime: serverRealtime,
   });
   const userRes = await authClient.auth.getUser(bearer[1]);
   if (userRes.error || !userRes.data.user) {
@@ -92,6 +96,7 @@ export default async (req: Request): Promise<Response> => {
 
   const adminClient = createClient(supabaseUrl, serviceRole, {
     auth: { persistSession: false, autoRefreshToken: false },
+    realtime: serverRealtime,
   });
 
   const { data, error } = await adminClient

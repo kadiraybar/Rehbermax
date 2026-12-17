@@ -1958,72 +1958,6 @@ textarea {
   color: var(--text-2);
 }
 
-.panel-sidebar__grouptoggle svg.is-closed {
-  transform: rotate(-90deg);
-}
-
-.panel-sidebar__link.is-active {
-  background: rgba(59, 130, 246, 0.18);
-  color: #fff;
-  box-shadow: inset 2px 0 0 #60a5fa;
-}
-
-.panel-sidebar__link.is-active svg {
-  opacity: 1;
-  color: #93c5fd;
-}
-
-/* ---------- Daraltılmış menü (yalnız ikon rayı) ---------- */
-.panel-shell.is-rail .panel-sidebar {
-  width: 76px;
-}
-
-.panel-shell.is-rail .panel-sidebar__brandtext,
-.panel-shell.is-rail .panel-sidebar__grouptoggle span,
-.panel-shell.is-rail .panel-sidebar__grouptoggle svg,
-.panel-shell.is-rail .panel-sidebar__label,
-.panel-shell.is-rail .panel-sidebar__usertext,
-.panel-shell.is-rail .panel-sidebar__logout,
-.panel-shell.is-rail .panel-sidebar__note {
-  display: none;
-}
-
-.panel-shell.is-rail .panel-sidebar__grouptoggle {
-  padding: 10px 0 4px;
-  justify-content: center;
-}
-
-.panel-shell.is-rail .panel-sidebar__grouptoggle::after {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.panel-shell.is-rail .panel-sidebar__brand {
-  justify-content: center;
-  padding: 18px 0;
-}
-
-.panel-shell.is-rail .panel-sidebar__link {
-  justify-content: center;
-  padding: 11px 0;
-}
-
-.panel-shell.is-rail .panel-sidebar__user {
-  justify-content: center;
-}
-
-.panel-sidebar--light .panel-sidebar__link.is-active {
-  background: var(--primary-soft);
-  color: var(--primary-700);
-  box-shadow: inset 2px 0 0 var(--primary);
-}
-
-.panel-sidebar--light .panel-sidebar__link.is-active svg {
-  color: var(--primary);
-}
-
 .panel-content {
   padding: 26px 24px 56px;
   width: 100%;
@@ -2154,85 +2088,8 @@ textarea {
   gap: 0 16px;
 }
 
-.panel-content .filter-bar {
-  margin-bottom: 16px;
-}
-
-/* ---------- Mobil / tablet: off-canvas çekmece ---------- */
+/* ---------- Mobil / tablet ---------- */
 @media (max-width: 880px) {
-  .panel-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: min(84vw, 306px);
-    height: 100vh;
-    z-index: 50;
-    overflow-y: auto;
-    transform: translateX(-103%);
-    transition: transform var(--t-base), visibility 0s linear var(--t-base);
-    visibility: hidden;
-    box-shadow: 0 30px 70px -30px rgba(13, 27, 46, 0.55);
-  }
-
-  .panel-shell.is-drawer-open .panel-sidebar {
-    transform: translateX(0);
-    visibility: visible;
-    transition: transform var(--t-base);
-  }
-
-  /* Çekmece açıkken arka plan kaymasın */
-  body:has(.panel-shell.is-drawer-open) {
-    overflow: hidden;
-  }
-
-  .panel-shell.is-drawer-open .panel-backdrop {
-    display: block;
-  }
-
-  /* Mobilde ray daraltma yerine tam etiketli çekmece gösterilir */
-  .panel-shell.is-rail .panel-sidebar {
-    width: min(84vw, 306px);
-  }
-
-  .panel-shell.is-rail .panel-sidebar__brandtext,
-  .panel-shell.is-rail .panel-sidebar__grouptoggle span,
-  .panel-shell.is-rail .panel-sidebar__grouptoggle svg,
-  .panel-shell.is-rail .panel-sidebar__label,
-  .panel-shell.is-rail .panel-sidebar__usertext,
-  .panel-shell.is-rail .panel-sidebar__logout,
-  .panel-shell.is-rail .panel-sidebar__note {
-    display: revert;
-  }
-
-  .panel-shell.is-rail .panel-sidebar__link,
-  .panel-shell.is-rail .panel-sidebar__brand,
-  .panel-shell.is-rail .panel-sidebar__user {
-    justify-content: flex-start;
-  }
-
-  .panel-shell.is-rail .panel-sidebar__brand {
-    padding: 18px 16px;
-  }
-
-  .panel-shell.is-rail .panel-sidebar__link {
-    padding: 9px 11px;
-  }
-
-  .panel-sidebar__close,
-  .panel-topbar__menu {
-    display: inline-grid;
-  }
-
-  .panel-topbar__rail {
-    display: none;
-  }
-
-  .panel-topbar {
-    height: 56px;
-    padding: 0 14px;
-  }
-
   .panel-content {
     padding: 18px 14px 44px;
   }

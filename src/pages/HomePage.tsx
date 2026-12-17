@@ -7,10 +7,11 @@ import { CategoryGlyph } from "../components/CategoryGlyph";
 import CategorySelect from "../components/CategorySelect";
 import { listCategories, listCities } from "../lib/repo";
 import { useCatalogStats, useDistrictCounts, useShowcaseCompanies } from "../lib/useCatalog";
+import { useReducedMotion } from "../lib/useMediaQuery";
 import { formatPhone } from "../lib/format";
 import { slugify } from "../lib/slug";
 import { useBrand } from "../brand/useBrand";
-import { buildWebsiteJsonLd } from "../lib/seo";
+import { buildHomeJsonLd } from "../lib/seo";
 import { TR_ILLER } from "../data/trCities";
 import "./home.css";
 
@@ -57,22 +58,6 @@ const HERO_WORD_INTERVAL = 1500;
 /** Çıkan kelimenin animasyon süresiyle aynı; iki kelime bu süre üst üste kalır. */
 const HERO_WORD_SWAP = 440;
 
-/** İşletim sistemi "hareketi azalt" tercihini canlı izler. */
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
-}
-
 /**
  * Hero başlığı. Dönen kelime kendi satırında durur ve giren/çıkan kelime
  * aynı ızgara hücresinde üst üste biner; böylece kelime değişirken başlığın
@@ -80,7 +65,7 @@ function usePrefersReducedMotion() {
  * Hareket azaltma tercihinde dönme tamamen durur, tek kelime sabit kalır.
  */
 function HeroTitle({ words }: { words: string[] }) {
-  const reduced = usePrefersReducedMotion();
+  const reduced = useReducedMotion();
   const [rot, setRot] = useState({ current: 0, leaving: -1 });
 
   useEffect(() => {
@@ -180,15 +165,24 @@ type ShowcaseItem = {
 function HeroMap() {
   return (
     <div className="hm-map" aria-hidden="true">
+      {/* Tek kaynak 1280 px; dar ekran 960 px sürümü indirir (305 KB → 119/74 KB). */}
       <img
         className="hm-map__img"
         src="/map/hero-map.webp"
+        srcSet="/map/hero-map-960.webp 960w, /map/hero-map.webp 1280w"
+        sizes="100vw"
         alt=""
         loading="eager"
         fetchPriority="high"
         decoding="async"
       />
-      <img className="hm-map__img hm-map__img--blur" src="/map/hero-map.webp" alt="" />
+      <img
+        className="hm-map__img hm-map__img--blur"
+        src="/map/hero-map.webp"
+        srcSet="/map/hero-map-960.webp 960w, /map/hero-map.webp 1280w"
+        sizes="100vw"
+        alt=""
+      />
       <span className="hm-map__fade" />
     </div>
   );
@@ -277,8 +271,8 @@ export default function HomePage() {
   // JSON-LD kimliği marka adına bağlı; sabit referans effect'in her render'da
   // yeniden yazılmasını önler.
   const jsonLd = useMemo(
-    () => [buildWebsiteJsonLd(brand.name, typeof location !== "undefined" ? location.origin : "")],
-    [brand.name],
+    () => buildHomeJsonLd(brand, typeof location !== "undefined" ? location.origin : ""),
+    [brand],
   );
 
   /*

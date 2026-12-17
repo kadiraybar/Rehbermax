@@ -1,4 +1,5 @@
 import type { Company, CompanyHours } from "./types";
+import type { Brand } from "../brand/brand";
 import { socialProfileUrl } from "./format";
 import { slugify } from "./slug";
 
@@ -110,17 +111,57 @@ export function buildLocalBusinessJsonLd(opts: {
 }
 
 /**
+ * Marka kimliği düğümleri (WebSite / Organization / WebPage) için tek girdi.
+ * `siteUrl` kanonik köktür; üç düğümün @id değerleri bu kökten üretilir, böylece
+ * yapılar birbirine tutarlı biçimde bağlanır.
+ */
+export type SiteIdentity = {
+  name: string;
+  siteUrl: string;
+  description?: string;
+  /** Gerçek logo dosyasının mutlak adresi; yoksa logo alanı yazılmaz. */
+  logoUrl?: string;
+};
+
+/** Site kökü — sondaki eğik çizgiler atılır (çift eğik çizgi olmasın). */
+export function siteRoot(siteUrl: string): string {
+  return siteUrl.replace(/\/+$/, "");
+}
+
+/** WebSite düğümünün kalıcı kimliği. */
+export function websiteSchemaId(siteUrl: string): string {
+  return `${siteRoot(siteUrl)}/#website`;
+}
+
+/** Organization düğümünün kalıcı kimliği. */
+export function organizationSchemaId(siteUrl: string): string {
+  return `${siteRoot(siteUrl)}/#organization`;
+}
+
+/** Sayfa düğümünün kalıcı kimliği — her sayfa için farklıdır. */
+export function webPageSchemaId(siteUrl: string, path: string): string {
+  return `${siteRoot(siteUrl)}${seoPath(path)}#webpage`;
+}
+
+/**
  * Ana sayfa WebSite JSON-LD'si — marka adı ve site kökü parametredir.
  * Hem React sayfaları hem build-time prerender aynı üreticiyi kullanır.
  */
-export function buildWebsiteJsonLd(brandName: string, siteUrl: string): Record<string, unknown> {
-  const root = siteUrl.replace(/\/+$/, "");
+export function buildWebsiteJsonLd(
+  brandName: string,
+  siteUrl: string,
+  description?: string,
+): Record<string, unknown> {
+  const root = siteRoot(siteUrl);
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": websiteSchemaId(root),
     name: brandName,
     url: root,
     inLanguage: "tr",
+    ...(description ? { description } : {}),
+    publisher: { "@id": organizationSchemaId(root) },
     potentialAction: {
       "@type": "SearchAction",
       target: {
@@ -130,6 +171,76 @@ export function buildWebsiteJsonLd(brandName: string, siteUrl: string): Record<s
       "query-input": "required name=search_term_string",
     },
   };
+}
+
+/**
+ * Organization JSON-LD'si — yalnız doğrulanmış alanlar.
+ * `sameAs` KASITLI olarak yoktur: Rehbermax'a ait doğrulanmış sosyal profil
+ * bulunmadığı için uydurma hesap yazılmaz. Gerçek profil açılırsa `sameAs`
+ * alanı buraya eklenir.
+ */
+export function buildOrganizationJsonLd(identity: SiteIdentity): Record<string, unknown> {
+  const root = siteRoot(identity.siteUrl);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": organizationSchemaId(root),
+    name: identity.name,
+    url: root,
+    ...(identity.description ? { description: identity.description } : {}),
+    ...(identity.logoUrl
+      ? { logo: { "@type": "ImageObject", url: identity.logoUrl } }
+      : {}),
+  };
+}
+
+/**
+ * WebPage JSON-LD'si — sayfa, WebSite ve Organization düğümlerine @id ile
+ * bağlanır. `path` kanonik yoldur (seoPath standardında).
+ */
+export function buildWebPageJsonLd(
+  identity: SiteIdentity,
+  page: { path: string; name: string; description?: string },
+): Record<string, unknown> {
+  const root = siteRoot(identity.siteUrl);
+  const url = `${root}${seoPath(page.path)}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": webPageSchemaId(root, page.path),
+    url,
+    name: page.name,
+    ...(page.description ? { description: page.description } : {}),
+    inLanguage: "tr",
+    isPartOf: { "@id": websiteSchemaId(root) },
+    about: { "@id": organizationSchemaId(root) },
+  };
+}
+
+/**
+ * Ana sayfa marka grafiği: WebSite + Organization + WebPage.
+ * Üç düğüm aynı kök adresten türeyen @id'lerle birbirine bağlanır; böylece
+ * arama motoru site, kuruluş ve sayfayı tek varlık olarak okur. Yalnız gerçek
+ * marka alanları yazılır (ad, adres, açıklama, logo); sameAs eklenmez.
+ */
+export function buildHomeJsonLd(brand: Brand, siteUrl: string): Array<Record<string, unknown>> {
+  const root = siteRoot(siteUrl);
+  const mark = brand.theme.logo?.mark;
+  const identity: SiteIdentity = {
+    name: brand.name,
+    siteUrl: root,
+    description: brand.orgDescription,
+    logoUrl: mark ? `${root}${mark}` : undefined,
+  };
+  return [
+    buildWebsiteJsonLd(brand.name, root, brand.orgDescription),
+    buildOrganizationJsonLd(identity),
+    buildWebPageJsonLd(identity, {
+      path: brand.homePath,
+      name: brand.homeTitle,
+      description: brand.homeDescription,
+    }),
+  ];
 }
 
 /** HTML-duyarlı karakterleri kaçırarak güvenli JSON-LD metni üretir. */

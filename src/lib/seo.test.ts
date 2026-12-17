@@ -167,7 +167,7 @@ describe("buildListBreadcrumbJsonLd", () => {
 
   beforeAll(() => {
     // Node test ortamında location yok; mutlak URL üretimi için kök adres tanımla.
-    globalThis.location = { origin: "https://firma5.netlify.app" } as Location;
+    globalThis.location = { origin: "https://rehbermax.net" } as Location;
   });
 
   afterAll(() => {
@@ -177,8 +177,8 @@ describe("buildListBreadcrumbJsonLd", () => {
 
   it("/firmalar: Ana Sayfa → Firmalar", () => {
     expect(crumbs(buildListBreadcrumbJsonLd({ kind: "firmalar" }))).toEqual([
-      { "@type": "ListItem", position: 1, name: "Ana Sayfa", item: "https://firma5.netlify.app/" },
-      { "@type": "ListItem", position: 2, name: "Firmalar", item: "https://firma5.netlify.app/firmalar/" },
+      { "@type": "ListItem", position: 1, name: "Ana Sayfa", item: "https://rehbermax.net/" },
+      { "@type": "ListItem", position: 2, name: "Firmalar", item: "https://rehbermax.net/firmalar/" },
     ]);
   });
 
@@ -186,14 +186,14 @@ describe("buildListBreadcrumbJsonLd", () => {
     const c = crumbs(buildListBreadcrumbJsonLd({ kind: "kategori", name: "Kuyumculuk", slug: "kuyumculuk" }));
     expect(c.map((x) => x.name)).toEqual(["Ana Sayfa", "Kategoriler", "Kuyumculuk"]);
     expect(c[1].item).toBeUndefined(); // /kategori indeks rotası yok — 404'e bağlanmaz
-    expect(c[2].item).toBe("https://firma5.netlify.app/kategori/kuyumculuk/");
+    expect(c[2].item).toBe("https://rehbermax.net/kategori/kuyumculuk/");
     expect(c.map((x) => x.position)).toEqual([1, 2, 3]);
   });
 
   it("/sehir/:citySlug: Ana Sayfa → Şehir adı", () => {
     const c = crumbs(buildListBreadcrumbJsonLd({ kind: "sehir", name: "Afyonkarahisar", slug: "afyonkarahisar" }));
     expect(c.map((x) => x.name)).toEqual(["Ana Sayfa", "Afyonkarahisar"]);
-    expect(c[1].item).toBe("https://firma5.netlify.app/sehir/afyonkarahisar/");
+    expect(c[1].item).toBe("https://rehbermax.net/sehir/afyonkarahisar/");
   });
 
   it("/sehir/:citySlug/:district: Ana Sayfa → Şehir → İlçe, slug slugify ile", () => {
@@ -201,8 +201,8 @@ describe("buildListBreadcrumbJsonLd", () => {
       buildListBreadcrumbJsonLd({ kind: "ilce", cityName: "Afyonkarahisar", citySlug: "afyonkarahisar", districtName: "İhsaniye" }),
     );
     expect(c.map((x) => x.name)).toEqual(["Ana Sayfa", "Afyonkarahisar", "İhsaniye"]);
-    expect(c[1].item).toBe("https://firma5.netlify.app/sehir/afyonkarahisar/");
-    expect(c[2].item).toBe("https://firma5.netlify.app/sehir/afyonkarahisar/ihsaniye/");
+    expect(c[1].item).toBe("https://rehbermax.net/sehir/afyonkarahisar/");
+    expect(c[2].item).toBe("https://rehbermax.net/sehir/afyonkarahisar/ihsaniye/");
   });
 
   it("son öğe her zaman mevcut sayfanın URL'sidir; ikinci BreadcrumbList üretilmez", () => {

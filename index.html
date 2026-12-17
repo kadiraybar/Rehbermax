@@ -3,18 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="google-site-verification" content="ToXn-91extaY7QF25_rWfoOGERhg6ZxIBF6i-gWifZY" />
-    <!-- Google Search favicon uyumluluğu için PNG kullan. -->
-    <link rel="icon" type="image/png" sizes="128x128" href="/favicon-rehbermax-v3.png" />
+    <!-- Google Search favicon uyumluluğu için kare PNG kullanılır.
+         `data-favicon` etiketi (src/main.tsx) Rehbermax favicon dosyalarını gösterir. -->
+    <link rel="icon" type="image/png" sizes="128x128" href="/favicon-rehbermax-v3.png" data-favicon="png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-rehbermax-v3-192.png" data-favicon="png192" />
+    <!-- Tarayıcıların doğrudan /favicon.ico isteği ikon döndürsün (HTML değil). -->
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico" data-favicon="ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Türkiye genelindeki firmaları Rehbermax’te şehir, ilçe ve kategoriye göre bulun. Telefon, adres, çalışma saatleri ve yol tarifi bilgileriyle işletmelere ulaşın."
+      content="Şehir, ilçe ve kategori seçerek Türkiye'nin her yerindeki işletmeleri bulun. Rehbermax her firma için telefon, adres, çalışma saatleri ve yol tarifini tek sayfada toplar; aracıya gerek kalmadan doğrudan iletişim kurarsınız."
     />
     <!--
       Tema, ilk boyamadan ÖNCE yazılır: kalıcı seçim varsa o, yoksa açık tema.
       Böylece açık temadan koyuya geçişte beyaz parlama olmaz. Site sistem
       tercihine göre değil, standart olarak açık tonla açılır.
-      Gerçek marka çözümü src/main.tsx içinde yine yapılır.
+      Marka sabittir: Rehbermax.
     -->
     <script>
       (function () {
@@ -27,8 +31,8 @@
         }
       })();
     </script>
-    <!-- Nötr varsayılan: gerçek başlığı SEO bileşeni host'a göre yazar. -->
-    <title>Türkiye'nin Yerel Firma Rehberi</title>
+    <!-- Varsayılan başlık: SEO bileşeni sayfa başlığını Rehbermax ile günceller. -->
+    <title>Rehbermax | Türkiye'nin Dijital Firma Rehberi</title>
   </head>
   <body>
     <div id="root"></div>

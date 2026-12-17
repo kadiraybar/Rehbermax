@@ -183,8 +183,12 @@ function defer(task: () => void): void {
 
 /**
  * Supabase modunda açılış:
- *  1. Kamu görüntüsü (5 tablo): kamu sayfaları yalnız bunu bekler.
- *     Kısmi hata yutulur, toplu hata fırlatılır → kritik: boot hatası.
+ *  1. Kamu görüntüsü (5 tablo) ve profil okuması PARALEL başlar — biri
+ *     diğerinin ağını beklemez (~0,5 sn kazanım). `publicReady` kamu
+ *     görüntüsü biter bitmez set edilir; `phase=ready` HER İKİSİ de
+ *     başarılıysa set edilir (kamu görüntüsü hatasında panel açılmaz,
+ *     profil sonucu uygulanmaz). `hydratePublic` → `applySnapshot` cache'i
+ *     tümüyle yeniden kurduğu için panel verisi ondan ÖNCE başlamaz.
  *  2. Profil okununca panel kabuğu açılır. İlk rota kendi çekirdek ve ek
  *     tablolarını RouteDataGate üzerinden TEK turda yükler; tüm panel
  *     görüntüsünü kabuk açılmadan beklemeyiz.
@@ -192,6 +196,11 @@ function defer(task: () => void): void {
  * `isAlive`: provider unmount olduğunda geç yazım engellenir.
  */
 export async function runBootstrap(sink: AuthSink, isAlive: () => boolean): Promise<void> {
+  // Paralel başlat: profil okuması kamu görüntüsünü beklemez.
+  const profileP = profileToUser();
+  // Olası ret baştan yutulur — kamu görüntüsü hatasında sonuç uygulanmaz
+  // ama yakalama yolu (aşağıdaki await) aynı hatayı görür.
+  profileP.catch(() => undefined);
   try {
     await hydratePublic();
     if (!isAlive()) return;
@@ -206,7 +215,7 @@ export async function runBootstrap(sink: AuthSink, isAlive: () => boolean): Prom
   }
 
   try {
-    const u = await profileToUser();
+    const u = await profileP;
     if (!isAlive()) return;
     sink.setUser(u);
     sink.setPhase("ready");
@@ -256,8 +265,21 @@ export async function runLogin(
         access_token?: string;
         refresh_token?: string;
       };
-      if (!res.ok || !payload.access_token || !payload.refresh_token) {
-        return { ok: false, error: payload.message || "Telefon veya şifre hatalı." };
+      if (!res.ok) {
+        const message =
+          payload.message ||
+          (res.status === 429
+            ? "Çok fazla deneme. Lütfen biraz sonra tekrar deneyin."
+            : res.status >= 500
+              ? "Giriş servisi şu an yanıt vermiyor. Lütfen biraz sonra tekrar deneyin."
+              : "Telefon veya şifre hatalı.");
+        return { ok: false, error: message };
+      }
+      if (!payload.access_token || !payload.refresh_token) {
+        return {
+          ok: false,
+          error: "Giriş servisi şu an yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.",
+        };
       }
       const { error } = await supabase.auth.setSession({
         access_token: payload.access_token,
@@ -272,7 +294,11 @@ export async function runLogin(
     markSessionReady(sink, u); // R3: boot hatası sonrası giriş yenilemesiz açılır
     return { ok: true, role: u.role };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Giriş başarısız." };
+    const message = e instanceof Error ? e.message : "";
+    if (/fetch|network/i.test(message)) {
+      return { ok: false, error: "Ağ hatası; bağlantınızı kontrol edin." };
+    }
+    return { ok: false, error: message || "Giriş başarısız." };
   }
 }
 

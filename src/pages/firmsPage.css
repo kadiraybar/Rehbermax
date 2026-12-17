@@ -2,8 +2,8 @@
    REHBERMAX · FİRMA LİSTELEME SAYFASI
 
    Yalnız Rehbermax kabuğunda (html[data-brand="rehbermax"] +
-   data-surface) ve yalnız bu sayfada (.fl-page) geçerlidir; Rehberix
-   ve paneller bu katmanı görmez.
+   data-surface) ve yalnız bu sayfada (.fl-page) geçerlidir; paneller
+   bu katmanı görmez.
 
    Buradaki iki kural hata düzeltmesidir, süs değil:
    1) .fl-field / .loc-select__row ızgara izleri minmax(0, 1fr):
@@ -203,134 +203,6 @@ html[data-brand="rehbermax"][data-surface] .fl-page .fl-filters__geo.is-active {
   border-color: var(--lime);
   background: var(--primary-soft);
   color: var(--primary-700);
-}
-
-/* ---------- Başlangıç kartı (kategori + şehir beklenirken) ---------- */
-html[data-brand="rehbermax"][data-surface] .fl-start {
-  display: grid;
-  gap: 20px;
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--tile-bg);
-  color: var(--tile-ink);
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__head h2 {
-  margin: 0 0 4px;
-  font-size: 1.06rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__head p {
-  margin: 0;
-  max-width: 60ch;
-  color: var(--text-2);
-  font-size: 0.88rem;
-  line-height: 1.5;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__steps {
-  display: grid;
-  gap: 12px;
-}
-
-@media (min-width: 860px) {
-  html[data-brand="rehbermax"][data-surface] .fl-start__steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__step {
-  display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface-2);
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__step.is-done {
-  border-color: rgba(96, 118, 0, 0.35);
-  background: var(--surface);
-}
-
-html[data-brand="rehbermax"][data-surface="dark"] .fl-start__step.is-done {
-  border-color: rgba(216, 248, 49, 0.32);
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__stephead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__step.is-done .fl-start__num {
-  border-color: var(--lime);
-  background: var(--lime);
-  color: var(--lime-ink);
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__steptitle {
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__state {
-  min-width: 0;
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__step.is-done .fl-start__state {
-  color: var(--primary-700);
-  font-weight: 600;
-}
-
-html[data-brand="rehbermax"][data-surface] .fl-start__hint {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 0.8rem;
 }
 
 /* ---------- Sonuç kartları ----------
@@ -607,10 +479,5 @@ html[data-theme="dark"][data-brand="rehbermax"][data-surface] .fl-page .firm-row
   html[data-brand="rehbermax"][data-surface] .fl-page .loc-select__native {
     min-height: 48px;
     font-size: 0.92rem;
-  }
-
-  html[data-brand="rehbermax"][data-surface] .fl-start {
-    padding: 18px;
-    border-radius: 18px;
   }
 }

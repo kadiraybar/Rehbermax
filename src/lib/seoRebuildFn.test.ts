@@ -30,7 +30,7 @@ function deps(over: Partial<SeoRebuildDeps> = {}): SeoRebuildDeps {
 }
 
 function postReq(headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }): Request {
-  return new Request("https://firma5.netlify.app/api/seo-rebuild", { method: "POST", headers });
+  return new Request("https://rehbermax.net/api/seo-rebuild", { method: "POST", headers });
 }
 
 /** Her yanıt gövdesinde hook URL'i ve sunucu anahtarları sızmamalı. */
@@ -48,7 +48,7 @@ beforeEach(() => {
 describe("seo-rebuild handler", () => {
   it("POST olmayan isteği 405 ile reddeder", async () => {
     const res = await handleSeoRebuild(
-      new Request("https://firma5.netlify.app/api/seo-rebuild", { method: "GET" }),
+      new Request("https://rehbermax.net/api/seo-rebuild", { method: "GET" }),
       deps(),
     );
     expect(res.status).toBe(405);
@@ -69,7 +69,7 @@ describe("seo-rebuild handler", () => {
   it("access_token yoksa 401 döner ve hook'u çağırmaz", async () => {
     const d = deps();
     const res = await handleSeoRebuild(
-      new Request("https://firma5.netlify.app/api/seo-rebuild", { method: "POST" }),
+      new Request("https://rehbermax.net/api/seo-rebuild", { method: "POST" }),
       d,
     );
     expect(res.status).toBe(401);
