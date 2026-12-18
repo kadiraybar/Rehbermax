@@ -18,6 +18,24 @@
     }
   },
   {
+    "company_id": "16d58c0d-a688-4b4e-b5dd-8d2f956d0066",
+    "company_name": "Ziraat Bankası Termal Şubesi",
+    "company_slug": "ziraat-bankasi-termal-subesi",
+    "city": "Yalova",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Ziraat Bankası Termal Şubesi, Yalova Termal'ın Gökçedere Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 22,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
     "company_id": "eef8d6a4-b25e-4848-be6c-f750fb1ef43a",
     "company_name": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole",
     "company_slug": "esce-grup-giyotin-cam-otomatik-kapi-pergole",
@@ -25,7 +43,7 @@
     "category": "PVC, Cam ve Alüminyum Sistemleri",
     "field": "description",
     "current": "",
-    "proposed": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir pvc, cam ve alüminyum sistem işletmesi olarak hizmet veriyor.",
+    "proposed": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir PVC, cam ve alüminyum sistemleri firması olarak hizmet veriyor.",
     "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
     "verification": "önizleme",
     "source": "ilk_50",
@@ -43,7 +61,25 @@
     "category": "Bankalar ve banka şubeleri",
     "field": "description",
     "current": "",
-    "proposed": "Bir bankalar ve banka şube işletmesi olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
+    "proposed": "Bir banka olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 9,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "30f73afc-b300-4221-aa19-20eefc067ac0",
+    "company_name": "Manisa 3. Noterliği",
+    "company_slug": "manisa-3-noterligi",
+    "city": "Manisa",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir noterlik olan Manisa 3. Noterliği, Manisa Şehzadeler'in Peker Mahallesi'nde bulunuyor.",
     "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
     "verification": "önizleme",
     "source": "ilk_50",
@@ -90,6 +126,132 @@
     }
   },
   {
+    "company_id": "d3563b98-2f0e-473b-a218-96db488634bb",
+    "company_name": "Akbank Hatay/İzmir Şubesi",
+    "company_slug": "akbank-hatayizmir-subesi",
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Akbank Hatay/İzmir Şubesi, İzmir Konak'ın Murat Reis Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "780f1a60-cc33-4631-8dfa-6f3f5ffd0d45",
+    "company_name": "Damak Fırını Bakery",
+    "company_slug": "damak-firini-bakery",
+    "city": "Adıyaman",
+    "category": "Pastane ve Fırınlar",
+    "field": "description",
+    "current": "",
+    "proposed": "Damak Fırını Bakery, Adıyaman Merkez'in Yunus Emre Mahallesi'nde bir pastane olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "96c7587b-3e19-4b1b-bb97-7750006284ad",
+    "company_name": "DenizBank Trakya Bölge Müdürlüğü",
+    "company_slug": "denizbank-trakya-bolge-mudurlugu",
+    "city": "Tekirdağ",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan DenizBank Trakya Bölge Müdürlüğü, Tekirdağ Çorlu'nun Muhittin Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "8cdbc0a0-ec83-4d31-a54d-d9cb6432a9a3",
+    "company_name": "Halkbank Yeni Çorlu Şubesi",
+    "company_slug": "halkbank-yeni-corlu-subesi",
+    "city": "Tekirdağ",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Halkbank Yeni Çorlu Şubesi, Tekirdağ Çorlu'da Kazımiye Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "6e642e6f-5022-4f96-a887-230208dd70bb",
+    "company_name": "Hayrabolu Noterliği",
+    "company_slug": "hayrabolu-noterligi",
+    "city": "Tekirdağ",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Hayrabolu Noterliği, Tekirdağ Hayrabolu'nun İlyas Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "9105e6b6-0bbc-4fe6-b322-498ee2bb2a84",
+    "company_name": "Kaş 2. Noterliği",
+    "company_slug": "kas-2-noterligi",
+    "city": "Antalya",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir noterlik olan Kaş 2. Noterliği, Antalya Kaş'ta Kalkan Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "b53682fc-677b-48f3-8d78-b9505b3db99d",
+    "company_name": "Manavgat 3. Noterliği",
+    "company_slug": "manavgat-3-noterligi",
+    "city": "Antalya",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir noterlik olan Manavgat 3. Noterliği, Antalya Manavgat'ın Milli Egemenlik Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
     "company_id": "bbff7ea5-9f2c-4833-a4a8-d73007564567",
     "company_name": "Adana 15. Noterliği Cennet ERYILMAZ",
     "company_slug": "adana-15-noterligi-cennet-eryilmaz",
@@ -105,6 +267,60 @@
     "rollback": {
       "field": "district",
       "value": "Çukurova"
+    }
+  },
+  {
+    "company_id": "bbff7ea5-9f2c-4833-a4a8-d73007564567",
+    "company_name": "Adana 15. Noterliği Cennet ERYILMAZ",
+    "company_slug": "adana-15-noterligi-cennet-eryilmaz",
+    "city": "Adana",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir noterlik olan Adana 15. Noterliği Cennet ERYILMAZ, Adana Yüreğir'in Sinanpaşa Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "1b9d7501-41eb-4e0c-938a-54c5a45f0343",
+    "company_name": "Adana Sofrası Burdur",
+    "company_slug": "adana-sofrasi-burdur",
+    "city": "Burdur",
+    "category": "Restoranlar",
+    "field": "description",
+    "current": "",
+    "proposed": "Adana Sofrası Burdur, Burdur Merkez'in Çeşmedamı Mahallesi'nde bir restoran olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "02d0fa1e-ae7a-44ad-957e-aa8b22198f7c",
+    "company_name": "Akbank Gemlik Şubesi",
+    "company_slug": "akbank-gemlik-subesi",
+    "city": "Bursa",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Akbank Gemlik Şubesi, Bursa Gemlik'te Dr. Ziya Kaya Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
     }
   },
   {
@@ -126,21 +342,363 @@
     }
   },
   {
-    "company_id": "9ec77a69-6ee5-4af3-b8e1-ea567febd184",
-    "company_name": "Siirt 2 Noterliği",
-    "company_slug": "siirt-2-noterligi",
-    "city": "Siirt",
+    "company_id": "61dd971c-1795-4755-b898-df85f5079e57",
+    "company_name": "Akbank Mavişehir Şubesi",
+    "company_slug": "akbank-mavisehir-subesi",
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Akbank Mavişehir Şubesi, İzmir Karşıyaka'nın Yalı Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "696bf14a-9345-498d-8167-b066ae95d83d",
+    "company_name": "Çaycuma Sınav",
+    "company_slug": "caycuma-sinav",
+    "city": "Zonguldak",
+    "category": "Kamu kurumları",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir kamu kurumu olan Çaycuma Sınav, Zonguldak Çaycuma'nın Çay Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "26777c07-6d3f-41dc-8076-2b5924a178bc",
+    "company_name": "DenizBank Biga Şubesi",
+    "company_slug": "denizbank-biga-subesi",
+    "city": "Çanakkale",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "DenizBank Biga Şubesi, Çanakkale Biga'nın İstiklal Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "076f3e3a-015a-4c3f-871b-d1d688c73462",
+    "company_name": "DenizBank Kuyumcukent Şubesi",
+    "company_slug": "denizbank-kuyumcukent-subesi",
+    "city": "İstanbul",
+    "category": "Bankalar ve Banka Şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan DenizBank Kuyumcukent Şubesi, İstanbul Bahçelievler'de Yenibosna Merkez Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "fbc87bff-de42-47dd-9576-99fdf08f415b",
+    "company_name": "Dünya Katılım Bankası Çorlu Şubesi",
+    "company_slug": "dunya-katilim-bankasi-corlu-subesi",
+    "city": "Tekirdağ",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Dünya Katılım Bankası Çorlu Şubesi, Tekirdağ Çorlu'nun Kazımiye Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "2e064e75-4062-4b90-9d94-d973c5dd2c66",
+    "company_name": "Dünya Katılım Bankası İzmit Şubesi",
+    "company_slug": "dunya-katilim-bankasi-izmit-subesi",
+    "city": "Kocaeli",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Dünya Katılım Bankası İzmit Şubesi, Kocaeli İzmit'in Karabaş Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "68f123ca-b762-4150-a705-549b68754105",
+    "company_name": "Eleşkirt Noterliği",
+    "company_slug": "eleskirt-noterligi",
+    "city": "Ağrı",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Eleşkirt Noterliği, Ağrı Eleşkirt'te İstiklal Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "4e396336-1b6f-4383-b5cd-1ffa03420a94",
+    "company_name": "Garanti BBVA Alanya Sanayi Şubesi",
+    "company_slug": "garanti-bbva-alanya-sanayi-subesi",
+    "city": "Antalya",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Garanti BBVA Alanya Sanayi Şubesi, Antalya Alanya'nın Cumhuriyet Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "cc82e543-f9c0-4e34-bd65-67b548b3f417",
+    "company_name": "Garanti BBVA Bağlar / Eskişehir Şubesi",
+    "company_slug": "garanti-bbva-baglar-eskisehir-subesi",
+    "city": "Eskişehir",
+    "category": "Bankalar ve banka şubeleri",
     "field": "district",
-    "current": "Tillo",
-    "proposed": "Merkez",
-    "reason": "Adres sonu \"Merkez\" diyor; kayıtlı ilçe \"Tillo\".",
+    "current": "Han",
+    "proposed": "Tepebaşı",
+    "reason": "Adres sonu \"Tepebaşı\" diyor; kayıtlı ilçe \"Han\".",
     "verification": "adres_kaynakli_manuel_doğrulama",
     "source": "ilk_50",
     "profile_views": 7,
     "rollback": {
       "field": "district",
-      "value": "Tillo"
+      "value": "Han"
+    }
+  },
+  {
+    "company_id": "cc82e543-f9c0-4e34-bd65-67b548b3f417",
+    "company_name": "Garanti BBVA Bağlar / Eskişehir Şubesi",
+    "company_slug": "garanti-bbva-baglar-eskisehir-subesi",
+    "city": "Eskişehir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Garanti BBVA Bağlar / Eskişehir Şubesi, Eskişehir Tepebaşı'da Eskibağlar Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "9972eb7d-1d75-49bf-a987-6464efe7bfb9",
+    "company_name": "Garanti BBVA Kars Şubesi",
+    "company_slug": "garanti-bbva-kars-subesi",
+    "city": "Kars",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Garanti BBVA Kars Şubesi, Kars Merkez'in Yusufpaşa Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "92a0268b-ac48-4ee0-bc49-dc41221e5671",
+    "company_name": "Garanti BBVA Karşıyaka Çarşı Şubesi",
+    "company_slug": "garanti-bbva-karsiyaka-carsi-subesi",
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Garanti BBVA Karşıyaka Çarşı Şubesi, İzmir Karşıyaka'nın Donanmacı Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "07134bbf-c37f-458e-a31d-dfab425e9a99",
+    "company_name": "Garanti BBVA Ulugazi/İzmit Şubesi",
+    "company_slug": "garanti-bbva-ulugaziizmit-subesi",
+    "city": "Kocaeli",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Garanti BBVA Ulugazi/İzmit Şubesi, Kocaeli İzmit'te Karabaş Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "8681f42c-8927-4620-b7cb-cb87b4d16fbc",
+    "company_name": "Halkbank Bandırma Şubesi",
+    "company_slug": "halkbank-bandirma-subesi",
+    "city": "Balıkesir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Bandırma Şubesi, Balıkesir Bandırma'nın Haydar Çavuş Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "92ed9be8-78f5-4bd6-81fb-93fbf45354bb",
+    "company_name": "Halkbank Büsan Sanayi Sitesi Şubesi",
+    "company_slug": "halkbank-busan-sanayi-sitesi-subesi",
+    "city": "Konya",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "district",
+    "current": "Halkapınar",
+    "proposed": "Karatay",
+    "reason": "Adres sonu \"Karatay\" diyor; kayıtlı ilçe \"Halkapınar\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "district",
+      "value": "Halkapınar"
+    }
+  },
+  {
+    "company_id": "92ed9be8-78f5-4bd6-81fb-93fbf45354bb",
+    "company_name": "Halkbank Büsan Sanayi Sitesi Şubesi",
+    "company_slug": "halkbank-busan-sanayi-sitesi-subesi",
+    "city": "Konya",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Büsan Sanayi Sitesi Şubesi, Konya Karatay'ın Fevziçakmak Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "1a4ef26f-afc5-434d-931a-900baf58521c",
+    "company_name": "Halkbank Gökçeada Şubesi",
+    "company_slug": "halkbank-gokceada-subesi",
+    "city": "Çanakkale",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Gökçeada Şubesi, Çanakkale Gökçeada'nın Çınarlı Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "3bd729b0-06ff-4686-9826-2d369c43c84b",
+    "company_name": "Halkbank Karakoçan Şubesi",
+    "company_slug": "halkbank-karakocan-subesi",
+    "city": "Elazığ",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Karakoçan Şubesi, Elazığ Karakoçan'ın Kırkpınar Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "d1e35b60-f594-4ece-a2fd-1fe34dcbd546",
+    "company_name": "Emlak Katılım Sincan Şubesi",
+    "company_slug": "emlak-katilim-sincan-subesi",
+    "city": "Ankara",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Emlak Katılım Sincan Şubesi, Ankara Sincan'ın Atatürk Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 5,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "c7627af9-c531-4aba-bee0-79c9d359c445",
+    "company_name": "Garanti BBVA Seyitnizam Şubesi",
+    "company_slug": "garanti-bbva-seyitnizam-subesi",
+    "city": "İstanbul",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Garanti BBVA Seyitnizam Şubesi, İstanbul Zeytinburnu'nun Seyitnizam Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 5,
+    "rollback": {
+      "field": "description",
+      "value": ""
     }
   },
   {
@@ -155,10 +713,82 @@
     "reason": "Adres sonu \"Keçiören\" diyor; kayıtlı ilçe \"Akyurt\".",
     "verification": "adres_kaynakli_manuel_doğrulama",
     "source": "yüksek_gösterim_8",
-    "profile_views": 3,
+    "profile_views": 4,
     "rollback": {
       "field": "district",
       "value": "Akyurt"
+    }
+  },
+  {
+    "company_id": "1efd920c-cce2-47fe-a23f-7ceb0f53c293",
+    "company_name": "Halkbank Ankara Ovacık Şubesi",
+    "company_slug": "halkbank-ankara-ovacik-subesi",
+    "city": "Ankara",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Ankara Ovacık Şubesi, Ankara Keçiören'de Ovacık Mahallesi'nde hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 4,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "910b82a5-5e0d-4fe7-9f5f-278d80fad189",
+    "company_name": "Halkbank Yeşilpınar Çarşı İstanbul Şubesi",
+    "company_slug": "halkbank-yesilpinar-carsi-istanbul-subesi",
+    "city": "İstanbul",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir banka olan Halkbank Yeşilpınar Çarşı İstanbul Şubesi, İstanbul Eyüpsultan'ın Yeşilpınar Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 4,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "81220697-0c2c-4cf6-8252-73439a800b38",
+    "company_name": "Öztaş Burdur Şiş-Kebap",
+    "company_slug": "oztas-burdur-sis-kebap",
+    "city": "Burdur",
+    "category": "Restoranlar",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir restoran olan Öztaş Burdur Şiş-Kebap, Burdur Merkez'in Konak Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 4,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "af1f54fa-8316-49f5-bb37-02cacd16ccaa",
+    "company_name": "Ziraat Bankası Aslım Caddesi Şubesi",
+    "company_slug": "ziraat-bankasi-aslim-caddesi-subesi",
+    "city": "Konya",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Ziraat Bankası Aslım Caddesi Şubesi, Konya Karatay'ın Fevziçakmak Mahallesi'nde bir banka olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 3,
+    "rollback": {
+      "field": "description",
+      "value": ""
     }
   }
 ]

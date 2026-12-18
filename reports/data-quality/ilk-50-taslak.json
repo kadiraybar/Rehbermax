@@ -24,7 +24,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Mobilya Mağazaları",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -59,7 +58,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Video ve Prodüksiyon",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -94,7 +92,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Sağlık Kuruluşu",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -129,7 +126,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Nakliye ve Lojistik",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -160,14 +156,27 @@
     },
     "city": "Yalova",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
     "categoryMismatch": null,
     "proposedDistrict": "Termal",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
+    "descriptionProposal": {
+      "text": "Bir banka olan Ziraat Bankası Termal Şubesi, Yalova Termal'ın Gökçedere Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
     "changes": [
       {
         "field": "district",
@@ -175,6 +184,19 @@
         "proposed": "Termal",
         "reason": "Adres sonu \"Termal\" diyor; kayıtlı ilçe \"Çınarcık\".",
         "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Ziraat Bankası Termal Şubesi, Yalova Termal'ın Gökçedere Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
       }
     ],
     "status": "manuel_doğrulama_gerekli",
@@ -205,7 +227,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Oto Kaporta ve Boya",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -240,7 +261,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Emlak Ofisleri",
-    "even": null,
     "issues": [
       "koordinat_eksik"
     ],
@@ -273,7 +293,6 @@
     },
     "city": "Adana",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_resmi_listede_yok",
       "adres_ili_uyusmuyor",
@@ -284,7 +303,7 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
     "changes": [],
-    "status": "değişiklik_yok",
+    "status": "manuel_doğrulama_gerekli",
     "profile_views": 11
   },
   {
@@ -312,12 +331,11 @@
     },
     "city": "Afyonkarahisar",
     "category": "PVC, Cam ve Alüminyum Sistemleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
     "descriptionProposal": {
-      "text": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir pvc, cam ve alüminyum sistem işletmesi olarak hizmet veriyor.",
+      "text": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir PVC, cam ve alüminyum sistemleri firması olarak hizmet veriyor.",
       "used": [
         "name",
         "category",
@@ -335,7 +353,7 @@
       {
         "field": "description",
         "current": "",
-        "proposed": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir pvc, cam ve alüminyum sistem işletmesi olarak hizmet veriyor.",
+        "proposed": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir PVC, cam ve alüminyum sistemleri firması olarak hizmet veriyor.",
         "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
         "verification": "önizleme",
         "used_fields": [
@@ -374,7 +392,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Oto Tamir ve Servis",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -382,7 +399,7 @@
     "descriptionSkipReason": "Açıklama zaten dolu; değiştirilmedi.",
     "changes": [],
     "status": "değişiklik_yok",
-    "profile_views": 9
+    "profile_views": 10
   },
   {
     "sira": 11,
@@ -405,12 +422,11 @@
     },
     "city": "Mersin",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
     "descriptionProposal": {
-      "text": "Bir bankalar ve banka şube işletmesi olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
+      "text": "Bir banka olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
       "used": [
         "name",
         "category",
@@ -429,7 +445,7 @@
       {
         "field": "description",
         "current": "",
-        "proposed": "Bir bankalar ve banka şube işletmesi olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
+        "proposed": "Bir banka olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
         "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
         "verification": "önizleme",
         "used_fields": [
@@ -468,7 +484,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Mimarlık ve İç Mimarlık",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -499,14 +514,41 @@
     },
     "city": "Manisa",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir noterlik olan Manisa 3. Noterliği, Manisa Şehzadeler'in Peker Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir noterlik olan Manisa 3. Noterliği, Manisa Şehzadeler'in Peker Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 9
   },
   {
@@ -534,7 +576,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Kasaplar",
-    "even": null,
     "issues": [
       "koordinat_eksik"
     ],
@@ -567,7 +608,6 @@
     },
     "city": "Tunceli",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
@@ -608,14 +648,27 @@
     },
     "city": "İzmir",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
     "categoryMismatch": null,
     "proposedDistrict": "Konak",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
+    "descriptionProposal": {
+      "text": "Akbank Hatay/İzmir Şubesi, İzmir Konak'ın Murat Reis Mahallesi'nde bir banka olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
     "changes": [
       {
         "field": "district",
@@ -623,6 +676,19 @@
         "proposed": "Konak",
         "reason": "Adres sonu \"Konak\" diyor; kayıtlı ilçe \"Karabağlar\".",
         "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Akbank Hatay/İzmir Şubesi, İzmir Konak'ın Murat Reis Mahallesi'nde bir banka olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
       }
     ],
     "status": "manuel_doğrulama_gerekli",
@@ -653,14 +719,40 @@
     },
     "city": "Adıyaman",
     "category": "Pastane ve Fırınlar",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Damak Fırını Bakery, Adıyaman Merkez'in Yunus Emre Mahallesi'nde bir pastane olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "services"
+      ],
+      "family": "food",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Damak Fırını Bakery, Adıyaman Merkez'in Yunus Emre Mahallesi'nde bir pastane olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 8
   },
   {
@@ -684,7 +776,64 @@
     },
     "city": "Tekirdağ",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Bir banka olan DenizBank Trakya Bölge Müdürlüğü, Tekirdağ Çorlu'nun Muhittin Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan DenizBank Trakya Bölge Müdürlüğü, Tekirdağ Çorlu'nun Muhittin Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 8
+  },
+  {
+    "sira": 19,
+    "company": {
+      "id": "65ad7899-bb62-47bc-9737-276c84e96a79",
+      "name": "Halkbank Marmaraereğlisi Şubesi",
+      "slug": "halkbank-marmaraereglisi-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "5e08f1a8-bc2f-4fae-a96f-20776091699b",
+      "district": "Marmaraereğlisi",
+      "address": "Atatürk Bulvarı, Bahçelievler, Palmiye Sk. No: 1, 59740 Marmaraereğlisi/Tekirdağ",
+      "phone": "(0282) 292 28 70",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 40.9709466,
+      "longitude": 27.948276,
+      "published": true,
+      "featured": false
+    },
+    "city": "Tekirdağ",
+    "category": "Bankalar ve banka şubeleri",
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -695,7 +844,65 @@
     "profile_views": 8
   },
   {
-    "sira": 19,
+    "sira": 20,
+    "company": {
+      "id": "8cdbc0a0-ec83-4d31-a54d-d9cb6432a9a3",
+      "name": "Halkbank Yeni Çorlu Şubesi",
+      "slug": "halkbank-yeni-corlu-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "5e08f1a8-bc2f-4fae-a96f-20776091699b",
+      "district": "Çorlu",
+      "address": "Kazımiye, Salih Omurtak Cd. No: 32/A, 59860 Çorlu/Tekirdağ",
+      "phone": "(0282) 292 28 00",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 41.1528597,
+      "longitude": 27.8309,
+      "published": true,
+      "featured": false
+    },
+    "city": "Tekirdağ",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Halkbank Yeni Çorlu Şubesi, Tekirdağ Çorlu'da Kazımiye Mahallesi'nde bir banka olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Halkbank Yeni Çorlu Şubesi, Tekirdağ Çorlu'da Kazımiye Mahallesi'nde bir banka olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 8
+  },
+  {
+    "sira": 21,
     "company": {
       "id": "6e642e6f-5022-4f96-a887-230208dd70bb",
       "name": "Hayrabolu Noterliği",
@@ -715,18 +922,45 @@
     },
     "city": "Tekirdağ",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Hayrabolu Noterliği, Tekirdağ Hayrabolu'nun İlyas Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Hayrabolu Noterliği, Tekirdağ Hayrabolu'nun İlyas Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 8
   },
   {
-    "sira": 20,
+    "sira": 22,
     "company": {
       "id": "3ddfe3c8-ee34-4b6e-a3a8-160abaf5168d",
       "name": "Kahta Noterliği",
@@ -746,7 +980,6 @@
     },
     "city": "Adıyaman",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_resmi_listede_yok"
     ],
@@ -755,11 +988,11 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
     "changes": [],
-    "status": "değişiklik_yok",
+    "status": "manuel_doğrulama_gerekli",
     "profile_views": 8
   },
   {
-    "sira": 21,
+    "sira": 23,
     "company": {
       "id": "9105e6b6-0bbc-4fe6-b322-498ee2bb2a84",
       "name": "Kaş 2. Noterliği",
@@ -779,18 +1012,45 @@
     },
     "city": "Antalya",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir noterlik olan Kaş 2. Noterliği, Antalya Kaş'ta Kalkan Mahallesi'nde hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir noterlik olan Kaş 2. Noterliği, Antalya Kaş'ta Kalkan Mahallesi'nde hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 8
   },
   {
-    "sira": 22,
+    "sira": 24,
     "company": {
       "id": "b53682fc-677b-48f3-8d78-b9505b3db99d",
       "name": "Manavgat 3. Noterliği",
@@ -810,18 +1070,45 @@
     },
     "city": "Antalya",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir noterlik olan Manavgat 3. Noterliği, Antalya Manavgat'ın Milli Egemenlik Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir noterlik olan Manavgat 3. Noterliği, Antalya Manavgat'ın Milli Egemenlik Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 8
   },
   {
-    "sira": 23,
+    "sira": 25,
     "company": {
       "id": "21a1251f-176a-4ee1-9913-0f41dab82625",
       "name": "Oto Bemmer YK Work’s Premium Car Services - BMW / Mercedes",
@@ -845,7 +1132,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Oto Tamir ve Servis",
-    "even": null,
     "issues": [
       "adres_eksik",
       "koordinat_eksik"
@@ -855,11 +1141,11 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Açıklama zaten dolu; değiştirilmedi.",
     "changes": [],
-    "status": "değişiklik_yok",
+    "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 24,
+    "sira": 26,
     "company": {
       "id": "19948802-cbd5-4436-be37-aab138c340b2",
       "name": "2. Noterliği",
@@ -879,7 +1165,6 @@
     },
     "city": "Afyonkarahisar",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_resmi_listede_yok"
     ],
@@ -888,11 +1173,11 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
     "changes": [],
-    "status": "değişiklik_yok",
+    "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 25,
+    "sira": 27,
     "company": {
       "id": "bbff7ea5-9f2c-4833-a4a8-d73007564567",
       "name": "Adana 15. Noterliği Cennet ERYILMAZ",
@@ -912,14 +1197,27 @@
     },
     "city": "Adana",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
     "categoryMismatch": null,
     "proposedDistrict": "Yüreğir",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
+    "descriptionProposal": {
+      "text": "Bir noterlik olan Adana 15. Noterliği Cennet ERYILMAZ, Adana Yüreğir'in Sinanpaşa Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
     "changes": [
       {
         "field": "district",
@@ -927,13 +1225,26 @@
         "proposed": "Yüreğir",
         "reason": "Adres sonu \"Yüreğir\" diyor; kayıtlı ilçe \"Çukurova\".",
         "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir noterlik olan Adana 15. Noterliği Cennet ERYILMAZ, Adana Yüreğir'in Sinanpaşa Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
       }
     ],
     "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 26,
+    "sira": 28,
     "company": {
       "id": "1b9d7501-41eb-4e0c-938a-54c5a45f0343",
       "name": "Adana Sofrası Burdur",
@@ -957,20 +1268,46 @@
     },
     "city": "Burdur",
     "category": "Restoranlar",
-    "even": null,
     "issues": [
       "koordinat_eksik"
     ],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Adana Sofrası Burdur, Burdur Merkez'in Çeşmedamı Mahallesi'nde bir restoran olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "services"
+      ],
+      "family": "food",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Adana Sofrası Burdur, Burdur Merkez'in Çeşmedamı Mahallesi'nde bir restoran olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 27,
+    "sira": 29,
     "company": {
       "id": "02d0fa1e-ae7a-44ad-957e-aa8b22198f7c",
       "name": "Akbank Gemlik Şubesi",
@@ -990,18 +1327,45 @@
     },
     "city": "Bursa",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir banka olan Akbank Gemlik Şubesi, Bursa Gemlik'te Dr. Ziya Kaya Mahallesi'nde hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Akbank Gemlik Şubesi, Bursa Gemlik'te Dr. Ziya Kaya Mahallesi'nde hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 28,
+    "sira": 30,
     "company": {
       "id": "61dd971c-1795-4755-b898-df85f5079e57",
       "name": "Akbank Mavişehir Şubesi",
@@ -1021,14 +1385,27 @@
     },
     "city": "İzmir",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
     "categoryMismatch": null,
     "proposedDistrict": "Karşıyaka",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
+    "descriptionProposal": {
+      "text": "Bir banka olan Akbank Mavişehir Şubesi, İzmir Karşıyaka'nın Yalı Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
     "changes": [
       {
         "field": "district",
@@ -1036,13 +1413,26 @@
         "proposed": "Karşıyaka",
         "reason": "Adres sonu \"Karşıyaka\" diyor; kayıtlı ilçe \"Çiğli\".",
         "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Akbank Mavişehir Şubesi, İzmir Karşıyaka'nın Yalı Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
       }
     ],
     "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 29,
+    "sira": 31,
     "company": {
       "id": "0332883b-6626-4c94-9b1f-9742316be4cd",
       "name": "Altay Pide",
@@ -1066,7 +1456,6 @@
     },
     "city": "Burdur",
     "category": "Restoranlar",
-    "even": null,
     "issues": [
       "koordinat_eksik"
     ],
@@ -1079,7 +1468,7 @@
     "profile_views": 7
   },
   {
-    "sira": 30,
+    "sira": 32,
     "company": {
       "id": "696bf14a-9345-498d-8167-b066ae95d83d",
       "name": "Çaycuma Sınav",
@@ -1099,18 +1488,45 @@
     },
     "city": "Zonguldak",
     "category": "Kamu kurumları",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir kamu kurumu olan Çaycuma Sınav, Zonguldak Çaycuma'nın Çay Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir kamu kurumu olan Çaycuma Sınav, Zonguldak Çaycuma'nın Çay Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 31,
+    "sira": 33,
     "company": {
       "id": "26777c07-6d3f-41dc-8076-2b5924a178bc",
       "name": "DenizBank Biga Şubesi",
@@ -1130,18 +1546,45 @@
     },
     "city": "Çanakkale",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "DenizBank Biga Şubesi, Çanakkale Biga'nın İstiklal Mahallesi'nde bir banka olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "DenizBank Biga Şubesi, Çanakkale Biga'nın İstiklal Mahallesi'nde bir banka olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 32,
+    "sira": 34,
     "company": {
       "id": "076f3e3a-015a-4c3f-871b-d1d688c73462",
       "name": "DenizBank Kuyumcukent Şubesi",
@@ -1161,18 +1604,45 @@
     },
     "city": "İstanbul",
     "category": "Bankalar ve Banka Şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir banka olan DenizBank Kuyumcukent Şubesi, İstanbul Bahçelievler'de Yenibosna Merkez Mahallesi'nde hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan DenizBank Kuyumcukent Şubesi, İstanbul Bahçelievler'de Yenibosna Merkez Mahallesi'nde hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 33,
+    "sira": 35,
     "company": {
       "id": "931f8f1e-dcc9-40b0-92d0-79c92a37ba05",
       "name": "Doğubayazıt Noterliği",
@@ -1192,7 +1662,6 @@
     },
     "city": "Ağrı",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "adres_ilcesi_resmi_listede_yok"
     ],
@@ -1201,11 +1670,11 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
     "changes": [],
-    "status": "değişiklik_yok",
+    "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 34,
+    "sira": 36,
     "company": {
       "id": "fbc87bff-de42-47dd-9576-99fdf08f415b",
       "name": "Dünya Katılım Bankası Çorlu Şubesi",
@@ -1225,18 +1694,45 @@
     },
     "city": "Tekirdağ",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir banka olan Dünya Katılım Bankası Çorlu Şubesi, Tekirdağ Çorlu'nun Kazımiye Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Dünya Katılım Bankası Çorlu Şubesi, Tekirdağ Çorlu'nun Kazımiye Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 35,
+    "sira": 37,
     "company": {
       "id": "2e064e75-4062-4b90-9d94-d973c5dd2c66",
       "name": "Dünya Katılım Bankası İzmit Şubesi",
@@ -1256,18 +1752,45 @@
     },
     "city": "Kocaeli",
     "category": "Bankalar ve banka şubeleri",
-    "even": null,
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Dünya Katılım Bankası İzmit Şubesi, Kocaeli İzmit'in Karabaş Mahallesi'nde bir banka olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Dünya Katılım Bankası İzmit Şubesi, Kocaeli İzmit'in Karabaş Mahallesi'nde bir banka olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
-    "sira": 36,
+    "sira": 38,
     "company": {
       "id": "68f123ca-b762-4150-a705-549b68754105",
       "name": "Eleşkirt Noterliği",
@@ -1287,7 +1810,221 @@
     },
     "city": "Ağrı",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Eleşkirt Noterliği, Ağrı Eleşkirt'te İstiklal Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Eleşkirt Noterliği, Ağrı Eleşkirt'te İstiklal Mahallesi'nde bir noterlik olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 39,
+    "company": {
+      "id": "552dbdb8-cce4-4bf4-aaac-c1462fb49258",
+      "name": "Eminevim Ordu Şube",
+      "slug": "eminevim-ordu-sube",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "c21eb7c9-e4c2-4251-9ac2-018f09102b18",
+      "district": "Altınordu",
+      "address": "Şarkiye, Fatih Cd. No:9/1, 52100 Ordu Merkez/Ordu",
+      "phone": "(0452) 222 05 05",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 40.9853043,
+      "longitude": 37.8789801,
+      "published": true,
+      "featured": false
+    },
+    "city": "Ordu",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [
+      "adres_ilcesi_resmi_listede_yok"
+    ],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": null,
+    "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
+    "changes": [],
+    "status": "manuel_doğrulama_gerekli",
+    "profile_views": 7
+  },
+  {
+    "sira": 40,
+    "company": {
+      "id": "4e396336-1b6f-4383-b5cd-1ffa03420a94",
+      "name": "Garanti BBVA Alanya Sanayi Şubesi",
+      "slug": "garanti-bbva-alanya-sanayi-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "a3a3ae6f-e01c-4f9d-987d-d626a09d99e2",
+      "district": "Alanya",
+      "address": "Cumhuriyet, Keykubat Blv. No:222, 07400 Alanya/Antalya",
+      "phone": "(0242) 510 14 50",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 36.5446763,
+      "longitude": 32.0255233,
+      "published": true,
+      "featured": false
+    },
+    "city": "Antalya",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Bir banka olan Garanti BBVA Alanya Sanayi Şubesi, Antalya Alanya'nın Cumhuriyet Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Garanti BBVA Alanya Sanayi Şubesi, Antalya Alanya'nın Cumhuriyet Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 41,
+    "company": {
+      "id": "cc82e543-f9c0-4e34-bd65-67b548b3f417",
+      "name": "Garanti BBVA Bağlar / Eskişehir Şubesi",
+      "slug": "garanti-bbva-baglar-eskisehir-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "09058403-c337-495e-8829-f6c9e01cfdc9",
+      "district": "Han",
+      "address": "Eskibağlar, Oğuz Sk. No:1, 26170 Tepebaşı/Eskişehir",
+      "phone": "(0222) 211 32 60",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 39.7813816,
+      "longitude": 30.5141144,
+      "published": true,
+      "featured": false
+    },
+    "city": "Eskişehir",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [
+      "adres_ilcesi_uyusmuyor"
+    ],
+    "categoryMismatch": null,
+    "proposedDistrict": "Tepebaşı",
+    "descriptionProposal": {
+      "text": "Bir banka olan Garanti BBVA Bağlar / Eskişehir Şubesi, Eskişehir Tepebaşı'da Eskibağlar Mahallesi'nde hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "district",
+        "current": "Han",
+        "proposed": "Tepebaşı",
+        "reason": "Adres sonu \"Tepebaşı\" diyor; kayıtlı ilçe \"Han\".",
+        "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Garanti BBVA Bağlar / Eskişehir Şubesi, Eskişehir Tepebaşı'da Eskibağlar Mahallesi'nde hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "manuel_doğrulama_gerekli",
+    "profile_views": 7
+  },
+  {
+    "sira": 42,
+    "company": {
+      "id": "0c8f0304-15fe-4247-96a4-ca30d6f19879",
+      "name": "Garanti BBVA Iğdır Şubesi",
+      "slug": "garanti-bbva-igdir-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "80b562ad-37b3-46e1-9331-bb39cc9eefe7",
+      "district": "Merkez",
+      "address": "Hakveyis Mah, Av. İbrahim Bozyel Cd. No: 122, 76000 Iğdır Merkez/Iğdır",
+      "phone": "(0476) 223 01 70",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 39.922244,
+      "longitude": 44.0442575,
+      "published": true,
+      "featured": false
+    },
+    "city": "Iğdır",
+    "category": "Bankalar ve banka şubeleri",
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
@@ -1298,7 +2035,181 @@
     "profile_views": 7
   },
   {
-    "sira": 37,
+    "sira": 43,
+    "company": {
+      "id": "9972eb7d-1d75-49bf-a987-6464efe7bfb9",
+      "name": "Garanti BBVA Kars Şubesi",
+      "slug": "garanti-bbva-kars-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "428933ac-5f05-4497-886f-b6b3e37c0b35",
+      "district": "Merkez",
+      "address": "Yusufpaşa, Kazımpaşa Cad No: 65, 36000 Kars Merkez/Kars",
+      "phone": "(0474) 229 12 50",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 40.6087322,
+      "longitude": 43.0946569,
+      "published": true,
+      "featured": false
+    },
+    "city": "Kars",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Bir banka olan Garanti BBVA Kars Şubesi, Kars Merkez'in Yusufpaşa Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Garanti BBVA Kars Şubesi, Kars Merkez'in Yusufpaşa Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 44,
+    "company": {
+      "id": "92a0268b-ac48-4ee0-bc49-dc41221e5671",
+      "name": "Garanti BBVA Karşıyaka Çarşı Şubesi",
+      "slug": "garanti-bbva-karsiyaka-carsi-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "52e61f26-c7f5-455e-91bb-9f96d2415697",
+      "district": "Karşıyaka",
+      "address": "Donanmacı, Kemal Paşa Cd. No: 25, 35580 Karşıyaka/İzmir",
+      "phone": "(0232) 399 14 70",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 38.455655,
+      "longitude": 27.1190103,
+      "published": true,
+      "featured": false
+    },
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Garanti BBVA Karşıyaka Çarşı Şubesi, İzmir Karşıyaka'nın Donanmacı Mahallesi'nde bir banka olarak hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Garanti BBVA Karşıyaka Çarşı Şubesi, İzmir Karşıyaka'nın Donanmacı Mahallesi'nde bir banka olarak hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 45,
+    "company": {
+      "id": "07134bbf-c37f-458e-a31d-dfab425e9a99",
+      "name": "Garanti BBVA Ulugazi/İzmit Şubesi",
+      "slug": "garanti-bbva-ulugaziizmit-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "0144e90b-fba6-47e3-bda9-51aaf62e72c0",
+      "district": "İzmit",
+      "address": "Karabaş, Cumhuriyet Cd. No:182, 41040 İzmit/Kocaeli",
+      "phone": "(0262) 316 27 00",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 40.7641401,
+      "longitude": 29.9335132,
+      "published": true,
+      "featured": false
+    },
+    "city": "Kocaeli",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Bir banka olan Garanti BBVA Ulugazi/İzmit Şubesi, Kocaeli İzmit'te Karabaş Mahallesi'nde hizmet veriyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Garanti BBVA Ulugazi/İzmit Şubesi, Kocaeli İzmit'te Karabaş Mahallesi'nde hizmet veriyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 46,
     "company": {
       "id": "0128ee79-012f-4328-a2f0-6619ed7ad9c5",
       "name": "Gazipaşa Noterliği",
@@ -1318,7 +2229,6 @@
     },
     "city": "Antalya",
     "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
     "issues": [
       "koordinat_il_disi"
     ],
@@ -1327,423 +2237,248 @@
     "descriptionProposal": null,
     "descriptionSkipReason": "Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.",
     "changes": [],
-    "status": "değişiklik_yok",
-    "profile_views": 7
-  },
-  {
-    "sira": 38,
-    "company": {
-      "id": "65ad7899-bb62-47bc-9737-276c84e96a79",
-      "name": "Halkbank Marmaraereğlisi Şubesi",
-      "slug": "halkbank-marmaraereglisi-subesi",
-      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
-      "city_id": "5e08f1a8-bc2f-4fae-a96f-20776091699b",
-      "district": "Marmaraereğlisi",
-      "address": "Atatürk Bulvarı, Bahçelievler, Palmiye Sk. No: 1, 59740 Marmaraereğlisi/Tekirdağ",
-      "phone": "(0282) 292 28 70",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 40.9709466,
-      "longitude": 27.948276,
-      "published": true,
-      "featured": false
-    },
-    "city": "Tekirdağ",
-    "category": "Bankalar ve banka şubeleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 39,
-    "company": {
-      "id": "8cdbc0a0-ec83-4d31-a54d-d9cb6432a9a3",
-      "name": "Halkbank Yeni Çorlu Şubesi",
-      "slug": "halkbank-yeni-corlu-subesi",
-      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
-      "city_id": "5e08f1a8-bc2f-4fae-a96f-20776091699b",
-      "district": "Çorlu",
-      "address": "Kazımiye, Salih Omurtak Cd. No: 32/A, 59860 Çorlu/Tekirdağ",
-      "phone": "(0282) 292 28 00",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 41.1528597,
-      "longitude": 27.8309,
-      "published": true,
-      "featured": false
-    },
-    "city": "Tekirdağ",
-    "category": "Bankalar ve banka şubeleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 40,
-    "company": {
-      "id": "f27535bf-dd6e-4eeb-b2ca-ab19f72c5454",
-      "name": "Hatay 9. Noterliği",
-      "slug": "hatay-9-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "174918dc-a557-470d-851c-5484b2385d71",
-      "district": "Antakya",
-      "address": "Akasya, 77. Sk. 11A, 31030 Antakya/Hatay",
-      "phone": "0505 781 18 80",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 36.2180017,
-      "longitude": 36.1324726,
-      "published": true,
-      "featured": false
-    },
-    "city": "Hatay",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 41,
-    "company": {
-      "id": "75966b83-81cc-451d-99b2-bb7ae210760c",
-      "name": "Karabük Ovacık Noter",
-      "slug": "karabuk-ovacik-noter",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "fccd3c6c-35c4-4480-be26-69375f1f1d74",
-      "district": "Ovacık",
-      "address": "Merkez, Esenler Cd. No:6/A, 78500 Ovacık/Karabük",
-      "phone": "0532 352 18 58",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 41.0755955,
-      "longitude": 32.9202011,
-      "published": true,
-      "featured": false
-    },
-    "city": "Karabük",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 42,
-    "company": {
-      "id": "a670a6c5-c6e1-4318-af6a-27a330de1b5c",
-      "name": "KARASU OTEL",
-      "slug": "karasu-otel",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "1318c80a-21a2-4e9c-b65a-849a2ac312d7",
-      "district": "Kovancılar",
-      "address": "Çarşıbaşı mahallesi, Elazığ Cd. No:31/D, 23850 Kovancılar/Elazığ",
-      "phone": "0534 982 23 04",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 38.7181298,
-      "longitude": 39.866561,
-      "published": true,
-      "featured": false
-    },
-    "city": "Elazığ",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": {
-      "suggested": "Otel ve Konaklama",
-      "reason": "Kategori: Noter ve Resmî İşlem Destek Hizmetleri"
-    },
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Kategori uyumsuzluğu şüphesi var (Noter ve Resmî İşlem Destek Hizmetleri → Otel ve Konaklama); önce kategori doğrulanmalı.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 43,
-    "company": {
-      "id": "0b56ec60-f3f2-4a0b-8876-5f87e2384b27",
-      "name": "Karataş Noterliği",
-      "slug": "karatas-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "187daf03-2634-41b4-b4f6-4d7b9e261eaa",
-      "district": "Karataş",
-      "address": "Karataş, Kemaliye Mh. 221 sk.No:1/33, Karataş, 01900 Adana",
-      "phone": "(0322) 681 21 21",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 36.581555,
-      "longitude": 35.369097,
-      "published": true,
-      "featured": false
-    },
-    "city": "Adana",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 44,
-    "company": {
-      "id": "a044415e-cff0-4bf7-9115-88439e284271",
-      "name": "Koyulhisar Noterliği",
-      "slug": "koyulhisar-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "da163dd5-354c-401a-af01-2bfb0eab4428",
-      "district": "Koyulhisar",
-      "address": "Cami̇kebi̇r Mah Sanayi̇ Sokak Huzur Si̇tesi̇ A Blok Zemi̇n Kat No:1/C Hükümet Konağının Yanında, 58660 Koyulhisar/Sivas",
-      "phone": "(0346) 341 36 72",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 40.301508,
-      "longitude": 37.832854,
-      "published": true,
-      "featured": false
-    },
-    "city": "Sivas",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 45,
-    "company": {
-      "id": "6c45c213-499c-4167-9ba5-089a0e3e77cf",
-      "name": "KUMLU NOTERLİĞİ",
-      "slug": "kumlu-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "174918dc-a557-470d-851c-5484b2385d71",
-      "district": "Kumlu",
-      "address": "Fevzi Çakmak, Atatürk Cd. NO:3/B, 31520 Kumlu/Hatay",
-      "phone": "(0326) 461 35 35",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 36.3646502,
-      "longitude": 36.4562199,
-      "published": true,
-      "featured": false
-    },
-    "city": "Hatay",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 46,
-    "company": {
-      "id": "97f635a2-6228-4e65-ac07-2dd3430a4df7",
-      "name": "Patnos Noterliği",
-      "slug": "patnos-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "900a023d-cd2e-4f6e-917e-03f39958ebe3",
-      "district": "Patnos",
-      "address": "Yeni Mh, Cumhuriyet. Cd. Pk:04500, 04500 Patnos/Ağrı",
-      "phone": "(0472) 616 14 81",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 39.2341423,
-      "longitude": 42.8634834,
-      "published": true,
-      "featured": false
-    },
-    "city": "Ağrı",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
     "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
     "sira": 47,
     "company": {
-      "id": "867e76c1-2174-455e-89f1-d3237bdddbb8",
-      "name": "Reyhanlı 2. Noterliği",
-      "slug": "reyhanli-2-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "174918dc-a557-470d-851c-5484b2385d71",
-      "district": "Reyhanlı",
-      "address": "Ticaret Ve Sanayi Odası giriş katı, Yeni, Atatürk Cd. No:72/1, 31500 Reyhanlı/Hatay",
-      "phone": "(0326) 413 54 74",
+      "id": "8681f42c-8927-4620-b7cb-cb87b4d16fbc",
+      "name": "Halkbank Bandırma Şubesi",
+      "slug": "halkbank-bandirma-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "deb400ba-255a-42d5-89c7-ac8158374f78",
+      "district": "Bandırma",
+      "address": "Haydar Çavuş, İsmet İnönü Cd. No: 32, 10200 Bandırma/Balıkesir",
+      "phone": "(0266) 711 20 00",
       "description": "",
       "hours": {},
       "services": [],
-      "latitude": 36.2643692,
-      "longitude": 36.5673663,
+      "latitude": 40.3528193,
+      "longitude": 27.9698119,
       "published": true,
       "featured": false
     },
-    "city": "Hatay",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
+    "city": "Balıkesir",
+    "category": "Bankalar ve banka şubeleri",
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir banka olan Halkbank Bandırma Şubesi, Balıkesir Bandırma'nın Haydar Çavuş Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Halkbank Bandırma Şubesi, Balıkesir Bandırma'nın Haydar Çavuş Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   },
   {
     "sira": 48,
     "company": {
-      "id": "9da843d1-1446-49f2-918f-534a9d47ba19",
-      "name": "Salihli 2. Noter",
-      "slug": "salihli-2-noter",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "e7a752f1-727f-46c7-b28f-f5072c3573f6",
-      "district": "Salihli",
-      "address": "Atatürk, Orhaniye Cd. No:14, 45300 Salihli/Manisa",
-      "phone": "(0236) 713 83 71",
+      "id": "92ed9be8-78f5-4bd6-81fb-93fbf45354bb",
+      "name": "Halkbank Büsan Sanayi Sitesi Şubesi",
+      "slug": "halkbank-busan-sanayi-sitesi-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "d2b4e82f-2284-436a-ba9d-4878521c3287",
+      "district": "Halkapınar",
+      "address": "Fevziçakmak, Ankara Cd. No: 224, 42050 Karatay/Konya",
+      "phone": "(0332) 221 96 30",
       "description": "",
       "hours": {},
       "services": [],
-      "latitude": 38.48744,
-      "longitude": 28.1399034,
+      "latitude": 37.9241343,
+      "longitude": 32.5276266,
       "published": true,
       "featured": false
     },
-    "city": "Manisa",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
-    "issues": [],
-    "categoryMismatch": null,
-    "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
-    "profile_views": 7
-  },
-  {
-    "sira": 49,
-    "company": {
-      "id": "9ec77a69-6ee5-4af3-b8e1-ea567febd184",
-      "name": "Siirt 2 Noterliği",
-      "slug": "siirt-2-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "d7e59abd-d071-440a-ba72-46e08d110e54",
-      "district": "Tillo",
-      "address": "Yeni, Güres Cd. 96/B, 56100 Siirt Merkez/Siirt",
-      "phone": "(0484) 224 20 10",
-      "description": "",
-      "hours": {},
-      "services": [],
-      "latitude": 37.9378866,
-      "longitude": 41.938205,
-      "published": true,
-      "featured": false
-    },
-    "city": "Siirt",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
+    "city": "Konya",
+    "category": "Bankalar ve banka şubeleri",
     "issues": [
       "adres_ilcesi_uyusmuyor"
     ],
     "categoryMismatch": null,
-    "proposedDistrict": "Merkez",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
+    "proposedDistrict": "Karatay",
+    "descriptionProposal": {
+      "text": "Bir banka olan Halkbank Büsan Sanayi Sitesi Şubesi, Konya Karatay'ın Fevziçakmak Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
     "changes": [
       {
         "field": "district",
-        "current": "Tillo",
-        "proposed": "Merkez",
-        "reason": "Adres sonu \"Merkez\" diyor; kayıtlı ilçe \"Tillo\".",
+        "current": "Halkapınar",
+        "proposed": "Karatay",
+        "reason": "Adres sonu \"Karatay\" diyor; kayıtlı ilçe \"Halkapınar\".",
         "verification": "adres_kaynakli_manuel_doğrulama"
+      },
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Halkbank Büsan Sanayi Sitesi Şubesi, Konya Karatay'ın Fevziçakmak Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "ilçe_düzeltmesi_sonrası_önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
       }
     ],
     "status": "manuel_doğrulama_gerekli",
     "profile_views": 7
   },
   {
-    "sira": 50,
+    "sira": 49,
     "company": {
-      "id": "092e9b16-ef6a-485f-8860-51dc430b7368",
-      "name": "T.C. Ankara 21. Noterliği",
-      "slug": "tc-ankara-21-noterligi",
-      "category_id": "a13f1bda-f815-467e-888a-1d5c4c69bbe5",
-      "city_id": "ecf18641-c419-4df6-bc97-1ac1b031bbb4",
-      "district": "Çankaya",
-      "address": "Meşrutiyet, Atatürk Blv No:109/1, 06420 Çankaya/Ankara",
-      "phone": "(0312) 419 42 25",
+      "id": "1a4ef26f-afc5-434d-931a-900baf58521c",
+      "name": "Halkbank Gökçeada Şubesi",
+      "slug": "halkbank-gokceada-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "ea6cbcb2-d106-4425-b316-ad4a13f5e110",
+      "district": "Gökçeada",
+      "address": "Çınarlı, Fevzi Çakmak Cd. No: 1, 17760 Gökçeada/Çanakkale",
+      "phone": "(0286) 207 16 60",
       "description": "",
       "hours": {},
       "services": [],
-      "latitude": 39.918507,
-      "longitude": 32.854611,
+      "latitude": 40.1937373,
+      "longitude": 25.9052572,
       "published": true,
       "featured": false
     },
-    "city": "Ankara",
-    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
-    "even": null,
+    "city": "Çanakkale",
+    "category": "Bankalar ve banka şubeleri",
     "issues": [],
     "categoryMismatch": null,
     "proposedDistrict": "",
-    "descriptionProposal": null,
-    "descriptionSkipReason": "Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.",
-    "changes": [],
-    "status": "manuel_doğrulama_gerekli",
+    "descriptionProposal": {
+      "text": "Bir banka olan Halkbank Gökçeada Şubesi, Çanakkale Gökçeada'nın Çınarlı Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Halkbank Gökçeada Şubesi, Çanakkale Gökçeada'nın Çınarlı Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
+    "profile_views": 7
+  },
+  {
+    "sira": 50,
+    "company": {
+      "id": "3bd729b0-06ff-4686-9826-2d369c43c84b",
+      "name": "Halkbank Karakoçan Şubesi",
+      "slug": "halkbank-karakocan-subesi",
+      "category_id": "d9479aaa-d3cf-4f06-984b-80401bac450f",
+      "city_id": "1318c80a-21a2-4e9c-b65a-849a2ac312d7",
+      "district": "Karakoçan",
+      "address": "Kırkpınar, Atatürk Cd. No: 43A, 23600 Karakoçan/Elazığ",
+      "phone": "(0424) 223 15 30",
+      "description": "",
+      "hours": {},
+      "services": [],
+      "latitude": 38.9503595,
+      "longitude": 40.0414796,
+      "published": true,
+      "featured": false
+    },
+    "city": "Elazığ",
+    "category": "Bankalar ve banka şubeleri",
+    "issues": [],
+    "categoryMismatch": null,
+    "proposedDistrict": "",
+    "descriptionProposal": {
+      "text": "Bir banka olan Halkbank Karakoçan Şubesi, Elazığ Karakoçan'ın Kırkpınar Mahallesi'nde bulunuyor.",
+      "used": [
+        "name",
+        "category",
+        "location",
+        "address"
+      ],
+      "missing": [
+        "hours",
+        "services"
+      ],
+      "family": "generic",
+      "version": 6
+    },
+    "descriptionSkipReason": "",
+    "changes": [
+      {
+        "field": "description",
+        "current": "",
+        "proposed": "Bir banka olan Halkbank Karakoçan Şubesi, Elazığ Karakoçan'ın Kırkpınar Mahallesi'nde bulunuyor.",
+        "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+        "verification": "önizleme",
+        "used_fields": [
+          "name",
+          "category",
+          "location",
+          "address"
+        ]
+      }
+    ],
+    "status": "önizleme_hazır",
     "profile_views": 7
   }
 ]

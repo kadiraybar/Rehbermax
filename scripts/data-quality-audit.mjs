@@ -221,7 +221,11 @@ function parseAddressLocality(address, companyCityName) {
 
   let left = text.slice(0, slash).trim();
   const segments = left.split(",");
-  let last = (segments[segments.length - 1] ?? "").replace(/\b\d{5}\b/g, " ").trim();
+  let last = (segments[segments.length - 1] ?? "")
+    .replace(/\b\d{5}\b/g, " ")
+    .replace(/\bpk\s*:?\s*\d*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   // "Burdur Merkez", "Erzurum Merkez" gibi baştaki il adını at.
   const cityFold = fold(companyCityName);
   const lastTokens = last.split(/\s+/).filter(Boolean);
@@ -354,9 +358,11 @@ function categoryMismatch(company, categoryName) {
   const foldedName = fold(company.name);
   const foldedCategory = fold(categoryName);
   for (const rule of CATEGORY_RULES) {
-    if (rule.name.test(foldedName) && !rule.expected.test(foldedCategory)) {
-      return { rule, foldedCategory };
-    }
+    // İlk eşleşen isim kuralı belirleyicidir: "Emlak Katılım" banka kuralına
+    // uyduğunda sonraki "emlak" kuralına düşülmez.
+    if (!rule.name.test(foldedName)) continue;
+    if (rule.expected.test(foldedCategory)) return null;
+    return { rule, foldedCategory };
   }
   return null;
 }
@@ -723,6 +729,7 @@ for (const group of byAddress.values()) {
       const aFold = fold(a.name);
       const bFold = fold(b.name);
       const differentBrand = /(katilim|yatirim|ozel bankacilik|ticari|ticaret)/.test(`${aFold} ${bFold}`);
+      sameAddressRows.push({ a, b, nameSim, differentBrand });
       duplicateRows.push({
         kind: differentBrand ? "ayni_adres_benzer_isim_farkli_marka_olabilir" : "ayni_adres_benzer_isim",
         record_a_id: a.id,
@@ -895,6 +902,78 @@ for (const group of catGroups.values()) {
       })),
   });
 }
+// Anlamsal kategori örtüşmesi: belediye adlı kayıtlar Kamu kurumları içinde,
+// banka adlı kayıtlar banka dışı kategorilerde ayrıca raporlanır.
+const semanticOverlapRows = [];
+const catCount = (id) => catCountMap.get(id) ?? 0;
+const belediyeCats = data.categories
+  .filter((c) => /belediye/.test(fold(c.name)))
+  .sort((a, b) => catCount(b.id) - catCount(a.id));
+const kamuCats = data.categories
+  .filter((c) => /kamu/.test(fold(c.name)))
+  .sort((a, b) => catCount(b.id) - catCount(a.id));
+if (belediyeCats[0] && kamuCats[0]) {
+  const inKamu = companies.filter(
+    (c) => c.category_id === kamuCats[0].id && /belediye/.test(fold(c.name)),
+  );
+  semanticOverlapRows.push({
+    overlap_type: "belediye_adli_kayitlar_kamu_kategorisinde",
+    source_category: `${kamuCats[0].name} (${kamuCats[0].slug})`,
+    source_record_count: catCount(kamuCats[0].id),
+    matching_record_count: inKamu.length,
+    target_category: `${belediyeCats[0].name} (${belediyeCats[0].slug})`,
+    target_record_count: catCount(belediyeCats[0].id),
+    recommendation:
+      "Belediye adlı kayıtlar Belediyeler kategorisine taşınabilir; Kamu kurumlarındaki diğer kayıtlar kalır. Toplu taşıma öncesi örneklem doğrulanmalı.",
+    sample_ids: inKamu.slice(0, 10).map((c) => c.id).join(";"),
+  });
+}
+const bankCats = data.categories
+  .filter((c) => /banka/.test(fold(c.name)))
+  .sort((a, b) => catCount(b.id) - catCount(a.id));
+if (bankCats[0]) {
+  const bankNameRe = CATEGORY_RULES[0].name;
+  const bankCategoryIds = new Set(bankCats.map((c) => c.id));
+  const outside = companies.filter(
+    (c) => !bankCategoryIds.has(c.category_id) && bankNameRe.test(fold(c.name)),
+  );
+  const byCat = new Map();
+  for (const c of outside) {
+    const name = categoryName(c.category_id);
+    byCat.set(name, (byCat.get(name) ?? 0) + 1);
+  }
+  const topOthers = [...byCat.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([name, count]) => `${name} (${count})`)
+    .join("; ");
+  semanticOverlapRows.push({
+    overlap_type: "banka_adli_kayitlar_diger_kategorilerde",
+    source_category: topOthers || "(yok)",
+    source_record_count: outside.length,
+    matching_record_count: outside.length,
+    target_category: `${bankCats[0].name} (${bankCats[0].slug})`,
+    target_record_count: catCount(bankCats[0].id),
+    recommendation:
+      "Banka markası taşıyan kayıtlar önce manuel doğrulanmalı; banka şubesi ise Bankalar kategorisine taşınabilir.",
+    sample_ids: outside.slice(0, 10).map((c) => c.id).join(";"),
+  });
+}
+writeCsv(
+  "kategori-ortusme.csv",
+  [
+    "overlap_type",
+    "source_category",
+    "source_record_count",
+    "matching_record_count",
+    "target_category",
+    "target_record_count",
+    "recommendation",
+    "sample_ids",
+  ],
+  semanticOverlapRows,
+);
+
 writeCsv(
   "kategori-karsilastirma.csv",
   [
@@ -1109,11 +1188,10 @@ function evaluateCompany(c, avoidTexts = []) {
   let status = "değişiklik_yok";
   if (changes.length && !proposedDistrict && !mismatch) status = "önizleme_hazır";
   if (proposedDistrict) status = "manuel_doğrulama_gerekli";
-  if (mismatch && !changes.length) status = "manuel_doğrulama_gerekli";
   if (!hasDescription && !descriptionProposal && !mismatch && !locationUncertain) {
     status = "manuel_doğrulama_gerekli";
   }
-  if (mismatch) status = "manuel_doğrulama_gerekli";
+  if (mismatch || locationUncertain) status = "manuel_doğrulama_gerekli";
 
   return {
     company: c,
@@ -1560,7 +1638,7 @@ report.push(
 );
 report.push("");
 report.push(
-  `Benzersiz etkilenen firma: **${uniqueLocationCompanies.toLocaleString("tr-TR")}**. En belirgin örnek Halkbank Ankara Ovacık Şubesi: kayıtlı ilçe **Akyurt**, adres sonu **Keçiören/Ankara** ve koordinat Keçiören/Ovacık ile uyumlu. Aynı adres sonu ile kayıtlı ilçe arasındaki uyuşmazlık tüm veride yaygındır; bir kısmı ilçe alanına mahalle adının yazılmasından (ör. Dikmen, Ayrancı), bir kısmı yanlış ilçe/il atamasından kaynaklanıyor. Tam liste: \`konum-sorunlari.csv\`. Aynı koordinatı paylaşan farklı adresler bilgi amaçlı \`koordinat-tekrarlari.csv\` içinde; bu tek başına hata sayılmadı.`,
+  `Benzersiz etkilenen firma: **${uniqueLocationCompanies.toLocaleString("tr-TR")}**. En belirgin örnek Halkbank Ankara Ovacık Şubesi: kayıtlı ilçe **Akyurt**, adres sonu **Keçiören/Ankara** ve koordinat Keçiören/Ovacık ile uyumlu. Aynı adres sonu ile kayıtlı ilçe arasındaki uyuşmazlık tüm veride yaygındır; bir kısmı başka ilçe/il adının veya mahalle adının ilçe alanına yazılmasından (ör. Dikmen, Ayrancı) kaynaklanıyor. Tam liste: \`konum-sorunlari.csv\`. Aynı koordinatı paylaşan farklı adresler bilgi amaçlı \`koordinat-tekrarlari.csv\` içinde; bu tek başına hata sayılmadı.`,
 );
 report.push("");
 report.push("## 4. Tekrarlı Kayıtlar ve Şube Ayrımı");
@@ -1598,13 +1676,30 @@ if (categoryComparison.length) {
     ),
   );
   report.push("");
+  if (semanticOverlapRows.length) {
+    report.push("**Anlamsal kategori örtüşmesi:**");
+    report.push("");
+    report.push(
+      mdTable(
+        ["Bulgu", "Kaynak kategori", "Eşleşen kayıt", "Hedef kategori", "Öneri"],
+        semanticOverlapRows.map((r) => [
+          r.overlap_type,
+          `${r.source_category} (toplam ${r.source_record_count})`,
+          r.matching_record_count,
+          `${r.target_category} (toplam ${r.target_record_count})`,
+          r.recommendation,
+        ]),
+      ),
+    );
+    report.push("");
+  }
   if (bankGroup) {
     report.push(
       `Banka kategorileri: **${categoryComparison
         .filter((r) => (r.target_name ?? "").toLocaleLowerCase("tr").includes("banka"))
         .map((r) => `${r.category_name} (${r.record_count})`)
         .concat(`${bankGroup.target.name} (${bankGroup.target.record_count})`)
-        .join(", ")}**. Kayıtların kimlik, adres ve telefon kesişimi yok (aynı kayıt 0). Bu nedenle kategori birleştirmesi kayıt kaybı olmadan yapılabilir; ancak önce önizleme ve onay gerekir. Banka kategorisi dışında kalan "Enerya Aydın Kuşadası Müşteri Hizmetleri Ofisi" gibi kayıtlar için kategori ayrıca manuel doğrulanmalı.`,
+        .join(", ")}**. Kayıtların kimlik, adres ve telefon kesişimi yok (aynı kayıt 0). Bu nedenle kategori birleştirmesi kayıt kaybı olmadan yapılabilir; ancak önce önizleme ve onay gerekir. Hedef slug \`bankalar-ve-banka-subeleri\` korunur; görünen ad "Bankalar ve Banka Şubeleri" olarak tekilleştirilebilir. Banka kategorisi dışında kalan "Enerya Aydın Kuşadası Müşteri Hizmetleri Ofisi" gibi kayıtlar için kategori ayrıca manuel doğrulanmalı.`,
     );
     report.push("");
   }
@@ -1735,7 +1830,7 @@ report.push("");
 report.push("## 12. Çıktı Dosyaları");
 report.push("");
 report.push(
-  "- `RAPOR.md` — bu özet rapor\n- `konum-sorunlari.csv` — tüm konum/ilçe/adres/koordinat bulguları\n- `tekrar-adaylari.csv` — tekrar adayı çiftler\n- `farkli-sube-gruplari.csv` — birleştirilmeyen farklı şube grupları\n- `kategori-karsilastirma.csv` — benzer kategori karşılaştırması ve URL koruma notları\n- `kategori-uyumsuzluklari.csv` — kategori şüphesi adayları\n- `eksik-alanlar.csv` — eksik alan listesi\n- `koordinat-tekrarlari.csv` — aynı koordinatı paylaşan farklı adresler (bilgi)\n- `yuksek-gosterim-8.md` — 8 yüksek gösterimli sayfanın değerlendirmesi\n- `ilk-50-taslak.csv` / `ilk-50-taslak.json` — ilk 50 firma taslağı\n- `manuel-dogrulama.csv` — manuel doğrulama listesi\n- `onizleme-degisiklikleri.json` — geri alınabilir değişiklik önizlemesi\n- `geri-alma.sql` — geri alma UPDATE planı (çalıştırılmadı)",
+  "- `RAPOR.md` — bu özet rapor\n- `konum-sorunlari.csv` — tüm konum/ilçe/adres/koordinat bulguları\n- `tekrar-adaylari.csv` — tekrar adayı çiftler\n- `farkli-sube-gruplari.csv` — birleştirilmeyen farklı şube grupları\n- `kategori-karsilastirma.csv` — benzer kategori karşılaştırması ve URL koruma notları\n- `kategori-ortusme.csv` — belediye/banka adlı kayıtların kategori örtüşmesi\n- `kategori-uyumsuzluklari.csv` — kategori şüphesi adayları\n- `eksik-alanlar.csv` — eksik alan listesi\n- `koordinat-tekrarlari.csv` — aynı koordinatı paylaşan farklı adresler (bilgi)\n- `yuksek-gosterim-8.md` — 8 yüksek gösterimli sayfanın değerlendirmesi\n- `ilk-50-taslak.csv` / `ilk-50-taslak.json` — ilk 50 firma taslağı\n- `manuel-dogrulama.csv` — manuel doğrulama listesi\n- `onizleme-degisiklikleri.json` — geri alınabilir değişiklik önizlemesi\n- `geri-alma.sql` — geri alma UPDATE planı (çalıştırılmadı)",
 );
 report.push("");
 fs.writeFileSync(path.join(OUT, "RAPOR.md"), `${report.join("\n")}\n`, "utf8");

@@ -1,6 +1,6 @@
 # Yüksek Gösterimli 8 Sayfa Değerlendirmesi
 
-Rapor zamanı: 18 Aralık 2026 16:30 · Kaynak: yerel anlık görüntü (/tmp/rehbermax-audit)
+Rapor zamanı: 19 Aralık 2026 00:15 · Kaynak: canlı Supabase (salt okunur REST)
 
 Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğrulama durumu gösterilir. Hiçbir değişiklik veritabanına uygulanmadı.
 
@@ -17,7 +17,7 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Çalışma saatleri | (boş) |
 | Koordinat | 40.0048433, 32.8244854 |
 | Açıklama | (boş) |
-| Profil görüntülenmesi | 3 |
+| Profil görüntülenmesi | 4 |
 
 **Tespitler:** adres_ilcesi_uyusmuyor
 
@@ -26,8 +26,7 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
 | --- | --- | --- | --- | --- |
 | district | Akyurt | Keçiören | Adres sonu "Keçiören" diyor; kayıtlı ilçe "Akyurt". | adres_kaynakli_manuel_doğrulama |
-
-**Açıklama notu:** Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.
+| description | (boş) | Bir banka olan Halkbank Ankara Ovacık Şubesi, Ankara Keçiören'de Ovacık Mahallesi'nde hizmet veriyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | ilçe_düzeltmesi_sonrası_önizleme |
 
 **Durum:** manuel_doğrulama_gerekli
 
@@ -48,11 +47,13 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 
 **Tespitler:** koordinat_eksik
 
-**Önerilen değişiklik:** Yok.
+**Önerilen değişiklikler (önizleme):**
 
-**Açıklama notu:** Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.
+| Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
+| --- | --- | --- | --- | --- |
+| description | (boş) | Bir restoran olan Öztaş Burdur Şiş-Kebap, Burdur Merkez'in Konak Mahallesi'nde bulunuyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | önizleme |
 
-**Durum:** manuel_doğrulama_gerekli
+**Durum:** önizleme_hazır
 
 ## Palandöken Döviz
 
@@ -75,7 +76,7 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 
 **Açıklama notu:** Konum/ilçe verisi güvenilir değil; önce adres ve ilçe doğrulanmalı.
 
-**Durum:** değişiklik_yok
+**Durum:** manuel_doğrulama_gerekli
 
 ## Enerya Aydın Kuşadası
 
@@ -90,7 +91,7 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Çalışma saatleri | (boş) |
 | Koordinat | 37.8535139, 27.2588037 |
 | Açıklama | (boş) |
-| Profil görüntülenmesi | 5 |
+| Profil görüntülenmesi | 6 |
 
 **Tespitler:** Konum alanlarında otomatik tespit yok.
 **Kategori şüphesi:** Mevcut kategori "Bankalar ve banka şubeleri" bu firma türüyle uyuşmuyor olabilir; öneri: Diğer Profesyonel Hizmetler (manuel doğrula). Otomatik değiştirilmedi.
@@ -114,16 +115,17 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Çalışma saatleri | (boş) |
 | Koordinat | 39.9633827, 32.5822505 |
 | Açıklama | (boş) |
-| Profil görüntülenmesi | 4 |
+| Profil görüntülenmesi | 5 |
 
 **Tespitler:** Konum alanlarında otomatik tespit yok.
-**Kategori şüphesi:** Mevcut kategori "Bankalar ve banka şubeleri" bu firma türüyle uyuşmuyor olabilir; öneri: Emlak Ofisleri. Otomatik değiştirilmedi.
 
-**Önerilen değişiklik:** Yok.
+**Önerilen değişiklikler (önizleme):**
 
-**Açıklama notu:** Kategori uyumsuzluğu şüphesi var (Bankalar ve banka şubeleri → Emlak Ofisleri); önce kategori doğrulanmalı.
+| Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
+| --- | --- | --- | --- | --- |
+| description | (boş) | Bir banka olan Emlak Katılım Sincan Şubesi, Ankara Sincan'ın Atatürk Mahallesi'nde bulunuyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | önizleme |
 
-**Durum:** manuel_doğrulama_gerekli
+**Durum:** önizleme_hazır
 
 ## Ziraat Bankası Aslım Caddesi
 
@@ -142,11 +144,13 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 
 **Tespitler:** Konum alanlarında otomatik tespit yok.
 
-**Önerilen değişiklik:** Yok.
+**Önerilen değişiklikler (önizleme):**
 
-**Açıklama notu:** Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.
+| Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
+| --- | --- | --- | --- | --- |
+| description | (boş) | Ziraat Bankası Aslım Caddesi Şubesi, Konya Karatay'ın Fevziçakmak Mahallesi'nde bir banka olarak hizmet veriyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | önizleme |
 
-**Durum:** manuel_doğrulama_gerekli
+**Durum:** önizleme_hazır
 
 ## Halkbank Yeşilpınar
 
@@ -161,15 +165,17 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Çalışma saatleri | (boş) |
 | Koordinat | 41.0794032, 28.9258447 |
 | Açıklama | (boş) |
-| Profil görüntülenmesi | 3 |
+| Profil görüntülenmesi | 4 |
 
 **Tespitler:** Konum alanlarında otomatik tespit yok.
 
-**Önerilen değişiklik:** Yok.
+**Önerilen değişiklikler (önizleme):**
 
-**Açıklama notu:** Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.
+| Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
+| --- | --- | --- | --- | --- |
+| description | (boş) | Bir banka olan Halkbank Yeşilpınar Çarşı İstanbul Şubesi, İstanbul Eyüpsultan'ın Yeşilpınar Mahallesi'nde bulunuyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | önizleme |
 
-**Durum:** manuel_doğrulama_gerekli
+**Durum:** önizleme_hazır
 
 ## Garanti BBVA Seyitnizam
 
@@ -184,13 +190,15 @@ Her kayıtta mevcut veri, tespit edilen sorunlar, önerilen değişiklik ve doğ
 | Çalışma saatleri | (boş) |
 | Koordinat | 41.0044426, 28.9043199 |
 | Açıklama | (boş) |
-| Profil görüntülenmesi | 4 |
+| Profil görüntülenmesi | 5 |
 
 **Tespitler:** Konum alanlarında otomatik tespit yok.
 
-**Önerilen değişiklik:** Yok.
+**Önerilen değişiklikler (önizleme):**
 
-**Açıklama notu:** Yalnız ad + kategori + il/ilçe ile genel cümle oluşuyor; özgün mahalle/hizmet bilgisi yok.
+| Alan | Mevcut | Önerilen | Gerekçe | Doğrulama |
+| --- | --- | --- | --- | --- |
+| description | (boş) | Garanti BBVA Seyitnizam Şubesi, İstanbul Zeytinburnu'nun Seyitnizam Mahallesi'nde bir banka olarak hizmet veriyor. | Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok. | önizleme |
 
-**Durum:** manuel_doğrulama_gerekli
+**Durum:** önizleme_hazır
 

@@ -307,6 +307,12 @@ const CATEGORY_NOUNS: ReadonlyArray<{ keywords: readonly string[]; noun: string 
   { keywords: ["depo"], noun: "depolama tesisi" },
   // Profesyonel hizmetler
   { keywords: ["emlak danışman"], noun: "emlak danışmanlığı" },
+  // Banka, noter, kamu ve yapı sistemleri kategorilerinde doğal tanım
+  { keywords: ["noter"], noun: "noterlik" },
+  { keywords: ["banka"], noun: "banka" },
+  { keywords: ["kamu kurum"], noun: "kamu kurumu" },
+  { keywords: ["sağlık kuruluşu"], noun: "sağlık kuruluşu" },
+  { keywords: ["pvc", "alüminyum"], noun: "PVC, cam ve alüminyum sistemleri firması" },
   { keywords: ["emlak"], noun: "emlak ofisi" },
   { keywords: ["seyahat acentesi"], noun: "turizm acentesi" },
   { keywords: ["tur", "gezi"], noun: "tur organizasyon firması" },
