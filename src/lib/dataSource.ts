@@ -31,7 +31,12 @@ import { nowISO } from "./engine";
 import { normalizeCoordinates, toFiniteNumber } from "./coordinates";
 import { encodeLeadNote, parseLeadNote } from "./leadLocation";
 import type { PackageKey } from "./packages";
-import { ENGAGEMENT_DEFAULTS, ENGAGEMENT_KINDS, isEngagementKind } from "./engagement";
+import {
+  ENGAGEMENT_DEFAULTS,
+  ENGAGEMENT_KINDS,
+  isEngagementKind,
+  zeroEngagementCounts,
+} from "./engagement";
 
 /**
  * SUPABASE VERİ KAYNAĞI KATMANI (P-1 bağlantı turu)
@@ -2073,12 +2078,6 @@ export interface EngagementNotificationAdminRow {
   companyName: string;
 }
 
-function emptyEngagementCounts(): Record<EngagementKind, number> {
-  const counts = {} as Record<EngagementKind, number>;
-  for (const kind of ENGAGEMENT_KINDS) counts[kind] = 0;
-  return counts;
-}
-
 /** Dış istek iptali + sorgu zaman aşımını tek sinyalde birleştirir. */
 function adminQuerySignal(signal?: AbortSignal): AbortSignal {
   const timeout = AbortSignal.timeout(QUERY_TIMEOUT_MS);
@@ -2128,7 +2127,7 @@ export async function fetchEngagementCountersPage(
     companyId: sv(row, "id"),
     name: sv(row, "name"),
     published: row["published"] === true,
-    counts: emptyEngagementCounts(),
+    counts: zeroEngagementCounts(),
   }));
 
   const ids = rows.map((row) => row.companyId).filter(Boolean);
@@ -2193,4 +2192,162 @@ export async function fetchEngagementNotificationsRecent(
     notification,
     companyName: names.get(notification.companyId) || "Silinmiş firma",
   }));
+}
+
+/* ============ ETKİLEŞİM ÖZETİ + FİRMA BAZLI SAYFALAMA (0034 RPC) ============ */
+
+export type EngagementEra = "all" | "new" | "old";
+export type EngagementCompanySortKey = "name" | EngagementKind | "total";
+
+/** Sunucudan gelen tür başına birikimli toplam (firma kimliği yok). */
+interface EngagementSummaryKindRow {
+  kind: EngagementKind;
+  total: number;
+  /** 0033 filtered_count toplamı; kolon yoksa null (tek dönem). */
+  filtered: number | null;
+}
+
+export interface EngagementSummary {
+  rows: EngagementSummaryKindRow[];
+  companyCount: number;
+  lastUpdated: string | null;
+}
+
+/**
+ * Etkileşim özeti — tüm sayaç tablosu yerine yalnız tür başına toplamlar.
+ * Admin ve temsilci erişebilir; firma adı/kimliği dönmez.
+ */
+export async function fetchEngagementSummary(
+  options: { signal?: AbortSignal } = {},
+): Promise<EngagementSummary> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const { data, error } = await supabase
+    .rpc("engagement_public_summary")
+    .abortSignal(adminQuerySignal(options.signal));
+  if (error) throw new Error(`engagement_public_summary: ${error.message}`);
+
+  const totals = zeroEngagementCounts();
+  const filteredTotals = zeroEngagementCounts();
+  let hasFiltered = false;
+  let companyCount = 0;
+  let lastUpdated: string | null = null;
+
+  for (const raw of (data ?? []) as Record<string, unknown>[]) {
+    const kind = raw["kind"];
+    if (!isEngagementKind(kind)) continue;
+    totals[kind] = Math.max(0, Math.floor(num(raw, "total")));
+    const filteredRaw = raw["filtered"];
+    if (filteredRaw !== null && filteredRaw !== undefined) {
+      hasFiltered = true;
+      filteredTotals[kind] = Math.max(0, Math.floor(num(raw, "filtered")));
+    }
+    companyCount = Math.max(companyCount, Math.max(0, Math.floor(num(raw, "companies"))));
+    const updated = sv(raw, "updated_at");
+    if (updated && (!lastUpdated || updated > lastUpdated)) lastUpdated = updated;
+  }
+
+  return {
+    rows: ENGAGEMENT_KINDS.map((kind) => ({
+      kind,
+      total: totals[kind],
+      filtered: hasFiltered ? filteredTotals[kind] : null,
+    })),
+    companyCount,
+    lastUpdated,
+  };
+}
+
+/** Özetten seçili döneme göre tür toplamlarını çıkarır (iki dönem toplanmaz). */
+export function engagementSummaryTotals(
+  summary: EngagementSummary,
+  era: EngagementEra = "all",
+): Record<EngagementKind, number> {
+  const out = zeroEngagementCounts();
+  for (const row of summary.rows) {
+    if (era === "new") out[row.kind] = row.filtered ?? 0;
+    else if (era === "old") out[row.kind] = Math.max(0, row.total - (row.filtered ?? 0));
+    else out[row.kind] = row.total;
+  }
+  return out;
+}
+
+/** 0033 filtered_count kolonu/verisi var mı? UI dönem seçicisini buna göre gösterir. */
+export function engagementSummaryHasFiltered(summary: EngagementSummary): boolean {
+  return summary.rows.some((row) => row.filtered !== null);
+}
+
+interface EngagementCompaniesPageFilters {
+  q?: string;
+  era?: EngagementEra;
+  sort?: EngagementCompanySortKey;
+  dir?: "asc" | "desc";
+}
+
+export interface EngagementCompanyAdminRow {
+  companyId: string;
+  name: string;
+  published: boolean;
+  counts: Record<EngagementKind, number>;
+  total: number;
+}
+
+interface EngagementCompaniesPageResult {
+  rows: EngagementCompanyAdminRow[];
+  total: number;
+}
+
+/**
+ * Firma bazlı etkileşim listesi — arama, dönem, sıralama ve sayfalama
+ * tamamen Supabase'de (0034 RPC) yapılır. Yalnız sayfa kadar firma döner;
+ * tüm sayaç/firma tablosu istemciye inmez. Sadece yönetici erişir.
+ */
+export async function fetchEngagementCompaniesPage(
+  filters: EngagementCompaniesPageFilters,
+  page: number,
+  pageSize: number,
+  options: { signal?: AbortSignal } = {},
+): Promise<EngagementCompaniesPageResult> {
+  if (!supabase) throw new Error("Supabase istemcisi yapılandırılmadı.");
+  const maxSize = ENGAGEMENT_PAGE_SIZE_OPTIONS[ENGAGEMENT_PAGE_SIZE_OPTIONS.length - 1];
+  const size = Math.min(Math.max(1, Math.floor(pageSize) || DEFAULT_ENGAGEMENT_PAGE_SIZE), maxSize);
+  const pageNo = Math.max(1, Math.floor(page) || 1);
+  const era: EngagementEra =
+    filters.era === "new" || filters.era === "old" ? filters.era : "all";
+  const sort: EngagementCompanySortKey = filters.sort ?? "total";
+  const dir = filters.dir === "asc" ? "asc" : "desc";
+
+  const { data, error } = await supabase
+    .rpc("engagement_companies_page", {
+      p_q: (filters.q ?? "").trim().slice(0, 80),
+      p_era: era,
+      p_sort: sort,
+      p_dir: dir,
+      p_limit: size,
+      p_offset: (pageNo - 1) * size,
+    })
+    .abortSignal(adminQuerySignal(options.signal));
+  if (error) throw new Error(`engagement_companies_page: ${error.message}`);
+
+  const rawRows = (data ?? []) as Record<string, unknown>[];
+  const rows: EngagementCompanyAdminRow[] = rawRows.map((raw) => {
+    const counts = zeroEngagementCounts();
+    for (const kind of ENGAGEMENT_KINDS) {
+      counts[kind] = Math.max(0, Math.floor(num(raw, kind)));
+    }
+    const total =
+      raw["total"] !== undefined && raw["total"] !== null
+        ? Math.max(0, Math.floor(num(raw, "total")))
+        : ENGAGEMENT_KINDS.reduce((sum, kind) => sum + counts[kind], 0);
+    return {
+      companyId: sv(raw, "company_id"),
+      name: sv(raw, "name"),
+      published: raw["published"] === true,
+      counts,
+      total,
+    };
+  });
+  const total = rawRows.length
+    ? Math.max(0, Math.floor(num(rawRows[0], "grand_total")))
+    : 0;
+  return { rows, total };
 }

@@ -6,7 +6,12 @@ import {
   buildListPageSeo,
   buildStaticPageSeo,
   categoryHasPublishedFirms,
+  clampSayfa,
+  firmMetaDescription,
+  firmTitle,
+  listH1,
   listSeoText,
+  parseSayfa,
 } from "./seoBuild";
 import type { PageSeo } from "./seoBuild";
 import type { ListBreadcrumbPage } from "./seo";
@@ -132,9 +137,10 @@ describe("buildFirmDetailSeo", () => {
 
   it("başlık/açıklama/canonical FirmDetailPage kalıbıyla aynı", () => {
     const seo = buildFirmDetailSeo(SITE, { company: base, category, city });
-    expect(seo.title).toBe("Örnek Firma | Rehbermax");
+    // GSC hedef biçim: "Ad – İlçe, İl | Marka"
+    expect(seo.title).toBe("Örnek Firma – Merkez, Afyonkarahisar | Rehbermax");
     expect(seo.description).toBe(
-      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Test açıklaması Telefon: 0272 000 00 00",
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00. Adres: Cumhuriyet Cad. Test açıklaması",
     );
     expect(seo.canonicalPath).toBe("/firma/ornek-firma/");
     expect(seo.noindex).toBeUndefined();
@@ -154,7 +160,7 @@ describe("buildFirmDetailSeo", () => {
       city,
     });
     expect(seo.description).toBe(
-      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Test açıklaması",
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Adres: Cumhuriyet Cad. Test açıklaması",
     );
   });
 
@@ -216,7 +222,7 @@ describe("buildFirmDetailSeo", () => {
       city,
     });
     expect(seo.ogDescription).toBe(
-      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00",
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00. Adres: Cumhuriyet Cad.",
     );
     expect(seo.ogTitle).toBe("Örnek Firma – Merkez");
   });
@@ -433,5 +439,237 @@ describe("Faz 2B: 15 indekslenebilir liste sayfası metinleri", () => {
     for (const d of singles) {
       expect(d).not.toMatch(/en güvenilir|en büyük|nöbetçi|7\/24|ücretsiz|her zaman/);
     }
+  });
+});
+
+describe("firmTitle — GSC hedef biçimi", () => {
+  const firm = { name: "Halkbank Ovacık Şubesi", district: "Keçiören" };
+
+  it("ilçe + il → 'Ad – İlçe, İl | Marka'", () => {
+    expect(firmTitle(firm, "Ankara", "Rehbermax")).toBe(
+      "Halkbank Ovacık Şubesi – Keçiören, Ankara | Rehbermax",
+    );
+  });
+
+  it("il var ama ilçe doğrulanmamışsa konum hiç yazılmaz (uydurma konum yok)", () => {
+    expect(firmTitle({ name: "Örnek Ltd", district: "" }, "Ankara", "Rehbermax")).toBe(
+      "Örnek Ltd | Rehbermax",
+    );
+    expect(firmTitle({ name: "Örnek Ltd", district: "   " }, undefined, "Rehbermax")).toBe(
+      "Örnek Ltd | Rehbermax",
+    );
+  });
+
+  it("ilçe var il yok → yalnız ilçe", () => {
+    expect(firmTitle(firm, undefined, "Rehbermax")).toBe(
+      "Halkbank Ovacık Şubesi – Keçiören | Rehbermax",
+    );
+  });
+
+  it("buildFirmDetailSeo başlığı da bu fonksiyondan gelir (tek kaynak)", () => {
+    const company: Company = {
+      id: "c-x",
+      slug: "halkbank-ovacik",
+      name: firm.name,
+      categoryId: "cat-1",
+      cityId: "city-1",
+      district: firm.district,
+      address: "Ovacık Mah.",
+      phone: "0312 000 00 00",
+      socials: {},
+      description: "",
+      images: [],
+      hours: { weekday: "", saturday: "", sunday: "" },
+      published: true,
+      featured: false,
+      createdAt: "",
+      updatedAt: "",
+    };
+    const seo = buildFirmDetailSeo(SITE, {
+      company,
+      city: { name: "Ankara", slug: "ankara" },
+    });
+    expect(seo.title).toBe(firmTitle(company, "Ankara", "Rehbermax"));
+  });
+});
+
+describe("firmMetaDescription — adres/telefon önceliği", () => {
+  const base = {
+    name: "Örnek Firma",
+    phone: "0272 000 00 00",
+    district: "Merkez",
+    address: "Cumhuriyet Cad.",
+    description: "Test açıklaması",
+  };
+
+  it("adres 'Adres:' etiketiyle ve telefondan sonra gelir (NAP sırası)", () => {
+    const d = firmMetaDescription(base, "Kuyumculuk", "Afyonkarahisar");
+    expect(d).toBe(
+      "Örnek Firma — Kuyumculuk, Afyonkarahisar / Merkez. Telefon: 0272 000 00 00. Adres: Cumhuriyet Cad. Test açıklaması",
+    );
+    expect(d.indexOf("Telefon:")).toBeLessThan(d.indexOf("Adres:"));
+  });
+
+  it("adres yoksa 'Adres:' cümlesi hiç yazılmaz (virgül artığı olmaz)", () => {
+    const d = firmMetaDescription({ ...base, address: "" }, "Kuyumculuk", "Ankara");
+    expect(d).not.toContain("Adres:");
+    expect(d).not.toContain(", .");
+  });
+
+  it("aşırı uzun veride kırpma SONDAN gelir: telefon ve adres korunur", () => {
+    const d = firmMetaDescription(
+      { ...base, address: `Uzun adres ${"A".repeat(120)}`, description: "B".repeat(120) },
+      "Kuyumculuk",
+      "Afyonkarahisar",
+    );
+    expect(d.length).toBeLessThanOrEqual(160);
+    expect(d).toContain("Telefon: 0272 000 00 00.");
+    expect(d).toContain("Adres:");
+    expect(d).not.toContain("BBBB"); // en düşük öncelik (açıklama) kırpılır
+  });
+});
+
+describe("listH1 — FirmsPage H1 kalıbı (prerender/runtime çakışmaz)", () => {
+  it("dört liste türü de sayfadaki H1 metniyle aynı", () => {
+    expect(listH1({ kind: "firmalar" })).toBe("Tüm Firmalar");
+    expect(listH1({ kind: "kategori", name: "Kuyumculuk", slug: "kuyumculuk" })).toBe(
+      "Kuyumculuk — Firmalar",
+    );
+    expect(listH1({ kind: "sehir", name: "Ankara", slug: "ankara" })).toBe("Ankara Firmaları");
+    expect(
+      listH1({ kind: "ilce", cityName: "Ankara", citySlug: "ankara", districtName: "Keçiören" }),
+    ).toBe("Ankara / Keçiören Firmaları");
+  });
+});
+
+describe("statik gövde (ilk HTML içeriği)", () => {
+  const company: Company = {
+    id: "c-1",
+    slug: "ornek-firma",
+    name: "Örnek Firma <script>",
+    categoryId: "cat-1",
+    cityId: "city-1",
+    district: "Merkez",
+    address: "Cumhuriyet Cad.",
+    phone: "0272 000 00 00",
+    socials: {},
+    description: "Açıklama metni",
+    images: [],
+    hours: { weekday: "", saturday: "", sunday: "" },
+    published: true,
+    featured: false,
+    createdAt: "",
+    updatedAt: "",
+  };
+
+  it("firma sayfası: seo-static bloğu, H1, künye ve il/kategori bağlantıları", () => {
+    const seo = buildFirmDetailSeo(SITE, {
+      company,
+      category: { name: "Kuyumculuk", slug: "kuyumculuk" },
+      city: { name: "Afyonkarahisar", slug: "afyonkarahisar" },
+    });
+    const body = seo.bodyHtml!;
+    expect(body).toContain('id="seo-static"');
+    expect(body).toContain("<h1>Örnek Firma &lt;script&gt;</h1>"); // kaçışlı
+    expect(body).not.toContain("<script>");
+    expect(body).toContain("Kuyumculuk");
+    expect(body).toContain("Cumhuriyet Cad.");
+    expect(body).toContain("Afyonkarahisar / Merkez");
+    expect(body).toContain("Telefon: 0272 000 00 00");
+    expect(body).toContain('href="/sehir/afyonkarahisar/"');
+    expect(body).toContain('href="/kategori/kuyumculuk/"');
+  });
+
+  it("yayımlanmamış firmada gövde bloğu yok (noindex sayfaya içerik gömülmez)", () => {
+    const seo = buildFirmDetailSeo(SITE, { company: { ...company, published: false } });
+    expect(seo.bodyHtml).toBeUndefined();
+  });
+
+  it("liste sayfası: H1 + açıklama + firma profili bağlantıları (seoPath biçiminde)", () => {
+    const firms = [
+      { slug: "alpha", name: "Alpha" },
+      { slug: "beta", name: "Beta" },
+    ];
+    const seo = buildListPageSeo(SITE, { kind: "sehir", name: "Ankara", slug: "ankara" }, 2, firms);
+    const body = seo.bodyHtml!;
+    expect(body).toContain("<h1>Ankara Firmaları</h1>");
+    expect(body).toContain('href="/firma/alpha/"');
+    expect(body).toContain('href="/firma/beta/"');
+    expect(body).toContain(">Alpha</a>");
+  });
+
+  it("liste gövdesi 60 firma bağlantısında sınırlıdır (sayfa ağırlığı)", () => {
+    const firms = Array.from({ length: 75 }, (_, i) => ({ slug: `f-${i}`, name: `F ${i}` }));
+    const seo = buildListPageSeo(SITE, { kind: "firmalar" }, 75, firms);
+    const links = seo.bodyHtml!.match(/\/firma\//g) ?? [];
+    expect(links).toHaveLength(60);
+  });
+
+  it("firma adı HTML kaçışlı yazılır (bozuk veri sayfayı kirletmez)", () => {
+    const seo = buildListPageSeo(
+      SITE,
+      { kind: "firmalar" },
+      1,
+      [{ slug: "x", name: 'X</a><img src=x onerror=1>' }],
+    );
+    expect(seo.bodyHtml).not.toContain("<img");
+    expect(seo.bodyHtml).toContain("&lt;/a&gt;");
+  });
+});
+
+describe("statik sayfalama (?sayfa=N) — Google keşif bağlantıları", () => {
+  it("60 ve altında firmaya sayfalama linki eklenmez (tümü zaten bağlı)", () => {
+    const firms = Array.from({ length: 60 }, (_, i) => ({ slug: `f-${i}`, name: `F ${i}` }));
+    const seo = buildListPageSeo(SITE, { kind: "sehir", name: "Ankara", slug: "ankara" }, 60, firms);
+    expect(seo.bodyHtml).not.toContain("?sayfa=");
+    expect(seo.bodyHtml).not.toContain("seo-pages");
+  });
+
+  it("60 üstü listeye 2..K gerçek <a href> bağlantıları eklenir, mevcut 60 link korunur", () => {
+    const firms = Array.from({ length: 75 }, (_, i) => ({ slug: `f-${i}`, name: `F ${i}` }));
+    const seo = buildListPageSeo(SITE, { kind: "firmalar" }, 75, firms);
+    const body = seo.bodyHtml!;
+    // 75 firma → ceil(75/30) = 3 sayfa → bağlantılar 2 ve 3
+    expect(body).toContain('href="/firmalar/?sayfa=2"');
+    expect(body).toContain('href="/firmalar/?sayfa=3"');
+    expect(body).not.toContain("sayfa=4");
+    expect(body).toContain('class="seo-pages"');
+    expect(body).toContain('aria-label="Sayfa bağlantıları"');
+    // Doğrudan firma bağlantıları hâlâ ilk 60
+    const firmLinks = body.match(/\/firma\//g) ?? [];
+    expect(firmLinks).toHaveLength(60);
+  });
+
+  it("büyük listede K doğru hesaplanır (3140 firma → 105 sayfa, son sayfa dahil)", () => {
+    const seo = buildListPageSeo(SITE, { kind: "sehir", name: "İstanbul", slug: "istanbul" }, 3140, []);
+    const body = seo.bodyHtml!;
+    expect(body).toContain('href="/sehir/istanbul/?sayfa=105"');
+    expect(body).not.toContain("sayfa=106");
+  });
+
+  it("parseSayfa geçersiz/tanımsız değerleri 1'e çevirir", () => {
+    expect(parseSayfa(null)).toBe(1);
+    expect(parseSayfa("")).toBe(1);
+    expect(parseSayfa("abc")).toBe(1);
+    expect(parseSayfa("0")).toBe(1);
+    expect(parseSayfa("-3")).toBe(1);
+    expect(parseSayfa("2.5")).toBe(1);
+    expect(parseSayfa("2")).toBe(2);
+    expect(parseSayfa("105")).toBe(105);
+  });
+});
+
+describe("clampSayfa — geçersiz sayfa kapsamı", () => {
+  it("liste dışı tam sayı sayfa 1'e döner (toplamı aşan)", () => {
+    expect(clampSayfa(999, 821)).toBe(1); // 821 sayfalık listede 999
+    expect(clampSayfa(822, 24616 / 30)).toBe(1);
+    expect(clampSayfa(2, 0)).toBe(1); // boş liste
+    expect(clampSayfa(5, 30)).toBe(1); // tek sayfalık liste
+  });
+  it("geçerli aralıkta sayfa korunur", () => {
+    expect(clampSayfa(1, 821)).toBe(1);
+    expect(clampSayfa(821, 821 * 30)).toBe(821);
+    expect(clampSayfa(2, 31)).toBe(2); // 31 firma → 2 sayfa
+    expect(clampSayfa(3, 90)).toBe(3); // 90 firma → 3 sayfa
   });
 });

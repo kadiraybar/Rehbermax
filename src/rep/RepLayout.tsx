@@ -7,6 +7,7 @@ import {
   MapPin,
   PlusCircle,
   Receipt,
+  TrendingUp,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +29,12 @@ import "./rep.css";
  */
 const NAV: Array<{ to: string; icon: LucideIcon; label: string; match: (path: string) => boolean }> = [
   { to: "/temsilci", icon: Home, label: "Ana Sayfa", match: (p) => p === "/temsilci" || p === "/temsilci/" },
+  {
+    to: "/temsilci/dijital-gorunurluk",
+    icon: TrendingUp,
+    label: "Dijital Görünürlük",
+    match: (p) => p.startsWith("/temsilci/dijital-gorunurluk"),
+  },
   { to: "/temsilci/yeni", icon: PlusCircle, label: "Yeni Firma", match: (p) => p.startsWith("/temsilci/yeni") },
   {
     to: "/temsilci/taslaklar",

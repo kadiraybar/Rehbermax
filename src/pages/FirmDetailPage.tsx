@@ -36,7 +36,7 @@ import {
   locationOriginSafe,
   seoPath,
 } from "../lib/seo";
-import { brandOgImage, firmMetaDescription, firmOgDescription, firmOgTitle } from "../lib/seoBuild";
+import { brandOgImage, firmMetaDescription, firmOgDescription, firmOgTitle, firmTitle } from "../lib/seoBuild";
 
 /*
  * FİRMA PROFİLİ — profesyonel işletme profili
@@ -212,7 +212,7 @@ export default function FirmDetailPage() {
 
   return (
     <SEO
-      title={`${company.name} | ${brand.name}`}
+      title={firmTitle(company, city?.name, brand.name)}
       description={firmMetaDescription(company, category?.name, city?.name)}
       ogTitle={firmOgTitle(company, city?.name)}
       ogDescription={firmOgDescription(company, category?.name, city?.name)}

@@ -40,7 +40,27 @@ export type PageSeo = {
   canonicalPath?: string;
   noindex?: boolean;
   jsonLd: Array<Record<string, unknown>>;
+  /**
+   * Sitemap lastmod (YYYY-MM-DD) — yalnız gerçek içerik değişikliğinden
+   * türetilir (firma `updatedAt`'i). Yoksa lastmod YAZILMAZ (uydurma tarih
+   * yanıltıcı olurdu); yalnız renderSitemapXml kullanır.
+   */
+  lastmod?: string;
+  /**
+   * İlk HTML'e gömülecek statik gövde (H1 + metin + site-içi bağlantılar).
+   * Yalnız build-time prerender kullanır; `#root`'un DIŞINA`#seo-static` olarak yazılır (React mount'u değişmez). Yoksa gövde enjekte edilmez.
+   */
+  bodyHtml?: string;
 };
+
+/** HTML kaçışı — statik gövde bloğu metinleri için (JSON-LD'den ayrı). */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 /** siteUrl kökünü normalize eder (sondaki eğik çizgiler çift slash'ı önler). */
 function origin(siteUrl: string): string {
@@ -86,6 +106,24 @@ function listTitle(page: ListBreadcrumbPage, brandName: string): string {
       return `${page.name} Firmaları${brand}`;
     case "ilce":
       return `${page.cityName} ${page.districtName} Firmaları${brand}`;
+  }
+}
+
+/**
+ * Liste sayfası H1 metni — FirmsPage'in `<h1>` ürettiği ternary ile BİREBİR
+ * aynı kalıp (prerender statik gövdesi ile render edilen H1 çakışmalı).
+ * FirmsPage tarafı değişirse bu da değişmeli.
+ */
+export function listH1(page: ListBreadcrumbPage): string {
+  switch (page.kind) {
+    case "kategori":
+      return `${page.name} — Firmalar`;
+    case "ilce":
+      return `${page.cityName} / ${page.districtName} Firmaları`;
+    case "sehir":
+      return `${page.name} Firmaları`;
+    case "firmalar":
+      return "Tüm Firmalar";
   }
 }
 
@@ -153,21 +191,49 @@ export function firmLocationText(
 }
 
 /**
+ * Firma sayfası <title> — GSC'de görülen hedef biçim:
+ * `Halkbank Ovacık Şubesi – Keçiören, Ankara | Rehbermax`.
+ *
+ * Konum yalnız DOĞRULANMIŞ veriden yazılır: ilçe yoksa konum kısmı hiç
+ * yoktur (yalnız `Ad | Marka`); il, yalnız ilçe varken eklenir.
+ * Build (prerender) ve runtime (FirmDetailPage) aynı fonksiyonu çağırır.
+ */
+export function firmTitle(
+  company: Pick<Company, "name" | "district">,
+  cityName?: string,
+  brandName: string = getBrand(DEFAULT_BRAND_ID).name,
+): string {
+  const district = company.district?.trim();
+  const city = cityName?.trim();
+  const place = district ? (city ? `${district}, ${city}` : district) : "";
+  return `${place ? `${company.name} – ${place}` : company.name} | ${brandName}`;
+}
+
+/**
  * Firma sayfası meta açıklaması — build (prerender) ve runtime AYNI metni
  * üretmek zorundadır. Zamana bağlı "şu an açık/kapalı" bilgisi BURAYA girmez.
+ *
+ * Öncelik sırası bilinçlidir (NAP yerel SEO): ad → kategori + konum →
+ * TELEFON → adres → firmanın kendi açıklaması. Uzun içerik 160 karakterden
+ * sondan kırpılır; bu yüzden en değerli bilgiler BAŞTA durur (telefon/adres
+ * asla kırpılmaz, açıklama kayabilir). Eksik alan hiç yazılmaz (virgül artığı olmaz).
  */
 export function firmMetaDescription(
-  company: Pick<Company, "name" | "phone" | "district" | "description">,
+  company: Pick<Company, "name" | "phone" | "district" | "address" | "description">,
   categoryName?: string,
   cityName?: string,
 ): string {
   const location = firmLocationText(company, cityName);
+  // Adres zaten noktayla bitiyorsa ikinci nokta eklenmez ("Cad.. " olmasın).
+  const address = company.address?.trim().replace(/[.\s]+$/, "");
   const category = categoryName?.trim();
   const place = [category, location].filter(Boolean).join(", ");
   const ownDescription = company.description?.replace(/\s+/g, " ").trim();
-  const summary = `${company.name}${place ? ` — ${place}` : ""}.${
-    ownDescription ? ` ${ownDescription}` : ""
-  }${company.phone ? ` Telefon: ${company.phone}` : ""}`;
+  const summary =
+    `${company.name}${place ? ` — ${place}` : ""}.` +
+    `${company.phone ? ` Telefon: ${company.phone}.` : ""}` +
+    `${address ? ` Adres: ${address}.` : ""}` +
+    `${ownDescription ? ` ${ownDescription}` : ""}`;
   return clipText(summary, 160);
 }
 
@@ -185,7 +251,7 @@ export function firmOgTitle(
  * Açıklama boşken önizlemenin boş kalmaması için güvenli geri dönüş yapılır.
  */
 export function firmOgDescription(
-  company: Pick<Company, "name" | "phone" | "district" | "description">,
+  company: Pick<Company, "name" | "phone" | "district" | "address" | "description">,
   categoryName?: string,
   cityName?: string,
 ): string {
@@ -224,6 +290,117 @@ function listPath(page: ListBreadcrumbPage): string {
   }
 }
 
+/*
+ * STATİK GÖVDE (ilk HTML içeriği)
+ *
+ * Prerender yalnız <head> yazdığı için JS çalıştırmayan okuyucu (arama
+ * motoru ilk taraması, ajan) sayfada H1/metin/bağlantı göremiyordu. Bu
+ * bloklar `#root`'un DIŞINA yazılır: React mount'u değişmez, `#root` boş
+ * kalır. `html[data-js]` işareti başlıkta body boyanmadan önce konur — JS
+ * çalışan kullanıcı bloğu hiç görmez (yanıp sönme/CLS olmaz); JS yoksa blok
+ * görünür sayfa olur. Metinler render edilen sayfa AYNI kaynaktan gelir
+ * (H1 çelişkisi olmaz); bağlantılar canonical (seoPath) biçiminde.
+ */
+
+/** Liste sayfasında ilk HTML'e giren firma bağlantıları üst sınırı. */
+const STATIC_FIRM_LINKS = 60;
+
+/**
+ * Statik pagination adım boyu — `useCatalog.CATALOG_PAGE_SIZE` (30) ile
+ * eşit tutulmalı: statik `?sayfa=N` bağlantısı, runtime'ın o sayfada
+ * göstereceği satır aralığını birebir karşılarsın.
+ */
+export const LIST_PAGE_SIZE = 30;
+
+/**
+ * `?sayfa=` sorgusu → 1 tabanlı sayfa no. Geçersiz/tanımsız değer 1
+ * (varsayılan sayfa). FirmsPage ile statik pagination aynı fonksiyonu
+ * okur; bağlantı verilen her N, runtime'da aynı sayfayı açar.
+ */
+export function parseSayfa(raw: string | null): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 100_000 ? n : 1;
+}
+
+/**
+ * Kapsam kırpması: biçim geçerli ama liste dışı `?sayfa=N` (toplamı aşan ya da
+ * boş listede) → 1. sayfa. parseSayfa biçim denetimi, bu fonksiyon kapsam
+ * denetimi yapar; ikisi birlikte hiçbir koşulda boş/geçersiz sayfa göstermez.
+ */
+export function clampSayfa(sayfa: number, firmCount: number): number {
+  const pages = Math.max(1, Math.ceil(firmCount / LIST_PAGE_SIZE));
+  return sayfa > pages ? 1 : sayfa;
+}
+
+/** Firma sayfası statik gövdesi — H1, doğrulanmış künye, açıklama, il/kategori bağlantıları. */
+function firmStaticBody(
+  company: Company,
+  category?: { name: string; slug: string },
+  city?: { name: string; slug: string },
+): string {
+  const facts = [
+    category?.name?.trim(),
+    company.address?.trim(),
+    firmLocationText(company, city?.name),
+    company.phone ? `Telefon: ${company.phone}` : "",
+  ].filter((v): v is string => Boolean(v));
+  const links: string[] = [];
+  if (city) {
+    links.push(
+      `<a href="${escapeHtml(seoPath(`/sehir/${city.slug}`))}">${escapeHtml(city.name)} firmaları</a>`,
+    );
+  }
+  if (category) {
+    links.push(
+      `<a href="${escapeHtml(seoPath(`/kategori/${category.slug}`))}">${escapeHtml(category.name)} firmaları</a>`,
+    );
+  }
+  const description = company.description?.replace(/\s+/g, " ").trim();
+  const parts = [
+    `<h1>${escapeHtml(company.name)}</h1>`,
+    facts.length ? `<p>${escapeHtml(facts.join(" · "))}</p>` : "",
+    description ? `<p>${escapeHtml(clipText(description, 300))}</p>` : "",
+    links.length ? `<p>${links.join(" · ")}</p>` : "",
+  ];
+  return `<div id="seo-static">${parts.filter(Boolean).join("")}</div>`;
+}
+
+/** Liste sayfası statik gövdesi — H1, açıklama, ilk N firma bağlantısı ve kalan firmalara ?sayfa=N zinciri. */
+function listStaticBody(
+  page: ListBreadcrumbPage,
+  description: string,
+  firms: ReadonlyArray<Pick<Company, "slug" | "name">>,
+  firmCount: number,
+): string {
+  const items = firms
+    .slice(0, STATIC_FIRM_LINKS)
+    .map(
+      (firm) =>
+        `<li><a href="${escapeHtml(seoPath(`/firma/${firm.slug}`))}">${escapeHtml(firm.name)}</a></li>`,
+    );
+  // 60'ı aşan listelerde kalan firmalar yalnızca "Daha fazla göster" (buton)
+  // ile görünür — buton link değil, Google keşfedemez. Statik gövdeye gerçek
+  // <a href> sayfalama zinciri eklenir (2..K); runtime `sayfa` parametresini
+  // okuyup o satırları render eder. URL'ler canonical/rota ile aynı sayfaya
+  // birleşir (dizin kapsamı büyümez); kullanıcı loadMore UX'i değişmez.
+  // 60 ve altında tüm firmalar zaten doğrudan bağlı — sayfalama gereksiz.
+  const pages = firmCount > STATIC_FIRM_LINKS ? Math.ceil(firmCount / LIST_PAGE_SIZE) : 0;
+  const base = seoPath(listPath(page));
+  const pageLinks: string[] = [];
+  for (let i = 2; i <= pages; i++) {
+    pageLinks.push(`<a href="${escapeHtml(`${base}?sayfa=${i}`)}">${i}</a>`);
+  }
+  return (
+    `<div id="seo-static"><h1>${escapeHtml(listH1(page))}</h1>` +
+    `<p>${escapeHtml(description)}</p>` +
+    (items.length ? `<ul>${items.join("")}</ul>` : "") +
+    (pageLinks.length
+      ? `<nav aria-label="Sayfa bağlantıları" class="seo-pages">${pageLinks.join(" ")}</nav>`
+      : "") +
+    `</div>`
+  );
+}
+
 /**
  * Liste sayfası (firmalar / kategori / şehir / ilçe) SEO verisi.
  * Başlık/açıklama listSeoText ile (FirmsPage aynı fonksiyonu çağırır —
@@ -234,6 +411,7 @@ export function buildListPageSeo(
   siteUrl: string,
   page: ListBreadcrumbPage,
   firmCount: number,
+  firms: ReadonlyArray<Pick<Company, "slug" | "name">> = [],
 ): PageSeo {
   const brand = brandFromSiteUrl(siteUrl);
   const { title, description } = listSeoText(page, firmCount, brand.name);
@@ -243,6 +421,7 @@ export function buildListPageSeo(
     ogImage: brandOgImage(origin(siteUrl), brand),
     canonicalPath: seoPath(listPath(page)),
     jsonLd: [buildListBreadcrumbJsonLd(page, origin(siteUrl))],
+    bodyHtml: listStaticBody(page, description, firms, firmCount),
   };
 }
 
@@ -273,7 +452,7 @@ export function buildFirmDetailSeo(
   const canonicalPath = seoPath(`/firma/${company.slug}`);
 
   return {
-    title: `${company.name} | ${brand.name}`,
+    title: firmTitle(company, city?.name, brand.name),
     description: firmMetaDescription(company, category?.name, city?.name),
     // Paylaşım (WhatsApp) etiketleri: "Ad – İlçe" ve kısa açıklama. Metinler
     // FirmDetailPage ile AYNI yardımcılardan beslenir (build/runtime tutarlı).
@@ -281,6 +460,8 @@ export function buildFirmDetailSeo(
     ogDescription: firmOgDescription(company, category?.name, city?.name),
     ogImage: brandOgImage(root, brand),
     canonicalPath,
+    // İlk HTML: H1 + künye + il/kategori bağlantıları (JS'siz okuyucu için).
+    bodyHtml: firmStaticBody(company, category, city),
     jsonLd: [
       buildLocalBusinessJsonLd({
         company,

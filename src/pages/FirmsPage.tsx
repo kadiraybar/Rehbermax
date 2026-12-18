@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { LocateFixed, Search, SearchX } from "lucide-react";
 import { SEO } from "../components/SEO";
@@ -15,7 +15,7 @@ import { slugify } from "../lib/slug";
 import { buildListBreadcrumbJsonLd } from "../lib/seo";
 import { useBrand } from "../brand/useBrand";
 import type { ListBreadcrumbPage } from "../lib/seo";
-import { listSeoText } from "../lib/seoBuild";
+import { clampSayfa, listSeoText, LIST_PAGE_SIZE, parseSayfa } from "../lib/seoBuild";
 import { distanceKm } from "../lib/coordinates";
 import { TR_ILLER } from "../data/trCities";
 import { TR_ILCELERI } from "../data/trDistricts";
@@ -36,6 +36,14 @@ export default function FirmsPage() {
   const params = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  /*
+   * Keşif sayfalaması: statik gövdedeki ?sayfa=N bağlantıları bu parametreyi
+   * okur (parseSayfa — seoBuild ile aynı fonksiyon). Sayfa 1 DIŞINDA
+   * noindex'tir: dizin kapsamı /firmalar kanonik URL'inde birleşir, yalnızca
+   * bağlantılar üzerinden keşif sağlar. Filtre/arama değişikliklerinde
+   * `sayfa` silinir (sonuç daralınca boş sayfa kalmasın).
+   */
+  const sayfa = parseSayfa(searchParams.get("sayfa"));
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -111,7 +119,32 @@ export default function FirmsPage() {
     },
     undefined,
     feedEnabled,
+    sayfa,
   );
+
+  /* Geçersiz sayfa kapsamı: biçim geçerli ama liste dışı ?sayfa=N (toplamı
+   * aşan ya da boş listede) sessizce 1. sayfaya döner (replace) — soft-404
+   * ve "boş sonuç" ekranı gösterilmez. Yüklenirken beklenir. */
+  const expectedSayfa = clampSayfa(sayfa, feed.total);
+  useEffect(() => {
+    if (feed.loading || sayfa === expectedSayfa) return;
+    const next = new URLSearchParams(searchParams);
+    if (expectedSayfa <= 1) next.delete("sayfa");
+    else next.set("sayfa", String(expectedSayfa));
+    setSearchParams(next, { replace: true });
+  }, [sayfa, expectedSayfa, feed.loading, feed.total, searchParams, setSearchParams]);
+
+  /* Öncesi/sonrası zinciri: sayfa 1 dışında gerçek <a href> gezinmesi.
+   * Filtre/q parametreleri korunur, yalnız `sayfa` değişir (loadMore UX'i
+   * sayfa 1'de aynen sürer). */
+  const pageCount = Math.max(1, Math.ceil(feed.total / LIST_PAGE_SIZE));
+  const pageHref = (n: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (n <= 1) next.delete("sayfa");
+    else next.set("sayfa", String(n));
+    const qs = next.toString();
+    return `${location.pathname}${qs ? `?${qs}` : ""}`;
+  };
   const results = feedEnabled ? feed.rows : [];
 
   /*
@@ -306,6 +339,7 @@ export default function FirmsPage() {
     if (value) next.set(kind, kind === "ilce" ? value.toLowerCase() : value);
     else next.delete(kind);
     if (kind !== "ilce") next.delete("ilce"); // şehir/kategori değişince ilçe sıfırlanır
+    next.delete("sayfa"); // filtre değişince sonuç aralığı değişir, sayfa sıfırlanır
     setSearchParams(next, { replace: true });
   }
 
@@ -313,7 +347,7 @@ export default function FirmsPage() {
     <SEO
       title={seoText.title}
       description={seoText.description}
-      noindex={categoryNoindex || placeNoindex}
+      noindex={categoryNoindex || placeNoindex || sayfa > 1}
       jsonLd={breadcrumbJsonLd}
     >
       {/* Yol kırıntısı */}
@@ -407,6 +441,7 @@ export default function FirmsPage() {
                 if (value) next.set("sehir", value);
                 else next.delete("sehir");
                 next.delete("ilce");
+                next.delete("sayfa"); // filtre değişince sayfa sıfırlanır
                 // /sehir/:slug yolundan seçim yapılırsa query tabanlı listeye dön.
                 if (params.citySlug) {
                   const qs = next.toString();
@@ -473,6 +508,25 @@ export default function FirmsPage() {
                 </button>
               </div>
             )}
+            {pageCount > 1 && (
+              <nav
+                aria-label="Sayfa bağlantıları"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "8px 20px",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  margin: "18px 0",
+                }}
+              >
+                {sayfa > 1 && <Link to={pageHref(sayfa - 1)}>← Önceki sayfa</Link>}
+                <span className="text-muted small">
+                  Sayfa {sayfa} / {pageCount}
+                </span>
+                {sayfa < pageCount && <Link to={pageHref(sayfa + 1)}>Sonraki sayfa →</Link>}
+              </nav>
+            )}
           </>
         ) : feed.loading ? (
           <p className="text-muted small mt-18">Firmalar yükleniyor…</p>
@@ -525,6 +579,7 @@ export default function FirmsPage() {
     const next = new URLSearchParams(searchParams);
     if (value.trim()) next.set("q", value.trim());
     else next.delete("q");
+    next.delete("sayfa"); // arama değişince sonuç aralığı değişir
     setSearchParams(next, { replace: true });
   }
 }

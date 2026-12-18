@@ -217,6 +217,11 @@ export function useCatalogFeed(
   query: CatalogQuery,
   pageSize = CATALOG_PAGE_SIZE,
   enabled = true,
+  /**
+   * İlk yüklenecek sayfa (1 tabanlı) — `?sayfa=N` ile gelen keşif
+   * bağlantıları için. Filtre değişince etkiye girer ve bu sayfadan başlar.
+   */
+  initialPage = 1,
 ): CatalogFeed {
   const revision = useLiveDataRevision();
   const key = queryKey(query);
@@ -236,7 +241,7 @@ export function useCatalogFeed(
   // Filtre değişti: ilk sayfayı getir (kapsam yoksa hiç istek atılmaz).
   useEffect(() => {
     const seq = ++requestSeq.current;
-    requestedPage.current = 1;
+    requestedPage.current = initialPage;
     if (!enabled) {
       setState({ rows: [], total: 0, page: 1, pageSize, hasMore: false });
       setLoading(false);
@@ -245,7 +250,7 @@ export function useCatalogFeed(
     }
     setLoading(true);
     setError(null);
-    fetchCatalogPage(query, 1, pageSize)
+    fetchCatalogPage(query, initialPage, pageSize)
       .then((next) => {
         if (seq !== requestSeq.current) return;
         setState(next);
@@ -261,7 +266,7 @@ export function useCatalogFeed(
       requestSeq.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, pageSize, enabled, revision]);
+  }, [key, pageSize, enabled, initialPage, revision]);
 
   const loadMore = useCallback(() => {
     if (!enabled || loadingMore) return;

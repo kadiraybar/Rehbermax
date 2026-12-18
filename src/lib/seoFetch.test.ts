@@ -477,3 +477,101 @@ describe("Faz 1: boş kategori noindex kuralı", () => {
     expect(filled.find((p) => p.route === "/kategori/kuyumculuk")?.seo.noindex).toBeFalsy();
   });
 });
+
+describe("lastmod — yalnız gerçek değişiklik sinyalinden", () => {
+  it("firma sayfası lastmod'u firmanın updatedAt günüdür", () => {
+    const pages = buildSitemapPages(SITE, makeData());
+    const firm = pages.find((p) => p.route === "/firma/oz-miras-kuyumculuk");
+    expect(firm?.seo.lastmod).toBe("2026-01-02");
+  });
+
+  it("liste sayfası lastmod'u üyelerin EN YENİ güncelleme günüdür", () => {
+    const data = makeData();
+    data.companies = [
+      data.companies[0],
+      {
+        ...data.companies[0],
+        id: "c-2",
+        slug: "ikinci-firma",
+        updatedAt: "2026-03-05T10:00:00Z",
+      },
+    ];
+    const pages = buildSitemapPages(SITE, data);
+    const byRoute = new Map(pages.map((p) => [p.route, p.seo]));
+    expect(byRoute.get("/")?.lastmod).toBe("2026-03-05");
+    expect(byRoute.get("/firmalar")?.lastmod).toBe("2026-03-05");
+    expect(byRoute.get("/kategori/kuyumculuk")?.lastmod).toBe("2026-03-05");
+    expect(byRoute.get("/sehir/afyonkarahisar")?.lastmod).toBe("2026-03-05");
+    // İlçe: üyeler "Merkez" olduğu için Emirdağ listesinde firma yok → lastmod yok
+    expect(byRoute.get("/sehir/afyonkarahisar/emirdag")?.lastmod).toBeUndefined();
+    // Firma sayfaları kendi tarihlerini taşır
+    expect(byRoute.get("/firma/oz-miras-kuyumculuk")?.lastmod).toBe("2026-01-02");
+    expect(byRoute.get("/firma/ikinci-firma")?.lastmod).toBe("2026-03-05");
+  });
+
+  it("gerçek içerik verisi olmayan sayfalarda lastmod YOK (uydurma tarih yok)", () => {
+    const pages = buildSitemapPages(SITE, makeData());
+    const byRoute = new Map(pages.map((p) => [p.route, p.seo]));
+    for (const route of ["/iletisim", "/fiyatlar", "/hakkimizda", "/kvkk", "/kullanim-kosullari"]) {
+      expect(byRoute.get(route)?.lastmod, route).toBeUndefined();
+    }
+    // Geçersiz tarih → lastmod üretilmez
+    const bad = makeData();
+    bad.companies = [{ ...bad.companies[0], updatedAt: "" }];
+    const firm = buildSitemapPages(SITE, bad).find((p) => p.route === "/firma/oz-miras-kuyumculuk");
+    expect(firm?.seo.lastmod).toBeUndefined();
+  });
+
+  it("renderSitemapXml: lastmod yalnız varsa ve loc'den sonra yazılır", () => {
+    const pages = buildSitemapPages(SITE, makeData());
+    const xml = renderSitemapXml(SITE, pages);
+    expect(xml).toContain("<lastmod>2026-01-02</lastmod>");
+    // Her <url> bloğu: loc zorunlu, lastmod isteğe bağlı
+    const blocks = xml.split("<url>").slice(1);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block).toContain("<loc>");
+      const locIndex = block.indexOf("<loc>");
+      const lastmodIndex = block.indexOf("<lastmod>");
+      if (lastmodIndex !== -1) expect(lastmodIndex).toBeGreaterThan(locIndex);
+    }
+    // Statik sayfa bloğunda lastmod yok
+    const kvkk = blocks.find((b) => b.includes("/kvkk/"));
+    expect(kvkk).toBeDefined();
+    expect(kvkk).not.toContain("<lastmod>");
+  });
+});
+
+describe("statik gövde — ilk HTML içeriği akışı", () => {
+  it("firma rotası bodyHtml taşır (H1 + künye + bağlantılar)", () => {
+    const pages = buildSitemapPages(SITE, makeData());
+    const firm = pages.find((p) => p.route === "/firma/oz-miras-kuyumculuk");
+    expect(firm?.seo.bodyHtml).toContain("<h1>Öz Miras Kuyumculuk</h1>");
+    expect(firm?.seo.bodyHtml).toContain("Telefon: 0272 212 88 03");
+    expect(firm?.seo.bodyHtml).toContain('href="/sehir/afyonkarahisar/"');
+    expect(firm?.seo.bodyHtml).toContain('href="/kategori/kuyumculuk/"');
+  });
+
+  it("şehir/kategori listeleri firma profillerine bağlantı içerir (görev 8)", () => {
+    const pages = buildSitemapPages(SITE, makeData());
+    const byRoute = new Map(pages.map((p) => [p.route, p.seo]));
+    expect(byRoute.get("/firmalar")?.bodyHtml).toContain('href="/firma/oz-miras-kuyumculuk/"');
+    expect(byRoute.get("/kategori/kuyumculuk")?.bodyHtml).toContain(
+      'href="/firma/oz-miras-kuyumculuk/"',
+    );
+    expect(byRoute.get("/sehir/afyonkarahisar")?.bodyHtml).toContain(
+      'href="/firma/oz-miras-kuyumculuk/"',
+    );
+  });
+
+  it("noindex kategori de statik gövde alır ama sitemap dışı kalır (mevcut davranış)", () => {
+    const data = makeData();
+    data.companies = [];
+    const pages = buildSitemapPages(SITE, data);
+    const cat = pages.find((p) => p.route === "/kategori/kuyumculuk");
+    expect(cat?.seo.noindex).toBe(true);
+    expect(cat?.seo.bodyHtml).toContain("<h1>Kuyumculuk — Firmalar</h1>");
+    const xml = renderSitemapXml(SITE, pages);
+    expect(xml).not.toContain("/kategori/kuyumculuk/");
+  });
+});

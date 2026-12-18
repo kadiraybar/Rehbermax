@@ -19,7 +19,7 @@ function escapeHtml(value: string): string {
 
 /**
  * Şablonun <head> bölümüne sayfa SEO etiketlerini enjekte eder; body'ye dokunmaz
- * (head-only prerender — #root boş kalır, React mount'u aynen sürer).
+ * (prerender — #root boş kalır, React mount'u aynen sürer).
  *
  * useSEO ile birebir aynı etiket seti üretilir ki React mount sırasında imzalı
  * düğümleri silip aynı değerleri yeniden yazsın (çift etiket oluşmasın):
@@ -101,6 +101,35 @@ function injectSeoHead(template: string, seo: PageSeo, siteUrl: string): string 
 }
 
 /**
+ * Sayfa gövdesine statik SEO bloğunu (`seoBuild.bodyHtml`) yazar — JS
+ * çalıştırmayan okuyucu ilk HTML'de H1, metin ve firma bağlantılarını görür.
+ *
+ * Konum: `#root`'un hemen ARDINDA (React mount'u değişmez, `#root` boş kalır).
+ * Görünürlük: `html[data-js]` işareti <head>`te, body boyanmadan ÖNCE yazılır —
+ * JS çalışan kullanıcı bloğu hiç görmez (yanıp sönme/CLS olmaz); JS çalışmazsa
+ * blok sayfanın kendisi olur (düz metin + site-içi bağlantılar).
+ */
+function injectSeoBody(template: string, seo: PageSeo): string {
+  if (!seo.bodyHtml) return template;
+  const headTags = [
+    "<style>" +
+      "html[data-js] #seo-static{display:none}" +
+      "#seo-static{max-width:720px;margin:0 auto;padding:24px 16px;font:16px/1.55 system-ui,sans-serif;color:#1f2328}" +
+      "#seo-static h1{font-size:1.4rem;margin:0 0 8px}" +
+      "#seo-static p{margin:0 0 8px}" +
+      "#seo-static ul{padding-left:20px;margin:0}" +
+      "#seo-static li{margin:4px 0}" +
+      "#seo-static a{color:#0b57d0}" +
+      "#seo-static nav.seo-pages{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font-size:14px}" +
+      "</style>",
+    '<script>document.documentElement.setAttribute("data-js","1")</script>',
+  ].join("");
+  return template
+    .replace("</head>", `${headTags}\n  </head>`)
+    .replace('<div id="root"></div>', `<div id="root"></div>${seo.bodyHtml}`);
+}
+
+/**
  * Üretilen her HTML'i yazar ÖNCESİNDE doğrular — yanlış içerik üretirse build
  * durur (çift title/description/canonical/JSON-LD, bozulmuş #root, imzasız etiket).
  */
@@ -146,6 +175,19 @@ function assertSeoHtml(html: string, route: string, seo: PageSeo): void {
   if (count(/application\/ld\+json/g) !== seo.jsonLd.length) fail("JSON-LD sayısı tutmuyor");
   if (!html.includes('<div id="root"></div>')) fail("#root boş kalmalı");
 
+  // Statik gövde invariantı: bodyHtml varsa blok + tek H1 + gizleme kuralı
+  // yerinde olmalı; yoksa blok hiç yazılmamalı (iki katman asla ayrışmaz).
+  if (seo.bodyHtml) {
+    if (!html.includes('id="seo-static"')) fail("statik gövde bloğu yok");
+    if (count(/<h1[\s>]/g) !== 1) fail("statik gövdede tek H1 bekleniyordu");
+    if (!html.includes("html[data-js] #seo-static")) fail("statik blok gizleme kuralı yok");
+    if (!html.includes('<script>document.documentElement.setAttribute("data-js","1")</script>')) {
+      fail("data-js işareti başlıkta yok");
+    }
+  } else if (html.includes('id="seo-static"')) {
+    fail("bodyHtml yokken seo-static yazılmamalı");
+  }
+
   // Yönetilen tüm etiketler (canonical/OG/Twitter/JSON-LD) data-seo imzalı olmalı.
   const managed =
     html
@@ -157,7 +199,7 @@ function assertSeoHtml(html: string, route: string, seo: PageSeo): void {
 }
 
 /**
- * Build-time sitemap + head-only prerender üreticisi.
+ * Build-time sitemap + prerender (head + statik gövde) üreticisi.
  * Kurallar:
  *  - Üretim domaini TEK kaynaktan gelir: `CANONICAL_SITE_URL` (src/brand/brand.ts).
  *    Eski bir `SITE_URL` ortam değişkeni canonical/sitemap'i yanlış domaine
@@ -222,8 +264,8 @@ function sitemapPlugin(): Plugin {
       // ise TAM listeden üretilir — noindex kategoriler sitemap dışı ama
       // dosyaları vardır (erişilebilir, Faz 1). Sitemap dışı bir dosya
       // üretilemez, sitemap'teki URL'e dosya eksik kalamaz.
-      // lastmod bilinçli olarak yazılmıyor: updatedAt içerik değişikliğini
-      // yansıtmayabilir (yanıltıcı olurdu).
+      // lastmod yalnız gerçek değişim sinyalinden (firma updatedAt'i) üretilir;
+      // verisi olmayan sayfada lastmod hiç yazılmaz (bkz. seoFetch.dayOf).
       const pages = buildSitemapPages(siteUrl, data);
       const xml = renderSitemapXml(siteUrl, pages);
 
@@ -248,8 +290,8 @@ function sitemapPlugin(): Plugin {
       writeFileSync(robotsFile, `${robots}\n\nSitemap: ${siteUrl}/sitemap.xml\n`, "utf8");
       console.log(`[robots] Sitemap satırı ${siteUrl}/sitemap.xml olarak yazıldı`);
 
-      // Head-only prerender: şablonun <head>'ine SEO etiketleri enjekte edilir;
-      // body/#root'a dokunulmaz. Kök "/" için hedef ana dist/index.html'in
+      // Prerender: şablonun <head>'ine SEO etiketleri, gövdesine statik
+      // içerik bloğu enjekte edilir; #root'a dokunulmaz. Kök "/" için hedef ana dist/index.html'in
       // kendisidir (başka bir dosya sitemap dışı URL olurdu) — şablon bir kez,
       // döngü baştan okunur.
       /*
@@ -270,7 +312,7 @@ function sitemapPlugin(): Plugin {
         );
       let rendered = 0;
       for (const { route, seo } of pages) {
-        const html = injectSeoHead(template, seo, siteUrl);
+        const html = injectSeoBody(injectSeoHead(template, seo, siteUrl), seo);
         assertSeoHtml(html, route, seo); // yanlış içerik → build durur
         const file =
           route === "/"
@@ -280,7 +322,9 @@ function sitemapPlugin(): Plugin {
         writeFileSync(file, html, "utf8");
         rendered++;
       }
-      console.log(`[prerender] ${rendered} sayfa head-only HTML yazıldı (#root boş korundu)`);
+      console.log(
+        `[prerender] ${rendered} sayfa yazıldı (head + statik gövde; #root boş korundu)`,
+      );
     },
   };
 }

@@ -33,6 +33,13 @@ export const ENGAGEMENT_KINDS: EngagementKind[] = [
   "web",
 ];
 
+/** Tüm türleri 0 ile başlatan boş sayaç haritası. */
+export function zeroEngagementCounts(): Record<EngagementKind, number> {
+  const out = {} as Record<EngagementKind, number>;
+  for (const kind of ENGAGEMENT_KINDS) out[kind] = 0;
+  return out;
+}
+
 export const ENGAGEMENT_LABELS: Record<EngagementKind, string> = {
   profil: "Profil görüntülenmesi",
   telefon: "Telefon tıklaması",

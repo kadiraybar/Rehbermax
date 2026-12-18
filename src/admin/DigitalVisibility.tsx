@@ -1,212 +1,189 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  Camera,
   Eye,
+  Globe,
   MessageCircle,
   MousePointerClick,
+  Navigation,
   Phone,
   RefreshCw,
   TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 import { formatDateTime } from "../lib/format";
-import { ENGAGEMENT_TABLES } from "../lib/dataSource";
-import { isSupabaseConfigured } from "../lib/supabase";
 import {
-  companyIndex,
-  ensureTables,
-  fetchEngagementStats,
-  getLoadedTables,
-  listEngagementCounters,
-  reloadEngagementTables,
-} from "../lib/repo";
-import type { EngagementStats } from "../lib/repo";
-import { ENGAGEMENT_KINDS } from "../lib/engagement";
-import type { EngagementCounter, EngagementKind } from "../lib/types";
+  engagementSummaryTotals,
+  fetchEngagementCompaniesPage,
+  fetchEngagementSummary,
+  type EngagementCompanyAdminRow,
+  type EngagementSummary,
+} from "../lib/dataSource";
+import { ENGAGEMENT_KINDS, zeroEngagementCounts } from "../lib/engagement";
+import { localEngagementSummary } from "../lib/engagementLocal";
+import { listCompanies, listEngagementCounters } from "../lib/repo";
+import { isSupabaseConfigured } from "../lib/supabase";
+import type { EngagementKind } from "../lib/types";
 
 /*
  * DİJİTAL GÖRÜNÜRLÜK — İşlem Merkezi'nin kompakt ölçüm şeridi
  *
- * Veri yalnız mevcut 0018 sayaç tablosundan (`listEngagementCounters`) ve
- * firma adları için O(1) şirket indeksinden okunur. Sayaçlar firma + tür
- * başına BİRİKİMLİ toplam tutar; olay geçmişi saklanmadığı için günlük ya da
- * haftalık büyüme grafiği bu bölümde de üretilmez.
+ * Veri tüm sayaç tablosunu indirmeden sunucudan özetle okunur
+ * (`engagement_public_summary` RPC'si) ve ilk 15 firma sunucu taraflı
+ * sayfalı sorgudan gelir (0034). Böylece Dashboard açılışı ağır tablo
+ * indirmesi yapmaz; panel "Yenile" aynı özet sorgusunu yineler.
  *
- * Panel `useAdminLiveUpdates` + `emitLiveDataChanged` ile yenilenen repo
- * belleğini okur; "Yenile" düğmesi aynı okumayı isteğe bağlı olarak tekrar
- * çalıştırır (yeni bir veri yolu veya RPC eklenmez).
- *
- * Yerleşim: dört sayaç tek şeritte; ilk 15 firma yalnız gerçek ziyaret verisi
- * varsa listelenir. Yöntem notu katlanır `details` içinde tutulur ki sıfır
- * veride panel gereksiz yükseklik kaplamasın.
+ * Sayaçlar firma + tür başına BİRİKİMLİ toplamdır; olay geçmişi
+ * saklanmadığı için günlük ya da haftalık büyüme grafiği üretilmez.
+ * Mevcut 0018 sayaç mantığı ve kayıt yapısı değiştirilmez.
  */
 
 const numberFormat = new Intl.NumberFormat("tr-TR");
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
-/** 0033 bot dışlama nedenleri → panel etiketi (yalnız sayı saklanır). */
-const BOT_REASON_LABELS: Record<string, string> = {
-  verified: "Google doğrulandı",
-  unverified: "doğrulanamayan Google UA",
-  dns_timeout: "DNS zaman aşımı",
-  known_crawler: "bilinen AI/arama tarayıcısı",
-};
+const STAT_ITEMS: Array<{
+  kind: EngagementKind;
+  label: string;
+  icon: LucideIcon;
+  iconClass?: string;
+}> = [
+  { kind: "profil", label: "Profil görüntülenmesi", icon: Eye },
+  { kind: "telefon", label: "Telefon", icon: Phone, iconClass: "dv__stat-icon--phone" },
+  { kind: "whatsapp", label: "WhatsApp", icon: MessageCircle, iconClass: "dv__stat-icon--whatsapp" },
+  { kind: "yol", label: "Yol tarifi", icon: Navigation, iconClass: "dv__stat-icon--neutral" },
+  { kind: "instagram", label: "Instagram", icon: Camera, iconClass: "dv__stat-icon--camera" },
+  { kind: "web", label: "Web sitesi", icon: Globe, iconClass: "dv__stat-icon--web" },
+];
 
-interface TopRow {
-  id: string;
-  name: string;
-  visits: number;
-  total: number;
-}
+/** Demo modu: yerel sayaçlardan aynı özet ve ilk 15 listesini üretir. */
+function localVisibility(): { summary: EngagementSummary; top: EngagementCompanyAdminRow[] } {
+  const counters = listEngagementCounters();
+  const perCompany = new Map<
+    string,
+    { counts: Record<EngagementKind, number>; total: number }
+  >();
 
-function emptyTotals(): Record<EngagementKind, number> {
-  const totals = {} as Record<EngagementKind, number>;
-  for (const kind of ENGAGEMENT_KINDS) totals[kind] = 0;
-  return totals;
+  for (const counter of counters) {
+    let entry = perCompany.get(counter.companyId);
+    if (!entry) {
+      entry = { counts: zeroEngagementCounts(), total: 0 };
+      perCompany.set(counter.companyId, entry);
+    }
+    entry.counts[counter.kind] += counter.count;
+    entry.total += counter.count;
+  }
+
+  const companiesById = new Map(
+    listCompanies({ includeUnpublished: true }).map((company) => [company.id, company]),
+  );
+  const top: EngagementCompanyAdminRow[] = [];
+  for (const [companyId, entry] of perCompany) {
+    if (entry.counts.profil <= 0) continue;
+    const company = companiesById.get(companyId);
+    top.push({
+      companyId,
+      name: company?.name ?? "Firma kaydı yok",
+      published: company?.published ?? false,
+      counts: entry.counts,
+      total: entry.total,
+    });
+  }
+  top.sort(
+    (a, b) =>
+      b.counts.profil - a.counts.profil ||
+      b.total - a.total ||
+      a.name.localeCompare(b.name, "tr"),
+  );
+
+  return {
+    summary: localEngagementSummary(counters),
+    top: top.slice(0, 15),
+  };
 }
 
 export default function DigitalVisibility() {
   const [tick, setTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  /** 0033 gözlem sayaçları: bot filtresi + rate-limit aşımı (opsiyonel). */
-  const [stats, setStats] = useState<EngagementStats | null>(null);
+  const [summary, setSummary] = useState<EngagementSummary | null>(null);
+  const [top, setTop] = useState<EngagementCompanyAdminRow[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
   /** Bu görünümün sunucudan okunduğu an — "son sayım" tarihinden ayrıdır. */
   const [readAt, setReadAt] = useState(() => new Date());
-  /*
-   * A — ARKA PLAN YÜKLEME: dashboard'un kritik veri turunda etkileşim
-   * tabloları yok (routeTables). Sayaçlar gelene kadar iskelet gösterilir;
-   * böylece "yüklenmedi" ile "gerçek 0" birbirinden ayrılır. `ensureTables`
-   * tek-uçuşu sayesinde /yonetim/etkilesimler kapısı bu turu paylaşır —
-   * veri iki kez inmez. Hata durumunda "Tekrar dene" aynı yolu kullanır.
-   */
-  const engagementLoaded = () =>
-    !isSupabaseConfigured || getLoadedTables().includes(ENGAGEMENT_TABLES[0]);
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(() =>
-    engagementLoaded() ? "ready" : "loading",
-  );
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const hasDataRef = useRef(false);
 
   useEffect(() => {
-    if (engagementLoaded()) return;
+    const controller = new AbortController();
     let alive = true;
-    ensureTables(ENGAGEMENT_TABLES)
-      .then(() => {
-        if (!alive) return;
+    setRefreshError(null);
+    if (!hasDataRef.current) {
+      setLoadState("loading");
+      setLoadError(null);
+    }
+
+    const load = async (): Promise<{
+      summary: EngagementSummary;
+      top: EngagementCompanyAdminRow[];
+    }> => {
+      if (isSupabaseConfigured) {
+        const [nextSummary, page] = await Promise.all([
+          fetchEngagementSummary({ signal: controller.signal }),
+          fetchEngagementCompaniesPage(
+            { q: "", era: "all", sort: "profil", dir: "desc" },
+            1,
+            15,
+            { signal: controller.signal },
+          ),
+        ]);
+        return { summary: nextSummary, top: page.rows };
+      }
+      return Promise.resolve(localVisibility());
+    };
+
+    void load()
+      .then((result) => {
+        if (!alive || controller.signal.aborted) return;
+        setSummary(result.summary);
+        setTop(result.top);
         setReadAt(new Date());
+        hasDataRef.current = true;
         setLoadState("ready");
-        setTick((tick) => tick + 1);
+        setRefreshing(false);
       })
-      .catch(() => {
-        // Hata yalnız bu görünüme düşer: panel açılışı engellenmez.
-        if (alive) setLoadState("error");
+      .catch((err: unknown) => {
+        if (!alive || controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : "Etkileşim verileri okunamadı.";
+        if (hasDataRef.current) {
+          setRefreshError(message);
+        } else {
+          setLoadError(message);
+          setLoadState("error");
+        }
+        setRefreshing(false);
       });
+
     return () => {
       alive = false;
+      controller.abort();
     };
-  }, [loadAttempt]);
+  }, [tick]);
 
-  /*
-   * 0033 gözlem sayaçları (bot filtresi + rate-limit aşımı). Ayrı tur:
-   * sayaç tabloları yüklenmeden de denenebilir, hata paneli düşürmez
-   * (0033 henüz koşulmadıysa tablolar yok → boş döner).
-   */
-  useEffect(() => {
-    if (loadState !== "ready") return;
-    let alive = true;
-    fetchEngagementStats()
-      .then((value) => {
-        if (alive) setStats(value);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [loadState, loadAttempt, tick]);
-
-  /*
-   * "Yenile" SUNUCUDAN okur (repo.reloadEngagementTables): yalnız yeniden
-   * çizmek bayat veriyi gösterirdi. Demo modda repo isteği atlar, veri
-   * zaten yereldir.
-   */
-  const refresh = async () => {
+  const refresh = () => {
     if (refreshing) return;
     setRefreshing(true);
     setRefreshError(null);
-    try {
-      await reloadEngagementTables();
-      setReadAt(new Date());
-      setTick((tick) => tick + 1);
-    } catch (error) {
-      setRefreshError(
-        error instanceof Error ? error.message : "Sayaçlar yenilenemedi. Tekrar deneyin.",
-      );
-    } finally {
-      setRefreshing(false);
-    }
+    setTick((current) => current + 1);
   };
 
-  const counters = listEngagementCounters();
-  const companiesById = companyIndex();
-
-  const totals = emptyTotals();
-  const perCompany = new Map<string, { visits: number; total: number }>();
-  for (const counter of counters) {
-    totals[counter.kind] += counter.count;
-    let entry = perCompany.get(counter.companyId);
-    if (!entry) {
-      entry = { visits: 0, total: 0 };
-      perCompany.set(counter.companyId, entry);
-    }
-    entry.total += counter.count;
-    if (counter.kind === "profil") entry.visits += counter.count;
-  }
-
-  const top: TopRow[] = [];
-  for (const [companyId, entry] of perCompany) {
-    if (entry.visits <= 0) continue;
-    top.push({
-      id: companyId,
-      name: companiesById.get(companyId)?.name ?? "Firma kaydı yok",
-      visits: entry.visits,
-      total: entry.total,
-    });
-  }
-  top.sort((a, b) => b.visits - a.visits || b.total - a.total || a.name.localeCompare(b.name, "tr"));
-  const leaders = top.slice(0, 15);
-  const peak = leaders[0]?.visits ?? 0;
-
-  const visitTotal = totals.profil;
-  const interactionTotal = counters.reduce((sum, counter) => sum + counter.count, 0);
-  const lastUpdated = counters.reduce<string | null>(
-    (latest, counter) => (!latest || counter.updatedAt > latest ? counter.updatedAt : latest),
-    null,
-  );
+  const totals = summary ? engagementSummaryTotals(summary, "all") : zeroEngagementCounts();
+  const interactionTotal = ENGAGEMENT_KINDS.reduce((sum, kind) => sum + totals[kind], 0);
   const share = (value: number) =>
     interactionTotal > 0 ? Math.round((value / interactionTotal) * 100) : 0;
-
-  /*
-   * 0033 DÖNEM AYRIMI — iki dönem ASLA toplanmaz:
-   *   yeni   = filtered_count (0033 sonrası; yeni eşikler bundan sayılır),
-   *   eski   = count − filtered_count (0033 öncesi geçmiş, değişmez).
-   * 0033 henüz koşulmadıysa (kolon yok) sayaçlar tek dönemde gösterilir.
-   */
-  const hasFiltered = counters.some((counter) => counter.filteredCount !== undefined);
-  const newValue = (counter: EngagementCounter) =>
-    hasFiltered ? counter.filteredCount ?? 0 : counter.count;
-  const legacyValue = (counter: EngagementCounter) =>
-    hasFiltered ? Math.max(0, counter.count - (counter.filteredCount ?? 0)) : 0;
-  const sumWhere = (value: (counter: EngagementCounter) => number, only?: EngagementKind) =>
-    counters.reduce((sum, counter) => (only && counter.kind !== only ? sum : sum + value(counter)), 0);
-  const eraNew = { profil: sumWhere(newValue, "profil"), total: sumWhere(newValue) };
-  const eraOld = { profil: sumWhere(legacyValue, "profil"), total: sumWhere(legacyValue) };
-
-  /* 0033 gözlem satırı: bot dışlamaları + rate-limit aşımı (ham IP/UA yok). */
-  const botTotal = stats?.bots.reduce((sum, row) => sum + row.count, 0) ?? 0;
-  const botReasons = (stats?.bots ?? [])
-    .filter((row) => row.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .map((row) => `${BOT_REASON_LABELS[row.reason] ?? row.reason}: ${numberFormat.format(row.count)}`);
+  const peak = top.reduce((max, row) => Math.max(max, row.counts.profil), 0);
+  const lastUpdated = summary?.lastUpdated ?? null;
 
   return (
     <section className="dv dv--compact" aria-labelledby="dv-title">
@@ -224,10 +201,10 @@ export default function DigitalVisibility() {
           <button
             type="button"
             className={`dv__refresh${refreshing ? " dv__refresh--busy" : ""}`}
-            onClick={() => void refresh()}
+            onClick={refresh}
             disabled={refreshing || loadState === "loading"}
             aria-busy={refreshing || loadState === "loading"}
-            title="Sayaçları sunucudan yeniden oku"
+            title="Özet sayaçları sunucudan yeniden oku"
           >
             <RefreshCw size={13} strokeWidth={2.2} aria-hidden="true" />
             {refreshing ? "Yenileniyor…" : "Yenile"}
@@ -241,11 +218,11 @@ export default function DigitalVisibility() {
 
       {loadState === "error" ? (
         <p className="dv__refresh-error" role="status">
-          Etkileşim sayaçları yüklenemedi.{" "}
+          Etkileşim özeti yüklenemedi{loadError ? `: ${loadError}` : "."}{" "}
           <button
             type="button"
             className="btn btn--sm"
-            onClick={() => setLoadAttempt((n) => n + 1)}
+            onClick={() => setTick((current) => current + 1)}
           >
             Tekrar dene
           </button>
@@ -257,151 +234,108 @@ export default function DigitalVisibility() {
       ) : null}
 
       {loadState === "loading" ? (
-        /* A: sayaçlar gelene kadar iskelet — yüklenmemiş veri gerçek 0 sayılmaz. */
         <div className="dv__loading" role="status" aria-busy="true">
           <span className="sr-only">Etkileşim verileri yükleniyor</span>
           <span className="dv__loading-bar" style={{ width: "44%" }} />
           <span className="dv__loading-bar" style={{ width: "78%" }} />
           <span className="dv__loading-bar" style={{ width: "58%" }} />
         </div>
-      ) : (
+      ) : loadState === "ready" ? (
         <>
-      {/* Dört sayaç — tek satırda, sıfır veride de aynı yükseklik. */}
-      <div className="dv__strip">
-        <div className="dv__stat">
-          <span className="dv__stat-icon">
-            <Eye size={16} strokeWidth={1.9} aria-hidden="true" />
-          </span>
-          <span className="dv__stat-body">
-            <span className="dv__stat-label">Profil ziyareti</span>
-            <span className="dv__stat-value">{numberFormat.format(visitTotal)}</span>
-          </span>
-        </div>
+          <div className="dv__body">
+            <div className="dv__overview">
+              {/* Öne çıkan toplam etkileşim */}
+              <div className="dv__total">
+                <span className="dv__total-label">
+                  <MousePointerClick size={14} strokeWidth={2.1} aria-hidden="true" />
+                  Toplam etkileşim
+                </span>
+                <strong className="dv__total-value">
+                  {numberFormat.format(interactionTotal)}
+                </strong>
+                <span className="dv__total-note">Profil görüntülenmesi ve tüm tıklamalar</span>
+              </div>
 
-        <div className="dv__stat dv__stat--accent">
-          <span className="dv__stat-icon">
-            <MousePointerClick size={16} strokeWidth={1.9} aria-hidden="true" />
-          </span>
-          <span className="dv__stat-body">
-            <span className="dv__stat-label">Toplam etkileşim</span>
-            <span className="dv__stat-value">{numberFormat.format(interactionTotal)}</span>
-          </span>
-        </div>
-
-        <div className="dv__stat">
-          <span className="dv__stat-icon dv__stat-icon--phone">
-            <Phone size={15} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="dv__stat-body">
-            <span className="dv__stat-label">Telefon</span>
-            <span className="dv__stat-value">{numberFormat.format(totals.telefon)}</span>
-          </span>
-          <span
-            className="dv__stat-share"
-            aria-label={`Etkileşimlerin yüzde ${share(totals.telefon)}`}
-          >
-            %{share(totals.telefon)}
-          </span>
-        </div>
-
-        <div className="dv__stat">
-          <span className="dv__stat-icon dv__stat-icon--whatsapp">
-            <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="dv__stat-body">
-            <span className="dv__stat-label">WhatsApp</span>
-            <span className="dv__stat-value">{numberFormat.format(totals.whatsapp)}</span>
-          </span>
-          <span
-            className="dv__stat-share"
-            aria-label={`Etkileşimlerin yüzde ${share(totals.whatsapp)}`}
-          >
-            %{share(totals.whatsapp)}
-          </span>
-        </div>
-      </div>
-
-      {/* 0033 dönem ayrımı — iki dönem asla toplanmaz. */}
-      <div className="dv__eras">
-        {hasFiltered ? (
-          <>
-            <span>
-              <strong>Yeni dönem:</strong> {numberFormat.format(eraNew.profil)} profil ·{" "}
-              {numberFormat.format(eraNew.total)} etkileşim
-            </span>
-            <span>
-              <strong>Eski dönem (0033 öncesi):</strong> {numberFormat.format(eraOld.profil)}{" "}
-              profil · {numberFormat.format(eraOld.total)} etkileşim
-            </span>
-            <span className="dv__eras-note">
-              İki dönem toplanmaz; yeni eşikler yalnız yeni dönemden sayılır.
-            </span>
-          </>
-        ) : (
-          <span>Dönem ayrımı henüz uygulanmadı (0033); sayaçlar tek dönemde.</span>
-        )}
-      </div>
-
-      {leaders.length === 0 ? (
-        <p className="dv__zero">
-          Henüz ziyaret sayımı yok. Yayındaki firma profilleri görüntülendikçe burada listelenir.
-        </p>
-      ) : (
-        <div className="dv__top">
-          <h3 className="dv__top-title">
-            En çok ziyaret edilen
-            <span>İlk 15 firma</span>
-          </h3>
-          <ol className="dv__list">
-            {leaders.map((row, index) => {
-              const width = peak > 0 ? Math.max(6, Math.round((row.visits / peak) * 100)) : 0;
-              return (
-                <li key={row.id} className="dv__row">
-                  <span className="dv__rank">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="dv__row-body">
-                    <span className="dv__row-line">
-                      <Link className="dv__row-name" to="/yonetim/etkilesimler">
-                        {row.name}
-                      </Link>
-                      <span className="dv__row-count">
-                        {numberFormat.format(row.visits)}
-                        <em>ziyaret</em>
-                      </span>
+              {/* Altı izlenen metrik — tek şeritte, sıfır veride de aynı yükseklik */}
+              <div className="dv__strip">
+                {STAT_ITEMS.map(({ kind, label, icon: Icon, iconClass }) => (
+                  <div className="dv__stat" key={kind}>
+                    <span className={`dv__stat-icon ${iconClass ?? ""}`}>
+                      <Icon size={15} strokeWidth={2} aria-hidden="true" />
                     </span>
-                    <span className="dv__track" aria-hidden="true">
-                      <span className="dv__fill" style={{ width: `${width}%` }} />
+                    <span className="dv__stat-body">
+                      <span className="dv__stat-label">{label}</span>
+                      <span className="dv__stat-value">{numberFormat.format(totals[kind])}</span>
                     </span>
-                    <span className="dv__row-meta">
-                      {numberFormat.format(row.total)} etkileşim
-                      {index === 0 ? " · en yüksek" : ""}
+                    <span
+                      className="dv__stat-share"
+                      aria-label={`Etkileşimlerin yüzde ${share(totals[kind])}`}
+                    >
+                      %{share(totals[kind])}
                     </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      )}
+                  </div>
+                ))}
+              </div>
+            </div>
 
-      <details className="dv__more">
-        <summary>Sayaç ayrıntıları ve yöntem</summary>
-        <p>
-          Sayaçlar firma ve tür başına birikimli toplamdır; olay geçmişi tutulmadığı için günlük ya
-          da haftalık büyüme grafiği gösterilmez. "Son sayım" en yeni ziyaretin saatidir, sayfanın
-          açıldığı saat değildir; yeni ziyaret gelmedikçe değişmez.
-          {lastUpdated ? <> Son sayım: {formatDateTime(lastUpdated)}.</> : null} Bu görünüm{" "}
-          {timeFormat.format(readAt)} itibarıyla okundu.
-        </p>
-        <p>
-          Bot/filtresi: {numberFormat.format(botTotal)} istek dışlandı
-          {botReasons.length ? ` (${botReasons.join(" · ")})` : ""}. Yalnız sayı saklanır; ham IP
-          veya kullanıcı aracısı tutulmaz. Son 24 saatte limit aşımı:{" "}
-          {numberFormat.format(stats?.rateDrops24h ?? 0)} — normalde ~0'dır; sürekli büyüme gerçek
-          bir kullanıcının engellendiğini gösterir.
-        </p>
-      </details>
+            {top.length === 0 ? (
+              <p className="dv__zero">
+                Henüz ziyaret sayımı yok. Yayındaki firma profilleri görüntülendikçe burada
+                listelenir.
+              </p>
+            ) : (
+              <div className="dv__top">
+                <h3 className="dv__top-title">
+                  En çok ziyaret edilen
+                  <span>İlk 15 firma</span>
+                </h3>
+                <ol className="dv__list">
+                  {top.map((row, index) => {
+                    const visits = row.counts.profil;
+                    const width =
+                      peak > 0 ? Math.max(6, Math.round((visits / peak) * 100)) : 0;
+                    return (
+                      <li key={row.companyId} className="dv__row">
+                        <span className="dv__rank">{String(index + 1).padStart(2, "0")}</span>
+                        <span className="dv__row-body">
+                          <span className="dv__row-line">
+                            <Link className="dv__row-name" to="/yonetim/etkilesimler">
+                              {row.name}
+                            </Link>
+                            <span className="dv__row-count">
+                              {numberFormat.format(visits)}
+                              <em>ziyaret</em>
+                            </span>
+                          </span>
+                          <span className="dv__track" aria-hidden="true">
+                            <span className="dv__fill" style={{ width: `${width}%` }} />
+                          </span>
+                          <span className="dv__row-meta">
+                            {numberFormat.format(row.total)} etkileşim
+                            {index === 0 ? " · en yüksek" : ""}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+          </div>
+
+          <details className="dv__more">
+            <summary>Sayaç ayrıntıları ve yöntem</summary>
+            <p>
+              Sayaçlar firma ve tür başına birikimli toplamdır; olay geçmişi tutulmadığı için
+              günlük ya da haftalık büyüme grafiği gösterilmez. &quot;Son sayım&quot; en yeni
+              ziyaretin saatidir, sayfanın açıldığı saat değildir; yeni ziyaret gelmedikçe
+              değişmez.
+              {lastUpdated ? <> Son sayım: {formatDateTime(lastUpdated)}.</> : null} Bu görünüm{" "}
+              {timeFormat.format(readAt)} itibarıyla okundu.
+            </p>
+          </details>
         </>
-      )}
+      ) : null}
     </section>
   );
 }

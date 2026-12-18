@@ -244,6 +244,33 @@ export async function fetchSeoData(opts: FetchSeoDataOptions): Promise<SeoSupaba
 }
 
 /**
+ * Tarih → sitemap lastmod (YYYY-MM-DD, UTC). Geçersiz/tanımsız tarih →
+ * undefined (lastmod yazılmaz — uydurma tarih yanıltıcı olur).
+ */
+function dayOf(iso: string): string | undefined {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : undefined;
+}
+
+/**
+ * Bir firma kümesinin en yeni güncelleme günü — liste sayfası (kategori /
+ * şehir / ilçe / firmalar) lastmod'u üyesi firmaların gerçek değişikliğinden
+ * gelir; üye yoksa undefined.
+ */
+function latestDay(firms: ReadonlyArray<Pick<Company, "updatedAt">>): string | undefined {
+  let best = -Infinity;
+  let bestIso = "";
+  for (const firm of firms) {
+    const t = Date.parse(firm.updatedAt);
+    if (Number.isFinite(t) && t > best) {
+      best = t;
+      bestIso = firm.updatedAt;
+    }
+  }
+  return bestIso ? dayOf(bestIso) : undefined;
+}
+
+/**
  * Gerçek veriden sitemap/prerender rotalarını üretir — TEK KAYNAK:
  * sitemap XML'i ve dist/<route>/index.html bu listeden üretilir (4B-3).
  * İlçe slug'ları Faz 3A kuralı ile tek slugify kaynağından gelir.
@@ -252,29 +279,31 @@ export function buildSitemapPages(
   siteUrl: string,
   data: SeoSupabaseData,
 ): Array<{ route: string; seo: PageSeo }> {
+  // Yayın firmaları tek kez süzülür: sayı, lastmod ve statik gövde
+  // bağlantıları AYNI kümelerden türetilir (üç ayrı filtre asla ayrışmaz).
+  const published = data.companies.filter((c) => c.published);
+  const newest = latestDay(published);
   const pages: Array<{ route: string; seo: PageSeo }> = [
-    { route: "/", seo: buildHomeSeo(siteUrl) },
+    { route: "/", seo: { ...buildHomeSeo(siteUrl), lastmod: newest } },
     {
       route: "/firmalar",
-      seo: buildListPageSeo(
-        siteUrl,
-        { kind: "firmalar" },
-        data.companies.filter((c) => c.published).length,
-      ),
+      seo: {
+        ...buildListPageSeo(siteUrl, { kind: "firmalar" }, published.length, published),
+        lastmod: newest,
+      },
     },
   ];
 
   for (const path of ["/iletisim", "/fiyatlar", "/hakkimizda", "/kvkk", "/kullanim-kosullari"]) {
     const seo = buildStaticPageSeo(path, siteUrl);
     if (!seo) throw new Error(`[seo] statik sayfa SEO üreticisi yok: ${path}`);
+    // Statik sayfaların gerçek içerik değişiklik verisi yok → lastmod YOK.
     pages.push({ route: path, seo });
   }
 
   for (const category of data.categories) {
     // Faz 2B: açıklama sayısı yalnız YAYINLI firmalardan (Faz 1 kuralı ile aynı).
-    const firmCount = data.companies.filter(
-      (c) => c.published && c.categoryId === category.id,
-    ).length;
+    const members = published.filter((c) => c.categoryId === category.id);
     const seo = buildListPageSeo(
       siteUrl,
       {
@@ -282,7 +311,8 @@ export function buildSitemapPages(
         name: category.name,
         slug: category.slug,
       },
-      firmCount,
+      members.length,
+      members,
     );
     // Faz 1: yayın firması olmayan kategori noindex — ama rota listede KALIR
     // (prerender dosyası üretilir, sayfa site içinden erişilebilir). Sitemap
@@ -290,43 +320,46 @@ export function buildSitemapPages(
     pages.push({
       route: `/kategori/${category.slug}`,
       seo: categoryHasPublishedFirms(data.companies, category.id)
-        ? seo
+        ? { ...seo, lastmod: latestDay(members) }
         : { ...seo, noindex: true },
     });
   }
 
   for (const city of data.cities) {
-    const cityCount = data.companies.filter(
-      (c) => c.published && c.cityId === city.id,
-    ).length;
+    const members = published.filter((c) => c.cityId === city.id);
     pages.push({
       route: `/sehir/${city.slug}`,
-      seo: buildListPageSeo(
-        siteUrl,
-        { kind: "sehir", name: city.name, slug: city.slug },
-        cityCount,
-      ),
+      seo: {
+        ...buildListPageSeo(
+          siteUrl,
+          { kind: "sehir", name: city.name, slug: city.slug },
+          members.length,
+          members,
+        ),
+        lastmod: latestDay(members),
+      },
     });
     for (const district of data.districts.filter((d) => d.city_id === city.id)) {
       // İlçe eşleşmesi runtime listCompanies ile aynı kural (küçük harf duyarlı).
-      const districtCount = data.companies.filter(
-        (c) =>
-          c.published &&
-          c.cityId === city.id &&
-          c.district.toLocaleLowerCase("tr") === district.district.toLocaleLowerCase("tr"),
-      ).length;
+      const districtMembers = members.filter(
+        (c) => c.district.toLocaleLowerCase("tr") === district.district.toLocaleLowerCase("tr"),
+      );
       pages.push({
         route: `/sehir/${city.slug}/${slugify(district.district)}`,
-        seo: buildListPageSeo(
-          siteUrl,
-          {
-            kind: "ilce",
-            cityName: city.name,
-            citySlug: city.slug,
-            districtName: district.district,
-          },
-          districtCount,
-        ),
+        seo: {
+          ...buildListPageSeo(
+            siteUrl,
+            {
+              kind: "ilce",
+              cityName: city.name,
+              citySlug: city.slug,
+              districtName: district.district,
+            },
+            districtMembers.length,
+            districtMembers,
+          ),
+          lastmod: latestDay(districtMembers),
+        },
       });
     }
   }
@@ -338,11 +371,14 @@ export function buildSitemapPages(
     const city = data.cities.find((c) => c.id === company.cityId);
     pages.push({
       route: `/firma/${company.slug}`,
-      seo: buildFirmDetailSeo(siteUrl, {
-        company,
-        category: category ? { name: category.name, slug: category.slug } : undefined,
-        city: city ? { name: city.name, slug: city.slug } : undefined,
-      }),
+      seo: {
+        ...buildFirmDetailSeo(siteUrl, {
+          company,
+          category: category ? { name: category.name, slug: category.slug } : undefined,
+          city: city ? { name: city.name, slug: city.slug } : undefined,
+        }),
+        lastmod: dayOf(company.updatedAt),
+      },
     });
   }
 
@@ -365,9 +401,15 @@ export function renderSitemapXml(
     [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      ...indexablePages(pages).map(({ route }) =>
+      ...indexablePages(pages).map(({ route, seo }) =>
         // route dosya yolu olarak slashless kalır; yalnız URL metni seoPath'e girer.
-        ["  <url>", `    <loc>${siteUrl}${seoPath(route)}</loc>`, "  </url>"].join("\n"),
+        // lastmod yalnız gerçek değişim sinyalinden varsa yazılır (uydurma yok).
+        [
+          "  <url>",
+          `    <loc>${siteUrl}${seoPath(route)}</loc>`,
+          ...(seo.lastmod ? [`    <lastmod>${seo.lastmod}</lastmod>`] : []),
+          "  </url>",
+        ].join("\n"),
       ),
       "</urlset>",
     ].join("\n") + "\n"

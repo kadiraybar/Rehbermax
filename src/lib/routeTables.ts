@@ -113,7 +113,9 @@ const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
     pattern: "/yonetim/raporlar",
     tables: ["sales", "payments", "commissions", "commission_payouts", ...SUMMARY_COMPANIES],
   },
-  { pattern: "/yonetim/etkilesimler", tables: [...ENGAGE, ...SUMMARY_COMPANIES] },
+  // Etkileşim sayfası özeti ve firma bazlı listeyi sunucu RPC'sinden
+  // (0034) sayfalı okur; tam sayaç tablosu rota kapısında BEKLENMEZ.
+  { pattern: "/yonetim/etkilesimler", tables: [] },
   // Ayarlar sayfası sayaç/bildirim/firma özetlerini rota kapısında BEKLEMEZ:
   // diğer ayarlar hemen açılır; sayaç bölümü görünüme girince kendi sunucu
   // taraflı sayfalı sorgularıyla (50/100 firma) ayrı chunk'ta yüklenir.
@@ -128,6 +130,8 @@ const RULES: ReadonlyArray<{ pattern: string; tables: readonly string[] }> = [
   },
   { pattern: "/temsilci/satislarim", tables: [...PIPELINE, "teams", ...SUMMARY_COMPANIES] },
   { pattern: "/temsilci/ekipler", tables: [...TEAM] },
+  // Dijital Görünürlük yalnız sunucu özet RPC'sini okur (genel toplamlar).
+  { pattern: "/temsilci/dijital-gorunurluk", tables: [] },
   // duplicate.ts yerel firma taraması
   { pattern: "/temsilci/yeni", tables: [...FULL_COMPANIES] },
   { pattern: "/temsilci/taslak/:id", tables: [...FULL_COMPANIES] },

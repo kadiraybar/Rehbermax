@@ -34,6 +34,7 @@ import {
   listPayments,
   listReps,
   listSales,
+  listTeams,
   rejectPendingPayment,
   setCompanyPublished,
   verifyPayment,
@@ -59,6 +60,8 @@ import "./dashboard.css";
  * confirmSale / confirmRenewal / createPendingPayment / cancelSale /
  * setCompanyPublished); sınıflandırma lib/saleState.ts'ten gelir.
  */
+
+const numberFormat = new Intl.NumberFormat("tr-TR");
 
 function daysSince(iso?: string): number | undefined {
   if (!iso) return undefined;
@@ -167,6 +170,7 @@ export default function AdminDashboard() {
   const sales = listSales(actor);
   const payments = listPayments(actor);
   const reps = listReps(actor);
+  const teams = listTeams(actor);
   const repsById = new Map(reps.map((rep) => [rep.id, rep]));
   /**
    * Yönetici incelemesi bekleyen adaylar: temsilcinin «anlaşma bildir» dediği,
@@ -262,20 +266,18 @@ export default function AdminDashboard() {
     (a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name, "tr"),
   );
 
-  const confirmedTotal = sales
-    .filter((sale) => sale.status === "odendi")
-    .reduce((sum, sale) => sum + sale.amount, 0);
-  const waitingTotal = sales
-    .filter((sale) => sale.status === "potansiyel")
-    .reduce((sum, sale) => sum + sale.amount, 0);
+  const confirmedSales = sales.filter((sale) => sale.status === "odendi");
+  const confirmedTotal = confirmedSales.reduce((sum, sale) => sum + sale.amount, 0);
+  const waitingSales = sales.filter((sale) => sale.status === "potansiyel");
+  const waitingTotal = waitingSales.reduce((sum, sale) => sum + sale.amount, 0);
 
+  const pendingPayments =
+    buckets.eft.length + buckets.confirm.length + buckets.none.length + buckets.card.length;
   const queueTotal =
-    pendingLeads.length +
-    buckets.eft.length +
-    buckets.confirm.length +
-    buckets.none.length +
-    readyCompanies.length +
-    buckets.card.length;
+    pendingLeads.length + pendingPayments + readyCompanies.length;
+  const totalCompanies = companiesById.size;
+  const unpublishedCount = Math.max(0, totalCompanies - publishedCount);
+  const activeReps = reps.filter((rep) => rep.status === "aktif").length;
 
   // --- Türkçe tarih ---
   const dateLong = new Intl.DateTimeFormat("tr-TR", {
@@ -285,12 +287,64 @@ export default function AdminDashboard() {
     year: "numeric",
   }).format(new Date());
 
-  const summary: Array<{ label: string; value: string; icon: LucideIcon; alert?: boolean }> = [
-    { label: "Toplam firma", value: String(companiesById.size), icon: Building2 },
-    { label: "Yayında firma", value: String(publishedCount), icon: BadgeCheck },
-    { label: "Personel", value: String(reps.length), icon: Users },
-    { label: "Tahsil edilen", value: formatTRY(confirmedTotal), icon: Banknote },
-    { label: "Bekleyen tutar", value: formatTRY(waitingTotal), icon: Clock3 },
+  const queueHint =
+    [
+      pendingPayments > 0 ? `${pendingPayments} ödeme` : "",
+      pendingLeads.length > 0 ? `${pendingLeads.length} aday` : "",
+      readyCompanies.length > 0 ? `${readyCompanies.length} yayın` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Tüm işler tamam";
+
+  const summary: Array<{
+    label: string;
+    value: string;
+    icon: LucideIcon;
+    hint: string;
+    feature?: boolean;
+    alert?: boolean;
+  }> = [
+    {
+      label: "Tahsil edilen",
+      value: formatTRY(confirmedTotal),
+      icon: Banknote,
+      hint: `${numberFormat.format(confirmedSales.length)} kesinleşen satış`,
+      feature: true,
+    },
+    {
+      label: "Bekleyen işlem",
+      value: numberFormat.format(queueTotal),
+      icon: ListChecks,
+      hint: queueHint,
+      alert: queueTotal > 0,
+    },
+    {
+      label: "Toplam firma",
+      value: numberFormat.format(totalCompanies),
+      icon: Building2,
+      hint: `${numberFormat.format(publishedCount)} yayında · ${numberFormat.format(unpublishedCount)} yayın dışı`,
+    },
+    {
+      label: "Yayında firma",
+      value: numberFormat.format(publishedCount),
+      icon: BadgeCheck,
+      hint:
+        totalCompanies > 0
+          ? `Tüm firmaların %${Math.round((publishedCount / totalCompanies) * 100)}'i`
+          : "Henüz firma yok",
+    },
+    {
+      label: "Bekleyen tutar",
+      value: formatTRY(waitingTotal),
+      icon: Clock3,
+      hint: `${numberFormat.format(waitingSales.length)} potansiyel satış`,
+    },
+    {
+      label: "Personel ve ekip",
+      value: numberFormat.format(reps.length),
+      icon: Users,
+      hint: `${numberFormat.format(activeReps)} aktif · ${numberFormat.format(teams.length)} ekip`,
+    },
   ];
 
   return (
@@ -328,18 +382,19 @@ export default function AdminDashboard() {
           İş özeti
         </h2>
         <div className="dq-kpis__grid">
-          {summary.map(({ label, value, icon: Icon, alert }, index) => (
-            <article key={label} className={`dq-kpi ${alert ? "dq-kpi--alert" : ""}`}>
-              <span className="dq-kpi__index" aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
+          {summary.map(({ label, value, icon: Icon, hint, feature, alert }) => (
+            <article
+              key={label}
+              className={`dq-kpi${feature ? " dq-kpi--feature" : ""}${alert ? " dq-kpi--alert" : ""}`}
+            >
               <div className="dq-kpi__top">
                 <span className="dq-kpi__icon">
-                  <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
                 </span>
                 <span className="dq-kpi__label">{label}</span>
               </div>
               <span className="dq-kpi__value">{value}</span>
+              <span className="dq-kpi__hint">{hint}</span>
             </article>
           ))}
         </div>

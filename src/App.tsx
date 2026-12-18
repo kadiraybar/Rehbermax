@@ -87,6 +87,7 @@ const RepDraftEdit = lazy(() => import("./rep/DraftEdit"));
 const RepPayment = lazy(() => import("./rep/Payment"));
 const RepMySales = lazy(() => import("./rep/MySales"));
 const RepTeams = lazy(() => import("./rep/Teams"));
+const RepDigitalVisibility = lazy(() => import("./rep/DigitalVisibility"));
 
 /**
  * Ana sayfa yalnız marka kimliğine göre iki görünümden birini çizer.
@@ -271,6 +272,7 @@ export default function App() {
                 <Route path="taslak/:id" element={<RepDraftEdit />} />
                 <Route path="taslak/:id/odeme" element={<RepPayment />} />
                 <Route path="satislarim" element={<RepMySales />} />
+                <Route path="dijital-gorunurluk" element={<RepDigitalVisibility />} />
                 <Route path="ekipler" element={<RepTeams />} />
                 {/* Eski bağlantılar korunur: yer imleri kırılmaz */}
                 <Route path="firmalar" element={<Navigate to="/temsilci/taslaklar" replace />} />

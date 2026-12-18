@@ -1,13 +1,36 @@
 /* =========================================================
-   GİRİŞ EKRANI (/giris) — yalnızca bu sayfaya özel
+   GİRİŞ EKRANI (/giris) — Rehbermax marka paleti
    Kapsam: .lg-* sınıfları. Site geneli stilleri etkilemez.
+   Renkler Rehbermax "Dijital Link" sisteminden gelir:
+   sıcak kâğıt zemin, mürekkep yazı, kireç vurgu, zeytin metin.
    ========================================================= */
 
 .lg-page {
+  --lg-bg: #f2f2f0;
+  --lg-surface: #ffffff;
+  --lg-surface-2: #f7f7f4;
+  --lg-ink: #22221f;
+  --lg-ink-2: #5c5c55;
+  --lg-muted: #74746b;
+  --lg-line: #dadad4;
+  --lg-line-strong: #c7c7be;
+  --lg-lime: #c0e018;
+  --lg-lime-bright: #d8f831;
+  --lg-lime-ink: #22260b;
+  --lg-olive: #4c5e00;
+  --lg-ring: rgba(96, 118, 0, 0.3);
+  --lg-font: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background:
+    radial-gradient(880px 420px at 88% -12%, rgba(216, 248, 49, 0.2), transparent 62%),
+    var(--lg-bg);
+  color: var(--lg-ink);
+  font-family: var(--lg-font);
+  -webkit-font-smoothing: antialiased;
 }
 
 .lg-page--center {
@@ -18,7 +41,7 @@
 
 .lg-redirect {
   font-size: 0.9rem;
-  color: var(--text-2);
+  color: var(--lg-ink-2);
 }
 
 /* ---------- Üst şerit ---------- */
@@ -37,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: var(--text);
+  color: var(--lg-ink);
 }
 
 .lg-brandmark:hover {
@@ -50,8 +73,8 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--primary);
-  color: #fff;
+  background: var(--lg-lime);
+  color: var(--lg-lime-ink);
 }
 
 .lg-brandmark__logo {
@@ -63,11 +86,11 @@
 .lg-top__back {
   font-size: 0.84rem;
   font-weight: 600;
-  color: var(--text-2);
+  color: var(--lg-ink-2);
 }
 
 .lg-top__back:hover {
-  color: var(--primary);
+  color: var(--lg-olive);
   text-decoration: none;
 }
 
@@ -88,7 +111,7 @@
   align-items: stretch;
 }
 
-/* ---------- Sol panel: marka anlatısı ---------- */
+/* ---------- Sol panel: marka anlatısı (mürekkep yüzey + kireç vurgu) ---------- */
 .lg-brand {
   position: relative;
   overflow: hidden;
@@ -99,7 +122,11 @@
   padding: 52px 44px 44px;
   min-height: 616px;
   border-radius: 24px;
-  background: var(--primary-soft);
+  background:
+    radial-gradient(420px 300px at 92% 8%, rgba(216, 248, 49, 0.2), transparent 66%),
+    #22221f;
+  color: #f2f2f0;
+  box-shadow: 0 28px 60px -42px rgba(34, 34, 31, 0.8);
 }
 
 .lg-eyebrow {
@@ -109,34 +136,42 @@
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--primary-700);
+  color: var(--lg-olive);
 }
 
 .lg-eyebrow__dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--lg-lime);
+}
+
+.lg-brand .lg-eyebrow {
+  color: var(--lg-lime-bright);
+}
+
+.lg-brand .lg-eyebrow__dot {
+  background: var(--lg-lime-bright);
 }
 
 .lg-brand__title {
   margin: 16px 0 12px;
   font-size: clamp(1.65rem, 2vw, 1.85rem);
-  line-height: 1.22;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--text);
+  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: #f2f2f0;
 }
 
 .lg-brand__accent {
-  color: var(--primary);
+  color: var(--lg-lime-bright);
 }
 
 .lg-brand__lead {
   max-width: 34ch;
   font-size: 0.92rem;
   line-height: 1.6;
-  color: #46566b;
+  color: rgba(242, 242, 240, 0.72);
 }
 
 .lg-features {
@@ -160,15 +195,16 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--surface);
-  color: var(--primary);
+  background: rgba(216, 248, 49, 0.12);
+  border: 1px solid rgba(216, 248, 49, 0.18);
+  color: var(--lg-lime-bright);
 }
 
 .lg-features strong {
   display: block;
   font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--text);
+  font-weight: 650;
+  color: #f2f2f0;
   margin-bottom: 2px;
 }
 
@@ -176,18 +212,20 @@
   display: block;
   font-size: 0.81rem;
   line-height: 1.5;
-  color: #54657b;
+  color: rgba(242, 242, 240, 0.66);
 }
 
 /* ---------- Sağ panel: form ---------- */
 .lg-panel {
   display: flex;
   align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-line);
   border-radius: 24px;
   padding: 52px 44px;
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 1px 2px rgba(34, 34, 31, 0.04),
+    0 24px 54px -42px rgba(34, 34, 31, 0.48);
 }
 
 .lg-panel__inner {
@@ -199,15 +237,15 @@
 .lg-title {
   margin: 14px 0 6px;
   font-size: clamp(1.35rem, 1.9vw, 1.55rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--text);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--lg-ink);
 }
 
 .lg-sub {
   margin-bottom: 22px;
   font-size: 0.9rem;
-  color: var(--text-2);
+  color: var(--lg-ink-2);
 }
 
 .lg-demo {
@@ -234,8 +272,8 @@
 
 .lg-label {
   font-size: 0.82rem;
-  font-weight: 700;
-  color: #334155;
+  font-weight: 650;
+  color: var(--lg-ink);
 }
 
 .lg-input {
@@ -243,28 +281,28 @@
   height: 46px;
   min-width: 0;
   padding: 0 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--lg-line);
   border-radius: 10px;
-  background: #f7f9fd;
-  color: var(--text);
+  background: var(--lg-surface-2);
+  color: var(--lg-ink);
   font: inherit;
   font-size: 0.93rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .lg-input::placeholder {
-  color: #9aa6b6;
+  color: #9a9a92;
 }
 
 .lg-input:hover {
-  border-color: var(--border-strong);
+  border-color: var(--lg-line-strong);
 }
 
 .lg-input:focus {
   outline: none;
-  background: var(--surface);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--ring);
+  background: var(--lg-surface);
+  border-color: var(--lg-olive);
+  box-shadow: 0 0 0 3px var(--lg-ring);
 }
 
 .lg-password {
@@ -287,18 +325,18 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #64748b;
+  color: var(--lg-muted);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .lg-eye:hover {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--lg-lime-soft);
+  color: var(--lg-olive);
 }
 
 .lg-eye:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--lg-olive);
   outline-offset: 1px;
 }
 
@@ -312,19 +350,23 @@
   gap: 8px;
   border: 0;
   border-radius: 10px;
-  background: var(--primary);
-  color: #fff;
+  background: var(--lg-lime);
+  color: var(--lg-lime-ink);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 24px -12px rgba(37, 99, 235, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 24px -14px rgba(96, 118, 0, 0.62);
   transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .lg-submit:hover:not(:disabled) {
-  background: var(--primary-700);
-  box-shadow: 0 12px 26px -12px rgba(29, 78, 216, 0.8);
+  background: var(--lg-lime-bright);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 12px 26px -14px rgba(96, 118, 0, 0.7);
 }
 
 .lg-submit:active:not(:disabled) {
@@ -332,12 +374,12 @@
 }
 
 .lg-submit:focus-visible {
-  outline: 3px solid var(--ring);
+  outline: 3px solid var(--lg-ring);
   outline-offset: 2px;
 }
 
 .lg-submit:disabled {
-  opacity: 0.7;
+  opacity: 0.68;
   cursor: progress;
 }
 
@@ -347,13 +389,13 @@
   margin: -6px 0;
   font-size: 0.8rem;
   text-align: right;
-  color: #64748b;
+  color: var(--lg-muted);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .lg-forgot:hover {
-  color: var(--primary);
+  color: var(--lg-olive);
 }
 
 /* Şifre yenileme ekranlarında birincil eylem <Link> olarak kullanılır. */
@@ -368,7 +410,7 @@ a.lg-submit {
   gap: 12px;
   margin: 22px 0 14px;
   font-size: 0.78rem;
-  color: #7b8794;
+  color: var(--lg-muted);
 }
 
 .lg-divider::before,
@@ -376,7 +418,7 @@ a.lg-submit {
   content: "";
   flex: 1;
   height: 1px;
-  background: var(--border);
+  background: var(--lg-line);
 }
 
 .lg-secondary {
@@ -384,29 +426,29 @@ a.lg-submit {
   align-items: center;
   justify-content: center;
   height: 44px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--lg-line-strong);
   border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--lg-surface);
+  color: var(--lg-ink);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .lg-secondary:hover {
-  background: var(--surface-2);
-  border-color: #b9c6da;
+  background: var(--lg-surface-2);
+  border-color: #b7b7ad;
   text-decoration: none;
 }
 
 .lg-secondary:focus-visible {
-  outline: 3px solid var(--ring);
+  outline: 3px solid var(--lg-ring);
   outline-offset: 2px;
 }
 
 .lg-hint {
   margin-top: 10px;
   font-size: 0.76rem;
-  color: #8492a6;
+  color: var(--lg-muted);
   text-align: center;
 }
 
@@ -418,34 +460,34 @@ a.lg-submit {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 0.78rem;
-  color: var(--text-2);
+  color: var(--lg-ink-2);
 }
 
 .lg-trust svg {
-  color: var(--success);
+  color: var(--lg-olive);
   flex-shrink: 0;
 }
 
 .lg-trust span {
-  color: #b3becd;
+  color: #b5b5ac;
 }
 
 .lg-legal {
   margin-top: 8px;
   font-size: 0.74rem;
   line-height: 1.55;
-  color: #8a97a8;
+  color: var(--lg-muted);
   text-align: center;
 }
 
 .lg-legal a {
-  color: #64748b;
+  color: var(--lg-ink-2);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .lg-legal a:hover {
-  color: var(--primary);
+  color: var(--lg-olive);
 }
 
 /* ---------- Alt şerit ---------- */
@@ -457,7 +499,7 @@ a.lg-submit {
   gap: 8px;
   padding: 0 24px 26px;
   font-size: 0.76rem;
-  color: #93a0b0;
+  color: var(--lg-muted);
 }
 
 /* ---------- Duyarlı ---------- */

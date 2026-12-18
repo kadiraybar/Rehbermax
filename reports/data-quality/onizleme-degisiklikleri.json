@@ -1,0 +1,164 @@
+[
+  {
+    "company_id": "16d58c0d-a688-4b4e-b5dd-8d2f956d0066",
+    "company_name": "Ziraat Bankası Termal Şubesi",
+    "company_slug": "ziraat-bankasi-termal-subesi",
+    "city": "Yalova",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "district",
+    "current": "Çınarcık",
+    "proposed": "Termal",
+    "reason": "Adres sonu \"Termal\" diyor; kayıtlı ilçe \"Çınarcık\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 22,
+    "rollback": {
+      "field": "district",
+      "value": "Çınarcık"
+    }
+  },
+  {
+    "company_id": "eef8d6a4-b25e-4848-be6c-f750fb1ef43a",
+    "company_name": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole",
+    "company_slug": "esce-grup-giyotin-cam-otomatik-kapi-pergole",
+    "city": "Afyonkarahisar",
+    "category": "PVC, Cam ve Alüminyum Sistemleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Esce Grup - Giyotin Cam & Otomatik Kapı & Pergole, Afyonkarahisar Merkez'de Ali İhsan Paşa Mahallesi'nde bir pvc, cam ve alüminyum sistem işletmesi olarak hizmet veriyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 11,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "b703cb04-460b-488c-a8e7-8c27ee72829f",
+    "company_name": "Akbank-erdemli Şubesi",
+    "company_slug": "akbank-erdemli-subesi",
+    "city": "Mersin",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "description",
+    "current": "",
+    "proposed": "Bir bankalar ve banka şube işletmesi olan Akbank-erdemli Şubesi, Mersin Erdemli'nin Merkez Mahallesi'nde bulunuyor.",
+    "reason": "Yalnız mevcut ad, kategori, il/ilçe, mahalle ve doğrulanmış hizmetlerden üretildi; saat/telefon/uydurma bilgi yok.",
+    "verification": "önizleme",
+    "source": "ilk_50",
+    "profile_views": 9,
+    "rollback": {
+      "field": "description",
+      "value": ""
+    }
+  },
+  {
+    "company_id": "19a1a118-5d9c-44d7-9208-9a2858401c85",
+    "company_name": "1. Noter",
+    "company_slug": "1-noter-5",
+    "city": "Tunceli",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "district",
+    "current": "Mazgirt",
+    "proposed": "Merkez",
+    "reason": "Adres sonu \"Merkez\" diyor; kayıtlı ilçe \"Mazgirt\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "district",
+      "value": "Mazgirt"
+    }
+  },
+  {
+    "company_id": "d3563b98-2f0e-473b-a218-96db488634bb",
+    "company_name": "Akbank Hatay/İzmir Şubesi",
+    "company_slug": "akbank-hatayizmir-subesi",
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "district",
+    "current": "Karabağlar",
+    "proposed": "Konak",
+    "reason": "Adres sonu \"Konak\" diyor; kayıtlı ilçe \"Karabağlar\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 8,
+    "rollback": {
+      "field": "district",
+      "value": "Karabağlar"
+    }
+  },
+  {
+    "company_id": "bbff7ea5-9f2c-4833-a4a8-d73007564567",
+    "company_name": "Adana 15. Noterliği Cennet ERYILMAZ",
+    "company_slug": "adana-15-noterligi-cennet-eryilmaz",
+    "city": "Adana",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "district",
+    "current": "Çukurova",
+    "proposed": "Yüreğir",
+    "reason": "Adres sonu \"Yüreğir\" diyor; kayıtlı ilçe \"Çukurova\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "district",
+      "value": "Çukurova"
+    }
+  },
+  {
+    "company_id": "61dd971c-1795-4755-b898-df85f5079e57",
+    "company_name": "Akbank Mavişehir Şubesi",
+    "company_slug": "akbank-mavisehir-subesi",
+    "city": "İzmir",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "district",
+    "current": "Çiğli",
+    "proposed": "Karşıyaka",
+    "reason": "Adres sonu \"Karşıyaka\" diyor; kayıtlı ilçe \"Çiğli\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "district",
+      "value": "Çiğli"
+    }
+  },
+  {
+    "company_id": "9ec77a69-6ee5-4af3-b8e1-ea567febd184",
+    "company_name": "Siirt 2 Noterliği",
+    "company_slug": "siirt-2-noterligi",
+    "city": "Siirt",
+    "category": "Noter ve Resmî İşlem Destek Hizmetleri",
+    "field": "district",
+    "current": "Tillo",
+    "proposed": "Merkez",
+    "reason": "Adres sonu \"Merkez\" diyor; kayıtlı ilçe \"Tillo\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "ilk_50",
+    "profile_views": 7,
+    "rollback": {
+      "field": "district",
+      "value": "Tillo"
+    }
+  },
+  {
+    "company_id": "1efd920c-cce2-47fe-a23f-7ceb0f53c293",
+    "company_name": "Halkbank Ankara Ovacık Şubesi",
+    "company_slug": "halkbank-ankara-ovacik-subesi",
+    "city": "Ankara",
+    "category": "Bankalar ve banka şubeleri",
+    "field": "district",
+    "current": "Akyurt",
+    "proposed": "Keçiören",
+    "reason": "Adres sonu \"Keçiören\" diyor; kayıtlı ilçe \"Akyurt\".",
+    "verification": "adres_kaynakli_manuel_doğrulama",
+    "source": "yüksek_gösterim_8",
+    "profile_views": 3,
+    "rollback": {
+      "field": "district",
+      "value": "Akyurt"
+    }
+  }
+]

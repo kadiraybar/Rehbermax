@@ -66,7 +66,6 @@ describe("routeTables", () => {
       "/yonetim/odemeler",
       "/yonetim/uyelikler",
       "/yonetim/raporlar",
-      "/yonetim/etkilesimler",
       "/yonetim/firma-akisi",
       "/temsilci",
       "/temsilci/satislarim",
@@ -131,14 +130,29 @@ describe("routeTables", () => {
     expect(tables).not.toContain("company_engagement_notifications");
   });
 
-  it("etkileşim tabloları kendi rotalarında tam yüklenmeye devam eder", () => {
-    for (const path of ["/yonetim/etkilesimler", "/yonetim/firmalar"]) {
-      expect(routeTables(path), path).toContain("company_engagement_counters");
-      expect(routeTables(path), path).toContain("company_engagement_notifications");
-    }
+  it("etkileşim sayfası rota kapısında sayaç/firma tablosu beklemez (0034 RPC)", () => {
+    const tables = routeTables("/yonetim/etkilesimler");
+    expect(tables).toEqual(expect.arrayContaining(CORE));
+    expect(tables).not.toContain("company_engagement_counters");
+    expect(tables).not.toContain("company_engagement_notifications");
+    expect(tables).not.toContain(COMPANY_SUMMARY_TABLE);
+    expect(tables).not.toContain("companies");
+  });
+
+  it("firma silme etkisi için sayaç tabloları yalnız /yonetim/firmalar'da yüklenir", () => {
+    expect(routeTables("/yonetim/firmalar")).toContain("company_engagement_counters");
+    expect(routeTables("/yonetim/firmalar")).toContain("company_engagement_notifications");
     // Dashboard dışı diğer rotalar da etkileşim istemez (davranış değişmedi).
     expect(routeTables("/yonetim/satislar")).not.toContain("company_engagement_counters");
     expect(routeTables("/yonetim/firma-akisi")).not.toContain("company_engagement_counters");
+  });
+
+  it("temsilci Dijital Görünürlük rotası yalnız çekirdekle açılır", () => {
+    const tables = routeTables("/temsilci/dijital-gorunurluk");
+    expect(tables).toEqual(expect.arrayContaining(CORE));
+    expect(tables).not.toContain("company_engagement_counters");
+    expect(tables).not.toContain(COMPANY_SUMMARY_TABLE);
+    expect(tables).not.toContain("companies");
   });
 
   it("Ayarlar rotası sayaç/bildirim/firma özetlerini rota kapısında beklemez", () => {
