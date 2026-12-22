@@ -55,6 +55,17 @@
   status = 301
   force = true
 
+# P1 — SEÇİCİ BOT ENGELİ (edge): yalnızca doğrulanmış AI eğitim crawler'ları
+# (`meta-externalagent`, `Reflectionbot`) 403 ile kesilir; Googlebot, Bingbot,
+# Meta'nın diğer botları (facebookexternalhit, meta-webindexer vb.) ve normal
+# tarayıcılar akışa devam eder. Engelleme isteği Netlify edge'inde, origin'e
+# (ve function'lara) ulaşmadan sonlandırır → içerik/bant gönderilmez.
+# robots.txt'deki karşılıklar bu bloğun ikinci katmanıdır.
+# Ayrıntı: reports/netlify-cost-audit-2026/P1-BOT-KONTROL.md
+[[edge_functions]]
+  function = "block-bots"
+  path = "/*"
+
 # SPA: tüm derin bağlantılar (/firma/x, /yonetim, /temsilci …) index.html'e düşer
 [[redirects]]
   from = "/*"

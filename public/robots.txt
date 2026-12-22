@@ -4,3 +4,15 @@ User-agent: *
 Allow: /
 Disallow: /yonetim
 Disallow: /temsilci
+
+# P1 — doğrulanmış AI eğitim crawler'ları (resmi operatör dokümanlarıyla
+# teyitli). Bu bloklar yalnız bu botların isteğini azaltır; robots.txt
+# isteği sunucuya gelmeden durdurmaz. Asıl kesme Netlify edge'de yapılır:
+# netlify/edge-functions/block-bots.ts (403 short-circuit).
+# NOT: Googlebot, Bingbot, facebookexternalhit, meta-webindexer,
+# meta-externalfetcher ve normal tarayıcılar bu kurallardan ETKİLENMEZ.
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: Reflectionbot
+Disallow: /
